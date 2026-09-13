@@ -118,7 +118,9 @@ recipe_tags           recipe_id, tag_id, source ('auto'|'user'),
 
 -- Ingredient knowledge: aliases, aisle, staples (4.4)
 ingredient_catalog    household_id, canonical_name, aliases (text[]),
-                      category (aisle), is_staple
+                      category (aisle), is_staple,
+                      purchase_unit (nullable, e.g. 'quart'),   -- see 4.7
+                      purchase_size (numeric, nullable)         -- e.g. 1
 
 -- Weekly plans
 plans                 household_id, week_start (date), status
@@ -127,6 +129,7 @@ plans                 household_id, week_start (date), status
 plan_recipes          plan_id, recipe_id, version_id, servings_multiplier
                       (numeric default 1), day (nullable 0-6), meal (nullable)
 plan_items            plan_id, name, quantity, quantity_display (text), unit,
+                      purchase_display (text, nullable),        -- "¾ quart"
                       category, is_checked, is_skipped, is_manual,
                       source_recipe_ids (uuid[]), source_texts (text[]),
                       position
@@ -353,14 +356,34 @@ original). For each non-optional ingredient:
 3. Drop it if the catalog marks it `is_staple`, unless quantity is at least
    the staple threshold (1 cup / 200 g / 8 oz; hardcoded constant).
 4. Merge with an existing `plan_items` row of the same normalized name:
-   - same unit, or both convertible within volume (tsp/tbsp/cup/ml/l) or
-     within weight (g/kg/oz/lb): sum, then display in the larger unit
-     (`3 tsp` → `1 tbsp`, `16 oz` → `1 lb`).
-   - incompatible units (`1 cup` + `200 g`): one row, `quantity_display` =
+   - same unit, or both convertible within the same family: sum, then display
+     in the largest unit that the total reaches a whole one of (`3 tsp` →
+     `1 tbsp`, `4 cups` → `1 quart`, `16 oz` → `1 lb`). Below that threshold
+     the unit stays as written: `3 cups` is `3 cups`, not `0.75 quart`.
+     Unit families, in `lib/units.ts`:
+     - US volume: tsp, tbsp, fl oz, cup, pint, quart, gallon
+       (3 tsp = 1 tbsp, 2 tbsp = 1 fl oz, 8 fl oz = 1 cup, 2 cups = 1 pint,
+       2 pints = 1 quart, 4 quarts = 1 gallon)
+     - metric volume: ml, l (1000 ml = 1 l)
+     - US weight: oz, lb (16 oz = 1 lb)
+     - metric weight: g, kg (1000 g = 1 kg)
+     US and metric volume are convertible to each other (1 cup = 236.6 ml)
+     but the display unit is the family the first ingredient used.
+     Mixed-number display (`1 ½ cups`), never `1.5 cups`.
+   - incompatible families (`1 cup` + `200 g`): one row, `quantity_display` =
      "1 cup + 200 g". Never convert volume↔weight.
    - no quantity on either side: one row, no number.
    - countable units (none, "clove", "can", "egg"): sum and round UP to a
      whole number for display.
+   - **Purchase hint.** If the catalog row has `purchase_unit` and the
+     item's unit is convertible to it, set `purchase_display` to the total in
+     that unit, rounded to a quarter: milk 3 cups with `purchase_unit='quart'`
+     → "¾ quart"; 6 cups → "1 ½ quarts". If `purchase_size` is set, also
+     show how many to buy, rounded up: `purchase_size=0.5` (half gallon) with
+     6 cups → "1 half gallon". The list row reads "milk — 3 cups (¾ quart)".
+     The cooking quantity is always shown; the purchase hint is secondary
+     text. Not convertible (milk in grams) → no hint, no error.
+
 5. Assign `category` from the catalog; unknown → "Other". When the user
    changes a category on the list, write it back to the catalog.
 6. Keep `source_recipe_ids` and `source_texts` so a tap shows "for: Chili
@@ -465,6 +488,12 @@ household. Not a sync mechanism.
 
 - Same thing, different names (scallion / green onion, cilantro / coriander,
   egg / eggs): catalog aliases, which grow as you correct them.
+- Three recipes each needing 1 cup of milk produce one row, "milk — 3 cups
+  (¾ quart)", not three rows and not 24 oz. The rollup to quarts only happens
+  at 4 cups; the purchase hint is what tells you one quart covers it.
+- The seed catalog ships purchase units for the obvious ones: milk, cream,
+  buttermilk, broth (quart); flour, sugar, rice (lb); butter (lb, size 1);
+  eggs (dozen, size 12). Everything else is added as you go.
 - Fractional discrete items after scaling: round up.
 - Recipe quantity vs. purchase quantity: the list says "tomato paste (3
   tbsp)", not "0.5 can". The number is a hint.
@@ -504,7 +533,8 @@ household. Not a sync mechanism.
    ad-hoc items, "Generate / Regenerate list", "Go shopping".
 7. **Shopping** (`/plan/:weekStart/shop`) — 4.8.
 8. **Settings** (`/settings`) — week start, aisle order, staples list, catalog
-   editor (alias → canonical → aisle), export/import, sign out.
+   editor (alias → canonical → aisle → purchase unit and size), export/import,
+   sign out.
 
 Mobile first at 390 px wide; the layout must also be usable at desktop width
 (max content width 720 px, centered).
@@ -617,6 +647,15 @@ least one test.
 
 - 2 cup + 1 cup flour → 3 cup
 - 3 tsp + 1 tbsp → 2 tbsp (display in larger unit)
+- 1 cup + 1 cup + 1 cup milk → "3 cups", one row (does not roll up to quart)
+- 2 cups + 2 cups milk → "1 quart"; 2 cups + 3 cups → "1 ¼ quarts"
+- 8 fl oz + 1 cup → "2 cups"; 250 ml + 1 cup → "486 ml" (first family wins)
+- 12 oz + 4 oz → "1 lb"
+- 0.5 cup → "½ cup"; 1.5 cups → "1 ½ cups" (mixed numbers, no decimals)
+- purchase hint: 3 cups milk with purchase_unit quart → "¾ quart"; 6 cups
+  with purchase_unit quart and purchase_size 0.5 → "1 ½ quarts, buy 1 half
+  gallon"; 200 g milk with purchase_unit quart → no hint
+- 6 eggs with purchase_unit dozen, size 12 → "buy 1 dozen"; 13 eggs → 2
 - 1 cup + 200 g flour → one row, display "1 cup + 200 g"
 - 1 egg + 1.5 egg (after scaling) → 3 egg (rounded up)
 - staple "salt, 1 tsp" dropped; "salt, 2 cups" (pickling) kept
