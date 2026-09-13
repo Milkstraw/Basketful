@@ -1,0 +1,8 @@
+docs
+PLAN.md
+CLAUDE.md
+README.md
+package-lock.json
+dist
+playwright-report
+test-results
