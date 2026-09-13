@@ -1,1 +1,86 @@
 @import 'tailwindcss' source('.');
+@import '@fontsource/outfit/latin-400.css';
+@import '@fontsource/outfit/latin-500.css';
+@import '@fontsource/outfit/latin-600.css';
+@import '@fontsource/outfit/latin-700.css';
+
+/* Design tokens: PLAN.md section 12. Values are copied from the spec, not the image. */
+@theme static {
+  --font-sans: 'Outfit', 'Avenir Next', 'Segoe UI', system-ui, sans-serif;
+
+  --color-bg-top: #f4ede8;
+  --color-bg-bottom: #f1e8e3;
+  --color-surface: #ffffff;
+  --color-ink: #1e1b18;
+  --color-muted: #8a817a;
+  --color-olive: #8b9b6c;
+  --color-olive-ink: #5f6b44;
+  --color-sand: #e3d9d0;
+  --color-blush: #f2dcd1;
+  --color-warn: #b9541b;
+  --color-warn-line: #e4b79e;
+  --color-danger: #b3261e;
+
+  /* Recipe card tints and their darker circle shades, assigned round-robin. */
+  --color-card-lavender: #c9ccf2;
+  --color-card-lavender-circle: #b4b8ea;
+  --color-card-yellow: #f1e284;
+  --color-card-yellow-circle: #e6d66a;
+  --color-card-sage: #c6ded6;
+  --color-card-sage-circle: #afcfc4;
+  --color-card-blush: #f2dcd1;
+  --color-card-blush-circle: #eacbbc;
+  --color-card-lilac: #b7b9e8;
+  --color-card-lilac-circle: #a3a6df;
+  --color-card-coral: #e2977f;
+  --color-card-coral-circle: #d5866d;
+
+  /* Aisle tints for the shopping list. */
+  --color-aisle-produce: #d5e6cf;
+  --color-aisle-meat: #f5d4ca;
+  --color-aisle-dairy: #f8edc2;
+  --color-aisle-bakery: #eedfc4;
+  --color-aisle-deli: #f6dcc6;
+  --color-aisle-frozen: #d6def4;
+  --color-aisle-pantry: #ece3d4;
+  --color-aisle-canned: #e0ddf0;
+  --color-aisle-spices: #f0cfc0;
+  --color-aisle-beverages: #cfe5e3;
+  --color-aisle-household: #e3e4ec;
+  --color-aisle-other: #ffffff;
+
+  --radius-card: 24px;
+  --radius-pill: 26px;
+  --radius-chip: 22px;
+  --radius-tab: 20px;
+  --radius-thumb: 18px;
+
+  --text-eyebrow: 0.8125rem;
+  --text-eyebrow--font-weight: 500;
+  --text-heading: 1.875rem;
+  --text-heading--line-height: 1.15;
+  --text-heading--letter-spacing: -0.3px;
+  --text-heading--font-weight: 400;
+  --text-card-title: 1.0625rem;
+  --text-card-title--font-weight: 600;
+  --text-body: 0.9375rem;
+  --text-row: 1.0625rem;
+  --text-meta: 0.75rem;
+  --text-label: 0.8125rem;
+  --text-label--font-weight: 600;
+  --text-label--letter-spacing: 0.6px;
+  --text-button: 0.9375rem;
+  --text-button--font-weight: 600;
+  --text-cook: 1.375rem;
+
+  --shadow-nav: 0 8px 24px rgba(30, 27, 24, 0.1);
+  --shadow-hairline: 0 0 0 1px rgba(30, 27, 24, 0.06);
+}
+
+@layer base {
+  body {
+    @apply font-sans text-body text-ink;
+    background: linear-gradient(var(--color-bg-top), var(--color-bg-bottom)) fixed;
+    min-height: 100dvh;
+  }
+}

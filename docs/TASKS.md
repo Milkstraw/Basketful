@@ -17,7 +17,7 @@ completes it. Spec references are to `PLAN.md`.
       CI (GitHub Actions) runs them on push and Netlify deploys the shell.
 - [ ] **P0-02** `netlify.toml` with SPA redirect and functions dir. Done when
       a deep link like `/recipes/abc` serves the app on the deploy preview.
-- [ ] **P0-03** Design tokens as CSS variables and Tailwind theme from spec
+- [x] **P0-03** Design tokens as CSS variables and Tailwind theme from spec
       §12 (colors, aisle tints, card tints, radii, type scale). Self-host
       Outfit via `@fontsource/outfit`. Done when a storybook-free
       `/_tokens` dev route renders every token swatch and type step.
