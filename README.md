@@ -26,9 +26,8 @@ the plan costs money.
 2. Create a Google OAuth client and connect it to Supabase Auth, following
    the checklist in `PLAN.md` section 8, phase 0.
 3. Create a Netlify site from this repo. Set `VITE_SUPABASE_URL` and
-   `VITE_SUPABASE_ANON_KEY` in the build environment; set `SUPABASE_URL`,
-   `SUPABASE_SERVICE_ROLE_KEY`, and `SUPABASE_JWT_SECRET` in the functions
-   environment.
+   `VITE_SUPABASE_ANON_KEY` in the build environment; set `SUPABASE_URL` and
+   `SUPABASE_SERVICE_ROLE_KEY` in the functions environment.
 4. Optional: a Sentry project and its DSN in both environments.
 
 ## Develop

@@ -44,8 +44,8 @@ unless it costs more than an hour. Where it says LATER, do not build it.
 
 | Layer | Choice | Why |
 |---|---|---|
-| Frontend | Vite + React 18 + TypeScript + Tailwind | Simple SPA, mobile-first. No SSR needed. |
-| Routing | React Router v6 | Filter state lives in the URL. |
+| Frontend | Vite + React 19 + TypeScript + Tailwind v4 | Simple SPA, mobile-first. No SSR needed. React 19 because current shadcn/ui components pass `ref` as a prop. |
+| Routing | React Router 7, declarative mode (`react-router`) | Filter state lives in the URL. Same API as v6. |
 | Data + auth + realtime | Supabase (free tier) | Postgres, Google auth, row-level security, realtime, one vendor. |
 | Static hosting | Netlify (free tier) | Free HTTPS, deploy on push, PR previews. |
 | Recipe URL fetcher | Netlify Function (TypeScript) | Browsers can't fetch other sites (CORS). 125k free calls/month. |
@@ -53,6 +53,9 @@ unless it costs more than an hour. Where it says LATER, do not build it.
 | Ingredient parsing | `parse-ingredient` (npm) | Handles "1 ½ cups", "2-3 cloves", "1 (14 oz) can". |
 | HTML parsing (server) | `cheerio` | Read `<script type="application/ld+json">`, microdata. |
 | Tests | Vitest + React Testing Library; Playwright for 3 smoke flows | Pure logic gets unit tests; UI gets a few end-to-end checks. |
+| UI (section 12) | shadcn/ui (Radix), `lucide-react`, `@fontsource/outfit`, `@dnd-kit/*` | Named in section 12; listed here so this table is the one dependency list. |
+| Errors | `@sentry/react`, `@sentry/node` (optional) | Phase 0 error reporting. |
+| Local database | `supabase` CLI as a dev dependency | Migrations, local Postgres for DB tests, type generation. |
 
 Alternatives rejected: Firebase (Cloud Functions need a card on file),
 Cloudflare Pages + D1 (fine, but Supabase auth + realtime saves the most work),
@@ -362,6 +365,8 @@ of you see the same tags regardless of which version you're viewing.
 
 Server function `POST /.netlify/functions/import-recipe` with body `{ url }`
 and the user's Supabase JWT in `Authorization`. The function verifies the JWT
+(by calling `auth.getUser(jwt)` with the service-role client, which works with
+both legacy and asymmetric signing keys, so no JWT secret is configured)
 and returns a parsed recipe; it does not write to the database. The client
 shows the preview and saves.
 
@@ -701,9 +706,10 @@ household. Not a sync mechanism.
   so you are not logging in in the store.
 - Leave public sign-ups **on**. Disabling them rejects a Google account
   that was not pre-created, and pre-creating one to match a Google identity
-  is fiddly. Both owners sign in once with Google; the seed migration then
-  inserts their `auth.users` ids into `household_members` (the owner pastes
-  the two ids into `supabase/seed.sql` after the first sign-in). Nobody else
+  is fiddly. Both owners sign in once with Google; a follow-up migration
+  (`0005_household_members.sql`) then inserts their `auth.users` ids into
+  `household_members`. The seed migration (`0004_seed.sql`) holds everything
+  that does not need a user id and runs before anyone has signed in. Nobody else
   can see anything, per the next bullet.
 - An authenticated user with no household membership sees a "You're not part
   of a household yet" screen and nothing else. RLS guarantees this even if the
@@ -815,7 +821,7 @@ household. Not a sync mechanism.
   to their bottom offset, and `index.html` sets `viewport-fit=cover`;
   wake lock needs iOS 16.4+ and degrades to nothing on older.
 - Env: `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY` in Netlify build env;
-  `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`, `SUPABASE_JWT_SECRET` only in
+  `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY` only in
   the function env.
 
 ---
@@ -864,7 +870,8 @@ Mobile first at 390 px wide; the layout must also be usable at desktop width
 
 - Vite + React + TS + Tailwind scaffold; Netlify deploy of the empty shell.
 - Supabase project; all migrations from section 3 applied; seed migration for
-  the household, two members, global tags, default catalog.
+  the household, global tags, stores, default catalog; members migration after
+  first sign-in.
 - Google sign-in works end to end on the deployed URL. One-time manual
   setup, done by the owner with the builder's instructions:
   1. Google Cloud Console → new project → APIs & Services → OAuth consent
@@ -879,7 +886,7 @@ Mobile first at 390 px wide; the layout must also be usable at desktop width
      redirect URLs include the Netlify URL and localhost.
   4. Authentication → Settings: leave "Allow new users to sign up" on
      (section 5). After both owners have signed in once, copy their user
-     ids into the seed migration.
+     ids into the members migration.
   5. **Test on a real iPhone before anything else is built**: install the
      deploy to the home screen, then sign in from inside the installed app.
      iOS keeps separate storage for Safari and the installed app, so a
@@ -904,7 +911,7 @@ Mobile first at 390 px wide; the layout must also be usable at desktop width
 - Manual create/edit/archive, ingredient parser with preview.
 - Import function with all four extraction tiers, dedupe, and safety checks.
 - Image extraction with og:image fallback, and copying into Supabase Storage
-  via the store-recipe-image function. Signed-URL display.
+  via the fetch-image function and a client-side canvas resize. Signed-URL display.
 - Original + household variant, switcher, view prefs, locked originals.
 - Auto-tagging with editable chips.
 - Library search, filters, sort, URL-state.
@@ -970,10 +977,8 @@ photo-to-text, nutrition, per-user variants UI, a third store.
       urls.ts           normalizeSourceUrl (pure)
     types/database.ts   generated by `supabase gen types`
   netlify/functions/import-recipe.ts
-  netlify/functions/store-recipe-image.ts
   netlify/functions/lib/extract/  jsonld.ts, microdata.ts, heuristic.ts (pure)
   supabase/migrations/*.sql
-  supabase/seed.sql
   netlify/functions/keepalive.ts        scheduled, every 3 days
   netlify/functions/fetch-image.ts
   netlify.toml
@@ -1052,7 +1057,7 @@ least one test.
 - suppressed tag is not re-added on re-detect; user tag survives re-detect
 - schema.org `suitableForDiet: GlutenFreeDiet` → Gluten-free
 
-**`netlify/functions/lib/extract/`** (fixtures: saved HTML from 6 real sites)
+**`netlify/functions/lib/extract/`** (fixtures: saved HTML from the 10 sites in section 8)
 
 - JSON-LD in `@graph`; `@type: ["Recipe", "NewsArticle"]`; `HowToSection` instructions; `recipeYield: ["4", "4 servings"]`; ingredient line that is a header
 - microdata-only page
@@ -1061,7 +1066,8 @@ least one test.
 - SSRF: `http://127.0.0.1`, `http://10.0.0.1`, `file:///etc/passwd`, and a redirect to a private IP are all rejected
 - dedupe: `https://www.example.com/recipe/?utm_source=x#top` and `https://example.com/recipe` normalize equal
 - image extraction: JSON-LD `image` as string / `ImageObject` / array picks the right URL; page with no recipe image falls back to `og:image`; relative image URL resolves against the page URL; page with neither returns `image: null`
-- store-recipe-image: rejects a non-image content type; rejects a request for a recipe in another household; a 403 from the image host leaves `image_path` null and the recipe saved; output object is JPEG with longest edge ≤ 1600 px
+- fetch-image: rejects a request without a valid JWT; rejects a non-image content type; a 403 from the image host returns an error and the client leaves `image_path` null with the recipe saved
+- `lib/images/resize.ts`: output is JPEG with longest edge ≤ 1600 px
 
 **Database (pgTAP or Vitest against a local Supabase)**
 
@@ -1071,6 +1077,7 @@ least one test.
 - `user`-scoped variant is invisible to the other member
 - `save_recipe_version` replaces ingredients atomically
 - `finish_plan` increments `cooked_count` exactly once when called twice
+- a member of household A cannot upload to or read `recipe-images/<household B>/…`
 
 **Playwright smoke (against a deploy preview)**
 
@@ -1258,7 +1265,7 @@ with Undo instead of a confirm dialog. Only "Delete our version" and "Delete
 store" use a confirm dialog.
 
 **Badges** on list rows: "optional" (warn outline), "check pantry" with a
-pantry icon (muted), "edited" (accent-soft) on library rows that have a
+pantry icon (muted), "edited" (blush fill, olive-ink text) on library rows that have a
 variant, "auto" dotted outline on unconfirmed diet tags.
 
 **PWA identity**: name "Basketful". Icon: a white outlined basket on an

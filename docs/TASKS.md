@@ -9,10 +9,10 @@ completes it. Spec references are to `PLAN.md`.
       to this repo, the Google OAuth client (spec §8 phase 0 checklist), and
       optionally a Sentry project. Put `VITE_SUPABASE_URL`,
       `VITE_SUPABASE_ANON_KEY` in Netlify build env; `SUPABASE_URL`,
-      `SUPABASE_SERVICE_ROLE_KEY`, `SUPABASE_JWT_SECRET` in the functions
+      `SUPABASE_SERVICE_ROLE_KEY` in the functions
       env. Done when the builder can read them from `netlify env:list`.
-- [ ] **P0-01** Scaffold Vite + React 18 + TypeScript + Tailwind + React
-      Router v6 + TanStack Query v5; ESLint, Prettier, Vitest, Playwright.
+- [ ] **P0-01** Scaffold Vite + React 19 + TypeScript + Tailwind v4 + React
+      Router 7 + TanStack Query v5; ESLint, Prettier, Vitest, Playwright.
       `npm run lint`, `typecheck`, `test` all pass on an empty app. Done when
       CI (GitHub Actions) runs them on push and Netlify deploys the shell.
 - [ ] **P0-02** `netlify.toml` with SPA redirect and functions dir. Done when
@@ -44,14 +44,14 @@ completes it. Spec references are to `PLAN.md`.
       `plan_items` (added to the `supabase_realtime` publication in the
       same migration); storage bucket `recipe-images` with path-prefix RLS
       on `storage.objects`.
-- [ ] **P0-09** Seed migration: one household, both members, global tag
+- [ ] **P0-09** Seed migration `0004_seed.sql`: one household, global tag
       vocabulary with synonyms (§4.2), stores Winco (default) and Costco with
       default aisle order, default catalog (staples, common aliases,
       purchase units from §4.7). `default_servings = 4`.
 - [ ] **P0-10** Google sign-in via Supabase Auth with sign-ups left on;
       session persistence; the "not part of a household" screen. Done when
       both owners sign in on phones on the deploy URL and their user ids
-      are in the seed migration.
+      are in `0005_household_members.sql`.
 - [ ] **P0-10a (owner + builder)** Install the deploy to an iPhone home
       screen and sign in from inside the installed app. Done when the
       session persists across relaunch. If the redirect does not return
