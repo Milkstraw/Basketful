@@ -20,16 +20,19 @@ unless it costs more than an hour. Where it says LATER, do not build it.
 - Every recipe keeps an immutable original plus an editable "our version".
   Anyone in the household can switch between them. The model must extend to
   per-user versions when the app opens to the public.
-- Build a weekly plan from recipes plus ad-hoc items ("milk", "bananas").
-- Generate one merged grocery list: duplicates combined, grouped by aisle,
-  servings scaled, pantry staples excluded.
+- Plan the week on a calendar: choose which days get a meal, put recipes on
+  days, reorder them. Plus ad-hoc items ("milk", "bananas").
+- Generate one merged grocery list split across two stores (Winco and
+  Costco): duplicates combined, grouped by aisle per store, servings scaled,
+  staples and optional ingredients included but marked.
 - Shopping mode on a phone: big checkboxes, live sync between both of you.
 - Free hosting, no credit card required.
 
 **Non-goals for v1**
 
 - Nutrition, calories, macros.
-- Multi-store support (Costco vs. regular store).
+- More than one meal per day. The calendar plans dinner; breakfast and lunch
+  recipes can still be put on a day, they just share the slot.
 - Sharing with people outside the household. (The data model is ready for it;
   the UI is not.)
 - Native mobile apps. A PWA installed to the home screen covers this.
@@ -82,8 +85,12 @@ restrictions are called out per table.
 households            name
 household_members     household_id, user_id (auth.users), role ('owner'|'member')
 user_settings         user_id PK, week_start_dow (0-6, default 0),
-                      edit_scope ('household'|'user', default 'household'),
-                      aisle_order (text[])
+                      unit_system ('us'|'metric', default 'us'),
+                      edit_scope ('household'|'user', default 'household')
+
+-- Stores (4.8). Seed: Winco (position 0, default), Costco (position 1).
+stores                household_id, name, position, aisle_order (text[]),
+                      is_default (bool; exactly one per household)
 
 -- Recipe container: identity and shared metadata. Content lives in versions.
 recipes               household_id, source_url (nullable; unique per household
@@ -130,18 +137,26 @@ recipe_tags           recipe_id, tag_id, source ('auto'|'user'),
 -- Ingredient knowledge: aliases, aisle, staples (4.4)
 ingredient_catalog    household_id, canonical_name, aliases (text[]),
                       category (aisle), is_staple,
+                      store_id (nullable → household default store),
                       purchase_unit (nullable, e.g. 'quart'),   -- see 4.7
                       purchase_size (numeric, nullable)         -- e.g. 1
 
 -- Weekly plans
 plans                 household_id, week_start (date), status
-                      ('planning'|'shopping'|'done'), notes
+                      ('planning'|'shopping'|'done'), notes,
+                      generated_at (nullable)
                       UNIQUE (household_id, week_start)
+plan_days             plan_id, day (0-6), has_meal (bool default true),
+                      note (nullable: "leftovers", "eating out")
+                      PK (plan_id, day); seven rows created with the plan
 plan_recipes          plan_id, recipe_id, version_id, servings_multiplier
-                      (numeric default 1), day (nullable 0-6), meal (nullable)
-plan_items            plan_id, name, quantity, quantity_display (text), unit,
-                      purchase_display (text, nullable),        -- "¾ quart"
+                      (numeric default 1), day (nullable 0-6; null =
+                      unscheduled), position (int; order within the day or
+                      within the unscheduled bucket)
+plan_items            plan_id, store_id, name, quantity, quantity_display
+                      (text), unit, purchase_display (text, nullable),
                       category, is_checked, is_skipped, is_manual,
+                      is_staple, is_optional,
                       sources (jsonb: [{recipe_id, version_id, title,
                         raw_text, quantity, unit, multiplier}]),  -- see 4.8
                       position
@@ -358,13 +373,34 @@ is complete.
 - One plan per week per household, keyed on `week_start`. "This week" / "next
   week" are one tap. Week start day comes from `user_settings.week_start_dow`
   of whoever created the plan; default Sunday.
-- Add a recipe: choose servings multiplier (recipe says 4, want 6 → 1.5).
-  The plan stores `version_id` = the adding user's active version for that
-  recipe (4.6), and shows "Chili — our version" / "Chili — original". The
-  version can be changed from the plan.
-- Assigning a recipe to a day is optional. Default is a plain bag of recipes.
-- Ad-hoc items typed directly into the list ("dish soap").
-- "Copy last week" copies `plan_recipes` and manual `plan_items`.
+- **Calendar layout** (MUST): seven day rows starting on the user's week
+  start, each labeled with weekday and date, plus an "Unscheduled" bucket at
+  the bottom. Each day row holds zero or more recipe cards.
+- **Days with no meal**: each day has a toggle. Off = no meal that night
+  (eating out, leftovers); the row collapses to a single line with an
+  optional note. Recipes cannot be dropped on an off day; toggling a day off
+  that has recipes moves them to Unscheduled. Stored in `plan_days`.
+- **Adding a recipe**: from the library ("Add to this week" → pick a day or
+  Unscheduled) or from the plan's own "+" on a day row, which opens the
+  library in picker mode. Choose the servings multiplier (recipe says 4, want
+  6 → 1.5). The plan stores `version_id` = the adding user's active version
+  (4.6) and shows "Chili — our version" / "Chili — original"; the version
+  and multiplier can be changed from the card.
+- **Reordering** (MUST): drag a card within a day, between days, or to and
+  from Unscheduled (`@dnd-kit/core` + sortable; touch sensors enabled with a
+  250 ms hold delay so scrolling still works). Every card also has an
+  overflow menu with "Move to…" (day list) and "Move up / down" as the
+  non-drag fallback. Drop writes `day` and `position`; positions are
+  renumbered 0..n within the affected days in one RPC (`move_plan_recipe`).
+- Multiple recipes on one day are allowed (a main and a side); they order
+  top to bottom.
+- Ad-hoc items typed directly into the list ("dish soap"), with a store
+  picker defaulting to the household default store.
+- "Copy last week" copies `plan_days`, `plan_recipes` (with day and
+  position), and manual `plan_items`.
+- Header shows "n dinners planned, m days off" and a "Generate list" /
+  "Regenerate list" button that turns into a warning badge when the list is
+  out of date (see section 6, data integrity).
 - Marking a plan done increments `cooked_count` and sets `last_cooked_at` on
   every recipe in it (once per plan; idempotent).
 
@@ -420,13 +456,21 @@ never creates those, but nothing in v1 may assume they don't exist.
 ### 4.7 Generate the grocery list
 
 For each `plan_recipes` row, load the ingredients of `version_id` (fallback
-original). For each non-optional ingredient:
+original). Recipes on days toggled off are still on the plan and still
+counted; if you don't want it bought, remove it. For each ingredient,
+optional ones included:
 
 1. Scale `quantity` (and `quantity_max`) by `servings_multiplier`.
 2. Normalize the name: lowercase, trim, singularize (`eggs` → `egg`), strip
    prep notes, apply `ingredient_catalog.aliases` → `canonical_name`.
-3. Drop it if the catalog marks it `is_staple`, unless quantity is at least
-   the staple threshold (1 cup / 200 g / 8 oz; hardcoded constant).
+3. If the catalog marks it `is_staple`, keep it and set `is_staple` on the
+   item. Staples are never dropped: the point is to be reminded to check the
+   pantry and buy more if low. Set `is_optional` on the item only when every
+   contributing source line was optional; one required source makes the item
+   required.
+3a. Assign `store_id` from the catalog row, falling back to the household
+   default store. Merging (step 4) happens within a store: the same
+   ingredient assigned to two stores stays two rows, one per store.
 4. Merge with an existing `plan_items` row of the same normalized name:
    - same unit, or both convertible within the same family: sum, then display
      in the largest unit that the total reaches a whole one of (`3 tsp` →
@@ -439,8 +483,12 @@ original). For each non-optional ingredient:
      - metric volume: ml, l (1000 ml = 1 l)
      - US weight: oz, lb (16 oz = 1 lb)
      - metric weight: g, kg (1000 g = 1 kg)
-     US and metric volume are convertible to each other (1 cup = 236.6 ml)
-     but the display unit is the family the first ingredient used.
+     US and metric volume are convertible to each other (1 cup = 236.6 ml),
+     as are US and metric weight (1 oz = 28.35 g). The display family is the
+     viewing user's `unit_system` when the total is convertible, otherwise
+     the family the first ingredient used. Conversion happens at display
+     time from the stored total, so two users with different settings see
+     the same row in their own units.
      Mixed-number display (`1 ½ cups`), never `1.5 cups`.
    - incompatible families (`1 cup` + `200 g`): one row, `quantity_display` =
      "1 cup + 200 g". Never convert volume↔weight.
@@ -457,7 +505,8 @@ original). For each non-optional ingredient:
      text. Not convertible (milk in grams) → no hint, no error.
 
 5. Assign `category` from the catalog; unknown → "Other". When the user
-   changes a category on the list, write it back to the catalog.
+   changes a category or store on the list, write it back to the catalog so
+   the next list gets it right without asking.
 6. Record every contributing ingredient line in `sources`: recipe id, the
    version used, the recipe title at generation time, the raw ingredient text,
    and the scaled quantity and unit. One entry per contributing line, so a
@@ -474,13 +523,25 @@ added, removed, re-scaled, or its version changed on the plan.
 
 ### 4.8 Shopping mode
 
-- Grouped by aisle in `user_settings.aisle_order` (default: Produce, Meat &
-  Seafood, Dairy & Eggs, Bakery, Deli, Frozen, Pantry, Canned, Spices,
-  Beverages, Household, Other). Groups with no items are hidden.
+- **Store tabs** (MUST): one tab per store in `stores.position` order
+  (Winco, Costco), each showing "12 of 20" remaining. The last-used tab is
+  remembered per device. A store with no items shows an empty state, not a
+  hidden tab.
+- Within a store, grouped by aisle in that store's `aisle_order` (default
+  for both: Produce, Meat & Seafood, Dairy & Eggs, Bakery, Deli, Frozen,
+  Pantry, Canned, Spices, Beverages, Household, Other; edit each store's
+  order in Settings to match its layout). Groups with no items are hidden.
+- **Staples** render in their aisle with a pantry badge and the text "check
+  pantry" under the name. They also appear in a collapsed "Staples" summary
+  at the top of the store tab so you can skip the ones you have in one pass
+  before walking the aisles.
+- **Optional** items render in their aisle with an "optional" badge and
+  slightly muted text. Still checkable and skippable like any item.
 - Big tap targets (min 48 px). Checked items sink to the bottom of their group,
   struck through, 50% opacity. "Skip" = already have it (distinct from bought,
   shown greyed with a home icon).
-- Quick-add box pinned at top; new items are `is_manual`, category "Other".
+- Quick-add box pinned at top of each tab; new items are `is_manual`,
+  category "Other", store = the current tab.
 - Realtime: subscribe to `plan_items` for the active plan via Supabase
   Realtime. Optimistic toggle with TanStack mutation; on failure, roll back and
   toast. Retry up to 3 times with backoff on network errors.
@@ -489,7 +550,8 @@ added, removed, re-scaled, or its version changed on the plan.
   the end of the name. Tapping the row toggles checked; tapping the icon
   navigates to the item sources page. Manual items have no icon.
 - Long-press (or the "…" on desktop) → sheet with quantity, category picker,
-  skip, delete.
+  store picker ("Move to Costco"), skip, delete. Store and category changes
+  write back to the catalog.
 - **Item sources page** (`/plan/:weekStart/shop/item/:itemId`) (MUST): header
   is the item name and total ("Yellow onion — 2"). Below it, one row per
   entry in `sources`, grouped by recipe: recipe title, the scaled quantity
@@ -500,8 +562,10 @@ added, removed, re-scaled, or its version changed on the plan.
   state intact. If the plan is regenerated while this page is open, it
   re-renders from the new `sources`; if the item was removed, it shows "No
   longer on the list" with a back link.
-- "Finish shopping" sets status `done`, updates cooked stats, and offers to
-  roll unchecked, unskipped items into next week's plan as manual items.
+- Each store tab has "Done at Winco" which checks nothing but collapses the
+  tab; "Finish shopping" on the plan sets status `done`, updates cooked
+  stats, and offers to roll unchecked, unskipped items into next week's plan
+  as manual items, keeping their store.
 
 ### 4.9 PWA
 
@@ -595,7 +659,17 @@ household. Not a sync mechanism.
 - Fractional discrete items after scaling: round up.
 - Recipe quantity vs. purchase quantity: the list says "tomato paste (3
   tbsp)", not "0.5 can". The number is a hint.
-- Optional ingredients excluded by default; toggle on the plan to include.
+- Optional ingredients are on the list, badged. An item that is optional in
+  one recipe and required in another shows no badge.
+- Staples are on the list, badged, never dropped. Skip is the expected action
+  when the pantry is stocked.
+- Two stores: an ingredient's store is a catalog default, learned from the
+  first time you move it. Nothing is ever needed at both stores from one
+  plan; if you truly want it at both, add a manual item to the second.
+- Metric display is a per-user view setting. Stored quantities are whatever
+  the recipe said; nothing is converted on write.
+- A recipe on a day that is later toggled off moves to Unscheduled and stays
+  on the list. The plan header shows the count so it is visible.
 - Sub-recipes: LATER (`recipe_components` table).
 
 **Data integrity**
@@ -629,13 +703,16 @@ household. Not a sync mechanism.
    the saved view preference without changing it.
 5. **Recipe edit** (`/recipes/:id/edit?version=`) — form from 4.3, tag pickers
    from 4.2, save buttons from 4.6.
-6. **Plan** (`/plan/:weekStart`) — recipe cards with multiplier and version,
-   ad-hoc items, "Generate / Regenerate list", "Go shopping".
-7. **Shopping** (`/plan/:weekStart/shop`) — 4.8.
+6. **Plan** (`/plan/:weekStart`) — calendar of seven day rows with meal
+   toggles, draggable recipe cards with multiplier and version, Unscheduled
+   bucket, ad-hoc items with store picker, "Generate / Regenerate list",
+   "Go shopping".
+7. **Shopping** (`/plan/:weekStart/shop?store=`) — 4.8, store tabs.
 7a. **Item sources** (`/plan/:weekStart/shop/item/:itemId`) — 4.8.
-8. **Settings** (`/settings`) — week start, aisle order, staples list, catalog
-   editor (alias → canonical → aisle → purchase unit and size), export/import,
-   sign out.
+8. **Settings** (`/settings`) — week start, unit system, stores (add,
+   rename, reorder, set default, per-store aisle order), staples list,
+   catalog editor (alias → canonical → aisle → store → purchase unit and
+   size), export/import, sign out.
 
 Mobile first at 390 px wide; the layout must also be usable at desktop width
 (max content width 720 px, centered).
@@ -668,21 +745,25 @@ Mobile first at 390 px wide; the layout must also be usable at desktop width
 
 **Phase 2 — Plan and list**
 
-- Weekly plan, multiplier, version choice, ad-hoc items, copy last week.
-- List generation and regeneration per 4.7.
-- Shopping mode with realtime and optimistic updates.
-- Done when: the merge and regeneration tests pass, and a check-off on one
-  phone shows on the other within 2 seconds.
+- Calendar plan with day toggles, drag reorder and the menu fallback,
+  multiplier, version choice, ad-hoc items, copy last week.
+- List generation and regeneration per 4.7, including store assignment,
+  staple and optional flags.
+- Shopping mode with store tabs, realtime and optimistic updates.
+- Done when: the merge, regeneration, and move tests pass; a check-off on
+  one phone shows on the other within 2 seconds; and dragging a recipe from
+  Tuesday to Thursday on a phone works without scrolling the page.
 
 **Phase 3 — Polish**
 
-- PWA, aisle ordering, roll-over of unbought items, cooked stats, export /
-  import (with images), "what's different" view, settings screen.
+- PWA, per-store aisle ordering, metric display, roll-over of unbought
+  items, cooked stats, export / import (with images), "what's different"
+  view, settings screen.
 - Photo upload from the phone for manual recipes and to replace an imported
   image.
 
-**LATER**: bookmarklet import, multi-store, calendar view, photo-to-text,
-nutrition, per-user variants UI.
+**LATER**: bookmarklet import, more than one meal slot per day,
+photo-to-text, nutrition, per-user variants UI, a third store.
 
 ---
 
@@ -764,8 +845,19 @@ least one test.
 - 6 eggs with purchase_unit dozen, size 12 → "buy 1 dozen"; 13 eggs → 2
 - 1 cup + 200 g flour → one row, display "1 cup + 200 g"
 - 1 egg + 1.5 egg (after scaling) → 3 egg (rounded up)
-- staple "salt, 1 tsp" dropped; "salt, 2 cups" (pickling) kept
+- staple "salt, 1 tsp" is kept and flagged `is_staple`
+- "optional: cilantro" from one recipe → `is_optional`; the same cilantro required by a second recipe → merged row is not optional
+- onion with catalog store Costco + onion from a recipe with no catalog row → two rows, one per store, not merged
+- display: total stored as 3 cups renders "3 cups" for a US user and "710 ml" for a metric user; 500 g renders "1.1 lb" for a US user
 - regeneration keeps `is_checked` on a row that still exists, deletes a row whose recipe was removed, never touches `is_manual` rows
+- regeneration keeps a manual item's `store_id`; a recipe item whose catalog store changed moves to the new store
+
+**`features/plans/move.ts`** (pure reorder logic behind `move_plan_recipe`)
+
+- move within a day renumbers positions 0..n with no gaps
+- move from Tuesday to Thursday at index 1 shifts the existing Thursday cards down
+- toggling a day off moves its recipes to Unscheduled, appended in order
+- copy last week reproduces days, positions, and off days
 
 **`features/tagging/detect.ts`**
 
@@ -811,17 +903,21 @@ least one test.
 
 ## 11. Assumptions and open questions
 
-Assumptions:
+Decided:
 
-- US units by default; metric shown as-is when a recipe uses it.
-- Week starts Sunday (configurable per user).
-- A week is a bag of recipes; days are optional.
+- US units by default; metric is a per-user display setting.
+- Week starts Sunday; configurable per user.
+- Calendar plan with per-day meal toggles and drag reordering.
+- Two stores, Winco (default) and Costco, with a catalog-learned store per
+  ingredient.
 - Google sign-in for both accounts.
+- Staples stay on the list, flagged. Optional ingredients stay on the list,
+  flagged.
 - Variants are household-shared in v1; personal variants come with the public
   release.
 
-Questions that do not block phase 0 or 1:
+Still open, none blocking:
 
-1. Day-by-day calendar view, or is "these five recipes this week" enough?
-2. One store, or split between two?
-3. Any cuisines or dish types missing from the seed lists in 4.1?
+1. Any cuisines or dish types missing from the seed lists in 4.1?
+2. Which items should the seed catalog send to Costco by default? Without a
+   list, everything starts at Winco and you move things once.
