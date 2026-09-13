@@ -1,8 +1,12 @@
-# Grocery List & Recipe App — Build Plan
+# Grocery List & Recipe App — Plan and Spec
 
 A private, two-person web app: keep a library of recipes (typed in by hand or
 imported from a URL), pick recipes for the week, and get a combined, aisle-sorted
 grocery list you can check off on your phone in the store. Zero hosting cost.
+
+This document is the spec the builder works from. Where it says MUST, that is a
+requirement with a test behind it (section 10). Where it says SHOULD, do it
+unless it costs more than an hour. Where it says LATER, do not build it.
 
 ---
 
@@ -11,309 +15,662 @@ grocery list you can check off on your phone in the store. Zero hosting cost.
 **Goals**
 
 - Recipe library with two ways in: manual entry, or paste a URL and import.
+- Library is searchable, filterable (cuisine, dish type, protein, diet,
+  ingredient), and sortable. Tags are detected automatically and editable.
+- Every recipe keeps an immutable original plus an editable "our version".
+  Anyone in the household can switch between them. The model must extend to
+  per-user versions when the app opens to the public.
 - Build a weekly plan from recipes plus ad-hoc items ("milk", "bananas").
 - Generate one merged grocery list: duplicates combined, grouped by aisle,
   servings scaled, pantry staples excluded.
 - Shopping mode on a phone: big checkboxes, live sync between both of you.
 - Free hosting, no credit card required.
 
-**Non-goals for v1** (revisit later if wanted)
+**Non-goals for v1**
 
 - Nutrition, calories, macros.
 - Multi-store support (Costco vs. regular store).
-- Sharing with people outside the household.
+- Sharing with people outside the household. (The data model is ready for it;
+  the UI is not.)
 - Native mobile apps. A PWA installed to the home screen covers this.
+- Version history beyond original + variant. No undo stack, no diffs of diffs.
 
 ---
 
-## 2. Recommended stack
+## 2. Stack
 
 | Layer | Choice | Why |
 |---|---|---|
-| Frontend | Vite + React + TypeScript + Tailwind | Simple SPA, fast, mobile-first is easy. No SSR needed. |
-| Data + auth + realtime | Supabase (free tier) | Postgres, Google/magic-link auth, row-level security, realtime subscriptions, all in one. |
-| Static hosting | Netlify (free tier) | Free HTTPS, deploy on push from GitHub, PR preview builds. |
-| Recipe URL fetcher | Netlify Function (TypeScript) | Browsers can't fetch other sites (CORS), so one small server function does it. 125k free calls/month. |
-| Data fetching / cache | TanStack Query | Optimistic updates for check-offs, easy retry. |
-| Ingredient parsing | `parse-ingredient` npm package | Handles "1 ½ cups", "2-3 cloves", "1 (14 oz) can" better than hand-rolled regex. |
-| HTML parsing (server) | `cheerio` | Pull `<script type="application/ld+json">` and fall back to microdata. |
+| Frontend | Vite + React 18 + TypeScript + Tailwind | Simple SPA, mobile-first. No SSR needed. |
+| Routing | React Router v6 | Filter state lives in the URL. |
+| Data + auth + realtime | Supabase (free tier) | Postgres, Google auth, row-level security, realtime, one vendor. |
+| Static hosting | Netlify (free tier) | Free HTTPS, deploy on push, PR previews. |
+| Recipe URL fetcher | Netlify Function (TypeScript) | Browsers can't fetch other sites (CORS). 125k free calls/month. |
+| Data fetching | TanStack Query v5 | Optimistic updates, retry, cache. |
+| Ingredient parsing | `parse-ingredient` (npm) | Handles "1 ½ cups", "2-3 cloves", "1 (14 oz) can". |
+| HTML parsing (server) | `cheerio` | Read `<script type="application/ld+json">`, microdata. |
+| Tests | Vitest + React Testing Library; Playwright for 3 smoke flows | Pure logic gets unit tests; UI gets a few end-to-end checks. |
 
-Alternatives considered: Firebase (Cloud Functions need a paid plan with a card
-on file), Cloudflare Pages + D1 (fine, but Supabase's auth + realtime save the
-most work), Next.js (unnecessary here; one function is all the backend we need).
+Alternatives rejected: Firebase (Cloud Functions need a card on file),
+Cloudflare Pages + D1 (fine, but Supabase auth + realtime saves the most work),
+Next.js (one function is the whole backend; SSR buys nothing here).
 
 **Free-tier limits that matter**
 
-- Supabase: 500 MB database, 50k monthly active users, 2 projects. Plenty.
-- **Supabase pauses a free project after 7 days with no API activity.** A
-  skipped week of meal planning would pause it and someone has to un-pause it in
-  the dashboard. Mitigation: a GitHub Actions cron job that hits the REST
-  endpoint every 3 days. Cheap insurance, set up in phase 0.
+- Supabase: 500 MB database, 50k monthly active users. Plenty.
+- **Supabase pauses a free project after 7 days without API activity.** A
+  skipped week of meal planning pauses it and someone has to un-pause it in the
+  dashboard. Mitigation: a GitHub Actions cron that hits the REST endpoint every
+  3 days. Set up in phase 0.
 - Netlify: 100 GB bandwidth, 300 build minutes/month. Two users won't dent it.
-- No automated backups on Supabase free. Add an "Export all recipes as JSON"
-  button and run it occasionally. Also protects against lock-in.
+- No automated backups on Supabase free. Add "Export everything as JSON" and
+  run it occasionally. Also avoids lock-in.
 
 ---
 
 ## 3. Data model
 
+All tables have `id uuid primary key default gen_random_uuid()`, `created_at`,
+`updated_at` (trigger-maintained) unless noted. Every household-owned table has
+`household_id` and an RLS policy: the row is visible and writable only if
+`auth.uid()` is in `household_members` for that `household_id`. Additional
+restrictions are called out per table.
+
 ```
-households            id, name, created_at
-household_members     household_id, user_id (auth.users), role
-                      -> every table below is scoped by household_id via RLS
+households            name
+household_members     household_id, user_id (auth.users), role ('owner'|'member')
+user_settings         user_id PK, week_start_dow (0-6, default 0),
+                      edit_scope ('household'|'user', default 'household'),
+                      aisle_order (text[])
 
-recipes               id, household_id, title, source_url (nullable, unique per
-                      household), image_url, servings, prep_minutes,
-                      cook_minutes, instructions (text[]), notes, tags (text[]),
-                      is_archived, created_by, created_at, updated_at
+-- Recipe container: identity and shared metadata. Content lives in versions.
+recipes               household_id, source_url (nullable; unique per household
+                      after normalization), source_domain, image_url,
+                      is_favorite, is_archived, created_by, cooked_count (int),
+                      last_cooked_at (nullable), search_text (tsvector,
+                      generated; see 4.1)
 
-recipe_ingredients    id, recipe_id, position, section ("For the sauce"),
-                      raw_text (exactly as written / imported),
-                      quantity (numeric, nullable), quantity_max (for ranges),
-                      unit (nullable), name (normalized), prep_note ("diced"),
-                      is_optional
+-- Recipe content. Exactly one 'original' per recipe, 0..n variants.
+recipe_versions       recipe_id, kind ('original'|'variant'),
+                      scope ('household'|'user'),      -- who owns a variant
+                      scope_user_id (nullable; set when scope='user'),
+                      title, servings (numeric), prep_minutes, cook_minutes,
+                      instructions (jsonb: [{section?, text}]),
+                      notes, created_by, based_on_version_id (nullable),
+                      is_locked (bool)                  -- see 4.6
+                      UNIQUE (recipe_id) WHERE kind='original'
+                      UNIQUE (recipe_id, scope, scope_user_id) WHERE kind='variant'
 
+recipe_ingredients    version_id, position, section (nullable),
+                      raw_text, quantity (numeric, nullable),
+                      quantity_max (nullable, for ranges), unit (nullable),
+                      name (normalized), prep_note (nullable), is_optional
+
+-- Which version each user is looking at. Absent row = default rule (4.6).
+recipe_view_prefs     user_id, recipe_id, version_id   PK (user_id, recipe_id)
+
+-- Tag vocabulary and assignments (4.2)
+tags                  household_id (nullable = global seed), family
+                      ('cuisine'|'dish_type'|'protein'|'diet'|'other'),
+                      slug, label, synonyms (text[])
+recipe_tags           recipe_id, tag_id, source ('auto'|'user'),
+                      is_suppressed (bool)   PK (recipe_id, tag_id)
+
+-- Ingredient knowledge: aliases, aisle, staples (4.4)
 ingredient_catalog    household_id, canonical_name, aliases (text[]),
                       category (aisle), is_staple
-                      -> learned mappings: once you tell it "scallion" =
-                         "green onion" and lives in Produce, it remembers
 
-plans                 id, household_id, week_start (date), status
-                      (planning | shopping | done), notes
-
-plan_recipes          plan_id, recipe_id, servings_multiplier,
-                      day (nullable), meal (nullable)
-
-plan_items            id, plan_id, name, quantity, unit, category,
-                      is_checked, is_skipped ("already have it"),
-                      is_manual, source_recipe_ids (uuid[]),
-                      source_texts (text[]), position, updated_at
-                      -> this IS the grocery list. It's a snapshot, so past
-                         lists survive later recipe edits and deletions.
+-- Weekly plans
+plans                 household_id, week_start (date), status
+                      ('planning'|'shopping'|'done'), notes
+                      UNIQUE (household_id, week_start)
+plan_recipes          plan_id, recipe_id, version_id, servings_multiplier
+                      (numeric default 1), day (nullable 0-6), meal (nullable)
+plan_items            plan_id, name, quantity, quantity_display (text), unit,
+                      category, is_checked, is_skipped, is_manual,
+                      source_recipe_ids (uuid[]), source_texts (text[]),
+                      position
+                      -> this IS the grocery list. It's a snapshot.
 ```
 
-Row-level security: a user can read/write rows whose `household_id` matches a
-row in `household_members` for `auth.uid()`. Nobody outside the household sees
-anything, and unknown sign-ups see an empty app with no household. Only the
-anon key ships to the browser. The service-role key lives only in the Netlify
-function's environment.
+Keys and secrets: only the anon key ships to the browser. The service-role key
+lives only in the Netlify function's environment. Migrations live in
+`supabase/migrations/*.sql` and are the source of truth for the schema; the
+builder never edits the schema through the dashboard.
 
 ---
 
-## 4. Core features
+## 4. Features
 
-### 4.1 Recipe library
+### 4.1 Recipe library: search, filter, sort
 
-- List view with search (title, tag, ingredient), sort by name / recently added
-  / last cooked, favorite toggle, tag filter.
-- Recipe detail: image, servings, times, ingredients (grouped by section),
-  instructions, source link, notes ("we like extra garlic").
-- Manual entry form. Ingredients entered one per line as free text; the parser
-  splits them into quantity / unit / name and shows the result so you can fix it.
-- Edit, duplicate, archive (soft delete). Archived recipes stay attached to
-  historical plans.
-- "Last made" and "times made" derived from plan history.
+**Search** (MUST)
 
-### 4.2 URL import
+- One text box. Matches against: active-version title, ingredient names, tag
+  labels, notes, source domain. Case-insensitive, prefix-tolerant ("tomat"
+  matches "tomatoes").
+- Implementation: a generated `tsvector` column on `recipes` is not possible
+  across tables, so use a SQL function `recipe_search_text(recipe_id)` and a
+  materialized `search_text` column on `recipes` refreshed by triggers on
+  `recipe_versions`, `recipe_ingredients`, and `recipe_tags`. Query with
+  `to_tsquery('simple', 'tomat:*')`. GIN index on `search_text`.
+- The library is small, so the client MAY load all non-archived recipes once
+  (with tags and active-version title) and filter/sort locally for instant
+  response, while search hits the server function. Either approach passes the
+  tests; do not build both.
 
-Server function `POST /api/import-recipe { url }`, auth-required (verifies the
-Supabase JWT so it isn't an open proxy).
+**Filters** (MUST)
+
+| Family | Values (seeded) | Semantics |
+|---|---|---|
+| Cuisine | American, Mexican, Italian, Mediterranean, Asian, Indian, Middle Eastern, Other | OR within family |
+| Dish type | Burger, Grill, Soup, Salad, Pasta, Sandwich, Casserole, Stir-fry, Slow cooker, Breakfast, Dessert, Side, Snack | OR within family |
+| Protein | Beef, Chicken, Pork, Seafood, Turkey, Lamb, Vegetarian | OR within family |
+| Diet | Dairy-free, Gluten-free, Vegan, Vegetarian, Nut-free, Low-carb | AND within family (each is a constraint) |
+| Ingredient | free text, e.g. "chicken thigh" | "contains" or "excludes"; matches normalized ingredient names of the active version |
+| Flags | Favorites only, Never cooked, Archived | AND |
+
+- Families combine with AND. Example: Cuisine ∈ {Mexican, American} AND Dish
+  type ∈ {Grill} AND Diet ⊇ {Dairy-free}.
+- Active filters render as removable chips above the list. Filter and sort
+  state MUST live in the URL query string (`?cuisine=mexican,american&sort=-cooked`)
+  so back button and sharing a link work.
+- Users MAY add custom tags in the "Other" family from the edit screen.
+
+**Sort** (MUST): Title A-Z, Recently added, Recently updated, Last cooked,
+Most cooked, Total time (prep + cook). Default: Recently added. Direction
+toggle.
+
+**Result row**: image thumbnail (placeholder if none), title, tag chips (max 4,
+"+n"), total time, cooked count, favorite star, a small "edited" badge if a
+variant exists.
+
+### 4.2 Automatic tagging
+
+Tags are detected when a recipe is created or imported, and again on demand
+("Re-detect tags" button). Detection never removes a user-added tag and never
+re-adds a tag the user removed (that is what `is_suppressed` records).
+
+**Sources, in order, all applied (union):**
+
+1. Structured data from import: schema.org `recipeCuisine`, `recipeCategory`,
+   `keywords`, `suitableForDiet` (e.g. `GlutenFreeDiet` → gluten-free,
+   `VeganDiet` → vegan, `LowLactoseDiet` → dairy-free is NOT assumed).
+   Each value is matched against `tags.label` and `tags.synonyms`
+   case-insensitively; unmatched values are dropped, not turned into new tags.
+2. **Keyword rules on the title** for cuisine and dish type. Seed synonyms so
+   "Tex-Mex", "taco", "enchilada", "carnitas" → Mexican; "BBQ", "grilled",
+   "smoked" → Grill; "chowder", "bisque", "stew" → Soup; and so on. The synonym
+   list lives in the `tags.synonyms` column so it can be edited without a
+   deploy.
+3. **Ingredient rules** on normalized ingredient names of the original
+   version:
+   - Protein: presence of any term in a per-protein dictionary (beef: "beef",
+     "ground beef", "steak", "chuck", "brisket", "short rib"; pork: "pork",
+     "bacon", "ham", "sausage", "prosciutto"; seafood: "shrimp", "salmon",
+     "cod", "tuna", "crab", ...). Multiple proteins → multiple tags.
+     "Vegetarian" protein tag is applied only when no protein dictionary hits.
+   - Diet tags are derived by **absence**: dairy-free when no ingredient hits
+     the dairy dictionary (milk, butter, cheese, cream, yogurt, ghee, whey,
+     half-and-half, sour cream, plus cheese names: parmesan, cheddar,
+     mozzarella, feta, ...); gluten-free when none hit the gluten dictionary
+     (flour, bread, pasta, noodle, soy sauce, breadcrumbs, tortilla (flour),
+     couscous, barley, beer, ...); vegan when vegetarian AND dairy-free AND no
+     egg/honey; nut-free when no nut dictionary hit.
+   - Absence-derived diet tags are shown with a dotted outline and an "auto"
+     tooltip until the user confirms them (tap → `source='user'`). Filters
+     treat auto and confirmed tags the same; the visual is the only difference.
+     This is a household convenience, not an allergy guarantee, and the UI
+     says so once in the tag editor.
+4. Dictionaries are plain TypeScript arrays in `src/lib/tagging/dictionaries.ts`
+   with a unit test per family.
+
+**Editing tags**: the recipe edit screen shows each family as a chip picker.
+Removing an auto tag sets `is_suppressed=true` (row kept). Adding sets
+`source='user'`. Tags belong to the recipe container, not to a version, so both
+of you see the same tags regardless of which version you're viewing.
+
+### 4.3 Recipe detail and manual entry
+
+- Detail: image, title, version switcher (4.6), servings with a scale control,
+  times, ingredients grouped by section, instructions as numbered steps
+  (grouped by section if any), source link, notes, tags, "cooked n times, last
+  on <date>", buttons: Edit, Add to this week, Favorite, Archive, Re-detect
+  tags, Export.
+- Manual entry form: title, servings, prep/cook minutes, image URL, ingredients
+  as a textarea one per line, instructions as a textarea one step per line
+  (blank line separates sections; a line ending with ":" is a section header),
+  notes. On blur, the ingredient textarea shows the parsed result beside it
+  (qty / unit / name / prep) with inline correction. Saving creates the
+  recipe, its `original` version, ingredients, and runs tagging.
+- Edit, duplicate ("Save as new recipe"), archive (soft), unarchive.
+
+### 4.4 URL import
+
+Server function `POST /.netlify/functions/import-recipe` with body `{ url }`
+and the user's Supabase JWT in `Authorization`. The function verifies the JWT
+and returns a parsed recipe; it does not write to the database. The client
+shows the preview and saves.
 
 Extraction order, first hit wins:
 
-1. **JSON-LD** `@type: Recipe`. This covers the large majority of recipe sites
-   because Google requires it for rich results. Must handle: `@graph` arrays,
-   `@type` given as an array, multiple JSON-LD blocks, `recipeInstructions` as a
-   string / string array / `HowToStep[]` / `HowToSection[]`, `recipeYield` as a
-   string or number or array, HTML entities and `<br>` inside strings.
-2. **Microdata / RDFa** (`itemtype="https://schema.org/Recipe"`). Older sites.
-3. **Heuristic fallback**: find a heading matching /ingredients/i and grab the
-   following `<ul>`/`<ol>`; same for instructions. Flag result as "low
-   confidence".
-4. **Nothing found**: return the page title and let the user paste text into
-   the manual form. Never fail silently.
+1. **JSON-LD** `@type: Recipe`. Handle: `@graph`, `@type` as array, several
+   JSON-LD blocks, `recipeInstructions` as string / string[] / `HowToStep[]` /
+   `HowToSection[]` (sections become instruction sections), `recipeYield` as
+   number / string ("4 servings", "Makes 12") / array, `image` as string /
+   object / array, HTML entities and `<br>` inside strings, `recipeIngredient`
+   lines that are actually section headers ("For the sauce:").
+2. **Microdata** (`itemtype` ending in `/Recipe`, `itemprop` fields).
+3. **Heuristic**: heading matching /ingredients/i followed by a `ul`/`ol`;
+   same for /(instructions|directions|method)/i. Response carries
+   `confidence: 'low'`.
+4. **Nothing**: return `{ title, confidence: 'none' }` and the client opens
+   the manual form with the URL and title prefilled. Never fail silently.
 
-Always show an editable preview before saving. Dedupe on `source_url`
-(normalized: strip tracking params, trailing slash, `www`): if it already
-exists, offer "open existing" or "re-import and overwrite".
+Dedupe on normalized `source_url` (lowercase host, strip `www.`, strip
+`utm_*`/`fbclid`/`ref` params, strip trailing slash and fragment). If a
+recipe with that URL exists: offer "Open existing" or "Re-import" (replaces
+the original version's content; variants are untouched; a warning notes that
+the variant may now differ from a changed original).
 
-Server-side safety: only `http(s)`, resolve DNS and refuse private / loopback
-ranges (SSRF), 10 s timeout, 2 MB response cap, follow at most 5 redirects, send
-a normal browser User-Agent.
+Safety (MUST): `http`/`https` only; resolve the host and refuse loopback,
+link-local, and RFC 1918 ranges; 10 s timeout; 2 MB response cap; at most 5
+redirects, re-checking the host on each; browser-like User-Agent; reject
+non-HTML content types except `application/ld+json`.
 
-### 4.3 Weekly plan
+### 4.5 Weekly plan
 
-- One plan per week, keyed on `week_start`. "This week" and "next week" are one
-  tap away. Configurable week start day (default Sunday).
-- Add recipes from the library with a servings multiplier (recipe says 4, you
-  want 6 → 1.5x). Optionally assign to a day, but a plain bag of recipes is
-  fine and is the default.
-- Add ad-hoc items directly ("dish soap", "bananas").
-- "Copy last week" to start from a previous plan.
+- One plan per week per household, keyed on `week_start`. "This week" / "next
+  week" are one tap. Week start day comes from `user_settings.week_start_dow`
+  of whoever created the plan; default Sunday.
+- Add a recipe: choose servings multiplier (recipe says 4, want 6 → 1.5).
+  The plan stores `version_id` = the adding user's active version for that
+  recipe (4.6), and shows "Chili — our version" / "Chili — original". The
+  version can be changed from the plan.
+- Assigning a recipe to a day is optional. Default is a plain bag of recipes.
+- Ad-hoc items typed directly into the list ("dish soap").
+- "Copy last week" copies `plan_recipes` and manual `plan_items`.
+- Marking a plan done increments `cooked_count` and sets `last_cooked_at` on
+  every recipe in it (once per plan; idempotent).
 
-### 4.4 Generate the list
+### 4.6 Recipe versions: original and edited
 
-For each plan recipe, for each non-optional ingredient:
+Every recipe has exactly one `original` version and zero or more `variant`
+versions. Today every variant has `scope='household'` ("our version"). The
+schema and RLS also support `scope='user'` for the public future; the v1 UI
+never creates those, but nothing in v1 may assume they don't exist.
 
-1. Scale quantity by the multiplier.
-2. Normalize the name: lowercase, singularize, strip prep notes, apply
-   `ingredient_catalog` aliases.
-3. Drop it if the catalog marks it as a staple (salt, pepper, olive oil) unless
-   the recipe calls for a large amount (configurable threshold, e.g. ≥ 1 cup).
-4. Merge with existing items of the same normalized name **and compatible
-   unit**. `2 cups flour` + `1 cup flour` → `3 cups flour`. `1 cup flour` +
-   `200 g flour` → one line, two sub-quantities shown ("1 cup + 200 g"). Don't
-   guess conversions between volume and weight.
-5. Assign an aisle category from the catalog; unknown → "Other", and any
-   category you set is written back to the catalog so it's learned.
-6. Keep `source_recipe_ids` so the list can show "for: Chili, Tacos".
+**Rules**
 
-Regeneration rules (important, easy to get wrong): regenerating after adding a
-recipe must **not** wipe manual items or checked state. Recipe-sourced items are
-re-derived and matched to existing rows by normalized name; manual items and
-`is_checked` / `is_skipped` flags are preserved; items whose source recipe was
-removed are deleted.
+- **Original is immutable when imported.** If `recipes.source_url` is set, the
+  original version has `is_locked=true`. Locked versions cannot be updated or
+  deleted (enforced by an RLS policy and a `BEFORE UPDATE` trigger, not just
+  the UI). Re-import (4.4) is the one path that replaces a locked original,
+  done by the function's service role.
+- **Original is editable by its author when manual.** For a recipe with no
+  `source_url`, the original has `is_locked=false` and its `created_by` can
+  edit it in place. Anyone else (future public case) gets a variant. The edit
+  screen for an unlocked original offers two buttons: "Update original" and
+  "Save as our version".
+- **Edit creates or updates the variant.** Pressing Edit on a locked original,
+  or on any recipe when the user is not the author, opens the editor prefilled
+  from the version being viewed. Save upserts the variant for
+  (`recipe_id`, `scope`, `scope_user_id`) where scope comes from
+  `user_settings.edit_scope` (household in v1). `based_on_version_id` records
+  what it was forked from. Ingredients are replaced wholesale on save (delete +
+  insert inside one RPC, `save_recipe_version`).
+- **Switching.** The detail screen shows a segmented control: "Original" |
+  "Our version" (| "My version" later). Selecting one writes
+  `recipe_view_prefs`. The choice is per user, so one of you can view the
+  original while the other views the edited one.
+- **Default view** when no pref row exists: the user's own `user` variant if
+  any, else the `household` variant if any, else the original.
+- **What's different.** When viewing a variant, an "n changes" link opens a
+  side-by-side of ingredients and steps against the original, with added,
+  removed, and changed lines highlighted. Line matching: ingredients by
+  normalized `name`, steps by position. SHOULD, not MUST.
+- **Revert.** "Delete our version" removes the variant (confirm dialog).
+  Plans that referenced it keep working because `plan_items` is a snapshot;
+  `plan_recipes.version_id` is set `ON DELETE SET NULL` and falls back to the
+  original for display.
+- **Tags** stay on the container (4.2). "Re-detect tags" runs on the version
+  being viewed.
+- **RLS for versions**: original and household-scoped versions are visible to
+  all household members; a `user`-scoped version is visible only where
+  `scope_user_id = auth.uid()`. Same for `recipe_ingredients` via join.
+- **Going public later**: flipping `edit_scope` to `user` makes Edit produce
+  personal variants; the household variant becomes read-only history. No
+  migration needed. That is the whole point of storing scope now.
 
-### 4.5 Shopping mode
+### 4.7 Generate the grocery list
 
-- Grouped by aisle, aisle order configurable (match your store's layout).
-- Big tap targets, checked items drop to the bottom of their group and fade.
-- "Skip" = already have it at home (distinct from bought).
-- Quick-add box at the top for things you remember in the store.
-- Realtime: both phones subscribe to `plan_items` for the active plan, so one
-  person's check-off appears on the other's screen within a second.
-- Optimistic updates with retry so a dead spot in the store doesn't lose a tap.
-- Tap an item to see the raw ingredient lines it came from.
-- "Finish shopping" marks the plan done; unchecked items can roll into next week.
+For each `plan_recipes` row, load the ingredients of `version_id` (fallback
+original). For each non-optional ingredient:
 
-### 4.6 PWA
+1. Scale `quantity` (and `quantity_max`) by `servings_multiplier`.
+2. Normalize the name: lowercase, trim, singularize (`eggs` → `egg`), strip
+   prep notes, apply `ingredient_catalog.aliases` → `canonical_name`.
+3. Drop it if the catalog marks it `is_staple`, unless quantity is at least
+   the staple threshold (1 cup / 200 g / 8 oz; hardcoded constant).
+4. Merge with an existing `plan_items` row of the same normalized name:
+   - same unit, or both convertible within volume (tsp/tbsp/cup/ml/l) or
+     within weight (g/kg/oz/lb): sum, then display in the larger unit
+     (`3 tsp` → `1 tbsp`, `16 oz` → `1 lb`).
+   - incompatible units (`1 cup` + `200 g`): one row, `quantity_display` =
+     "1 cup + 200 g". Never convert volume↔weight.
+   - no quantity on either side: one row, no number.
+   - countable units (none, "clove", "can", "egg"): sum and round UP to a
+     whole number for display.
+5. Assign `category` from the catalog; unknown → "Other". When the user
+   changes a category on the list, write it back to the catalog.
+6. Keep `source_recipe_ids` and `source_texts` so a tap shows "for: Chili
+   (2 lb ground beef), Tacos (1 lb ground beef)".
 
-- `manifest.json` + icons so it installs to the home screen and opens full
-  screen. Service worker caches the app shell only; data still comes from
-  Supabase. True offline editing is out of scope for v1.
+**Regeneration** (MUST): regenerating after the plan changes must not lose
+manual items or check state. Algorithm: compute the new set of recipe-sourced
+items; for each, find an existing row by normalized name; update quantity /
+sources / category, keep `is_checked` and `is_skipped`; insert new ones;
+delete recipe-sourced rows whose name is no longer produced and that are not
+`is_manual`; leave `is_manual` rows alone. Runs automatically when a recipe is
+added, removed, re-scaled, or its version changed on the plan.
+
+### 4.8 Shopping mode
+
+- Grouped by aisle in `user_settings.aisle_order` (default: Produce, Meat &
+  Seafood, Dairy & Eggs, Bakery, Deli, Frozen, Pantry, Canned, Spices,
+  Beverages, Household, Other). Groups with no items are hidden.
+- Big tap targets (min 48 px). Checked items sink to the bottom of their group,
+  struck through, 50% opacity. "Skip" = already have it (distinct from bought,
+  shown greyed with a home icon).
+- Quick-add box pinned at top; new items are `is_manual`, category "Other".
+- Realtime: subscribe to `plan_items` for the active plan via Supabase
+  Realtime. Optimistic toggle with TanStack mutation; on failure, roll back and
+  toast. Retry up to 3 times with backoff on network errors.
+- Tap an item → sheet with sources, quantity, category picker, delete.
+- "Finish shopping" sets status `done`, updates cooked stats, and offers to
+  roll unchecked, unskipped items into next week's plan as manual items.
+
+### 4.9 PWA
+
+`manifest.json`, icons, `display: standalone`. Service worker caches the app
+shell only (Workbox via `vite-plugin-pwa`). Data is always live. Full offline
+editing is LATER.
+
+### 4.10 Export
+
+"Export everything" downloads a JSON file: recipes with all versions,
+ingredients, tags, catalog, plans. "Import from export" restores into an empty
+household. Not a sync mechanism.
 
 ---
 
-## 5. Edge cases and things not in the original ask
+## 5. Auth and access
+
+- Google sign-in via Supabase Auth. Session lifetime: refresh tokens enabled,
+  so you are not logging in in the store.
+- Disable public sign-ups in Supabase settings. Both users are invited from the
+  dashboard and inserted into `household_members` by a seed migration.
+- An authenticated user with no household membership sees a "You're not part
+  of a household yet" screen and nothing else. RLS guarantees this even if the
+  UI is bypassed.
+
+---
+
+## 6. Edge cases
 
 **Import**
 
-- Sites with no structured data, paywalls (NYT Cooking), heavy JS rendering, or
-  bot-blocking (403 from Cloudflare). Fallback is always "paste it in".
-- Video-only recipes (TikTok, Instagram, YouTube). Not importable; store the
-  URL + manual ingredients.
-- Pages containing several recipes (roundups). Take the first `Recipe` node and
-  say so in the preview.
-- Ingredient text quirks: unicode fractions (½), ranges ("2-3 cloves"), "to
-  taste", "juice of 1 lemon", "1 (14 oz) can", "salt and pepper", sub-headers
-  inside the list ("For the sauce:"), metric vs. US units, non-English pages.
-- Image URLs go stale. Store the URL only; show a placeholder if it 404s.
-  Copying images into Supabase storage is a later nice-to-have.
-- Long-term: a bookmarklet / Android share-target that grabs the JSON-LD from
-  the page in your own browser and posts it to the app. Sidesteps bot-blocking
-  entirely.
+- No structured data, paywalls (NYT Cooking), JS-rendered pages, Cloudflare
+  403. Fallback is always the manual form with title prefilled.
+- Video-only recipes (TikTok, Instagram, YouTube): store URL + manual entry.
+- Roundup pages with several `Recipe` nodes: take the first, say so in the
+  preview, let the user pick from the others if fewer than 10.
+- Ingredient quirks: unicode fractions (½), ranges ("2-3 cloves"), "to taste"
+  (quantity null), "juice of 1 lemon" (name "lemon", prep "juice of"),
+  "1 (14 oz) can black beans" (qty 1, unit "can", name "black beans", note
+  "14 oz"), "salt and pepper" (two ingredients), inline section headers,
+  metric units, non-English pages (import as-is; tagging will mostly miss).
+- Stale images: store the URL; placeholder on error. Copying images into
+  Supabase Storage is LATER.
+- Same URL imported twice: dedupe flow in 4.4.
+- LATER: bookmarklet / Android share-target that posts the page's JSON-LD from
+  the user's own browser, sidestepping bot-blocking.
+
+**Tagging**
+
+- A recipe that hits two cuisines ("Korean BBQ tacos") gets both; the user
+  removes one if they care.
+- Absence-derived diet tags can be wrong when an ingredient is named unusually
+  ("queso fresco" must be in the dairy dictionary). Dictionaries are tests'
+  responsibility; the "auto" outline is the UI's honesty about it.
+- A variant that removes the dairy does not automatically change the
+  container's tags. The user taps "Re-detect tags" on that version if wanted.
+- Synonym collisions ("grilled cheese" → Grill and Sandwich): acceptable;
+  both apply.
+
+**Versions**
+
+- Re-import changes the original underneath an existing variant. The variant is
+  untouched; the detail screen shows a one-time notice "Original was updated
+  on <date>".
+- Author edits an unlocked manual original after a variant exists: allowed;
+  same notice.
+- Deleting a variant that a current plan references: allowed; plan shows
+  original and the list snapshot is unchanged until regenerated.
+- Two people editing the same household variant at once: last save wins.
+  Include `updated_at` in the save RPC and reject with a "someone else saved
+  first, reload?" error if it differs (SHOULD).
 
 **Aggregation**
 
-- Same thing, different names: scallion / green onion, cilantro / coriander,
-  eggs / egg. Handled by the catalog aliases, which grow as you correct them.
-- Fractional discrete items after scaling (1.33 eggs). Round up for countable
-  units; display as mixed fractions for cups/tbsp.
-- Recipe quantity vs. purchase quantity: the list says "tomato paste (3 tbsp)",
-  not "0.5 can". The number is a hint for how much to buy, not a purchase count.
-- Optional ingredients are excluded by default with a toggle to include.
-- Sub-recipes (a pizza recipe that links to your dough recipe). Out of scope
-  for v1; note it as a possible `recipe_components` table later.
+- Same thing, different names (scallion / green onion, cilantro / coriander,
+  egg / eggs): catalog aliases, which grow as you correct them.
+- Fractional discrete items after scaling: round up.
+- Recipe quantity vs. purchase quantity: the list says "tomato paste (3
+  tbsp)", not "0.5 can". The number is a hint.
+- Optional ingredients excluded by default; toggle on the plan to include.
+- Sub-recipes: LATER (`recipe_components` table).
 
 **Data integrity**
 
-- Editing a recipe after generating the list doesn't change the list; a
-  "regenerate" button does, following the rules in 4.4.
-- Deleting a recipe used in past plans: archive, don't hard-delete. The plan's
-  snapshot keeps the history readable anyway.
-- Both of you editing the same list at once: last write wins per item, which is
-  fine for checkboxes. Realtime keeps screens in sync.
-
-**Auth and access**
-
-- Google sign-in is the smoothest on phones. Magic links work but mean opening
-  email every time the session expires. Disable public sign-up in Supabase, or
-  rely on RLS so an unknown account just sees nothing.
-- Long session lifetime so you aren't logging in in the store.
+- Editing a recipe after generating the list does not change the list until
+  regenerated; the plan screen shows a "list is out of date" banner when a
+  referenced version's `updated_at` is newer than the plan's last generation.
+- Archived recipes stay attached to plans and history.
+- Concurrent check-offs: last write wins per item; realtime keeps screens in
+  sync.
 
 **Ops**
 
-- Supabase auto-pause (see section 2). Keep-alive cron in GitHub Actions.
-- Environment secrets: `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY` in
-  Netlify build env; `SUPABASE_SERVICE_ROLE_KEY` only in the function's env.
-- Export/import JSON for backups and to avoid lock-in.
+- Supabase auto-pause: keep-alive GitHub Action every 3 days.
+- Env: `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY` in Netlify build env;
+  `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`, `SUPABASE_JWT_SECRET` only in
+  the function env.
 
 ---
 
-## 6. Phases
+## 7. Screens
 
-**Phase 0 — Foundations (1 evening)**
+1. **Sign in** — Google button. Nothing else.
+2. **Library** (`/recipes`) — search box, filter button opening a sheet with
+   the six families, sort menu, chips row, result list, FAB "+ Add" with
+   "From URL" / "Manually".
+3. **Import preview** (`/recipes/import`) — URL box, fetch, editable preview,
+   Save.
+4. **Recipe detail** (`/recipes/:id`) — as in 4.3 with the version switcher.
+5. **Recipe edit** (`/recipes/:id/edit?version=`) — form from 4.3, tag pickers
+   from 4.2, save buttons from 4.6.
+6. **Plan** (`/plan/:weekStart`) — recipe cards with multiplier and version,
+   ad-hoc items, "Generate / Regenerate list", "Go shopping".
+7. **Shopping** (`/plan/:weekStart/shop`) — 4.8.
+8. **Settings** (`/settings`) — week start, aisle order, staples list, catalog
+   editor (alias → canonical → aisle), export/import, sign out.
 
-- Scaffold Vite + React + TS + Tailwind; Netlify config; deploy the empty shell.
-- Create Supabase project; write the schema + RLS as SQL migrations in
-  `supabase/migrations/`; create the household and add both users.
-- Google auth working end to end. Keep-alive GitHub Action.
+Mobile first at 390 px wide; the layout must also be usable at desktop width
+(max content width 720 px, centered).
+
+---
+
+## 8. Phases and acceptance criteria
+
+**Phase 0 — Foundations**
+
+- Vite + React + TS + Tailwind scaffold; Netlify deploy of the empty shell.
+- Supabase project; all migrations from section 3 applied; seed migration for
+  the household, two members, global tags, default catalog.
+- Google sign-in works end to end on the deployed URL.
+- Keep-alive GitHub Action committed and passing.
+- Done when: both users can sign in on their phones and see an empty library.
 
 **Phase 1 — Recipes**
 
-- Recipe list, detail, manual create/edit, archive, tags, search.
-- Ingredient parser with editable preview.
-- Import function: JSON-LD + microdata + heuristic fallback + dedupe.
+- Manual create/edit/archive, ingredient parser with preview.
+- Import function with all four extraction tiers, dedupe, and safety checks.
+- Original + household variant, switcher, view prefs, locked originals.
+- Auto-tagging with editable chips.
+- Library search, filters, sort, URL-state.
+- Done when: the tests in section 10 for parsing, tagging, versions, and
+  filters pass, and importing 10 real recipe URLs from different sites yields
+  a correct preview for at least 8.
 
 **Phase 2 — Plan and list**
 
-- Weekly plan screen, add/remove recipes, servings multiplier, ad-hoc items.
-- List generation with merging, staples, catalog aliases, categories.
-- Shopping mode with realtime sync and optimistic check-offs.
+- Weekly plan, multiplier, version choice, ad-hoc items, copy last week.
+- List generation and regeneration per 4.7.
+- Shopping mode with realtime and optimistic updates.
+- Done when: the merge and regeneration tests pass, and a check-off on one
+  phone shows on the other within 2 seconds.
 
 **Phase 3 — Polish**
 
-- PWA manifest + service worker, aisle ordering, "copy last week", roll over
-  unchecked items, JSON export, last-cooked stats, staples management UI.
+- PWA, aisle ordering, roll-over of unbought items, cooked stats, export /
+  import, "what's different" view, settings screen.
 
-**Later ideas**
-
-- Bookmarklet / share-target import. Multi-store lists. Day-by-day meal
-  calendar view. Photo of a handwritten recipe → text. Nutrition.
+**LATER**: bookmarklet import, multi-store, calendar view, photo-to-text,
+nutrition, per-user variants UI, image copying.
 
 ---
 
-## 7. Proposed repo layout
+## 9. Repo layout and conventions
 
 ```
 /
-  src/                 React app
-    features/recipes, plans, shopping, auth
-    lib/supabase.ts, lib/ingredients.ts (parse + normalize + merge)
+  src/
+    app/                routes, layout, providers
+    features/
+      auth/
+      recipes/          library, detail, edit, import preview
+      tagging/          dictionaries.ts, detect.ts (pure)
+      plans/
+      shopping/
+      settings/
+    lib/
+      supabase.ts
+      ingredients/      parse.ts, normalize.ts, merge.ts (pure)
+      units.ts          conversion tables (pure)
+      urls.ts           normalizeSourceUrl (pure)
+    types/database.ts   generated by `supabase gen types`
   netlify/functions/import-recipe.ts
+  netlify/functions/lib/extract/  jsonld.ts, microdata.ts, heuristic.ts (pure)
   supabase/migrations/*.sql
+  supabase/seed.sql
   .github/workflows/keepalive.yml
   netlify.toml
   PLAN.md
 ```
 
-`lib/ingredients.ts` (parse, normalize, merge) gets real unit tests. It's the
-part most likely to produce a wrong list, and it's pure logic.
+- Pure logic (anything under `lib/`, `tagging/`, `extract/`) takes plain data
+  in and returns plain data out, with no Supabase calls, so it is unit-testable
+  without a database.
+- Database writes that touch several tables go through Postgres RPC functions
+  (`save_recipe_version`, `generate_plan_items`, `finish_plan`) so they are
+  atomic. The client never does multi-table writes itself.
+- Regenerate `types/database.ts` after every migration.
+- Strict TypeScript, ESLint, Prettier. CI runs lint, typecheck, and Vitest on
+  every push; Netlify deploy previews on PRs.
 
 ---
 
-## 8. Assumptions and open questions
+## 10. Test plan
 
-Assumptions made in this plan:
+The builder writes these before or alongside the feature. Each bullet is at
+least one test.
 
-- US units by default, metric shown as-is when a recipe uses it.
-- Week starts Sunday.
-- A week is a bag of recipes; assigning recipes to specific days is optional.
+**`lib/ingredients/parse.ts`**
+
+- "2 cups all-purpose flour, sifted" → qty 2, unit cup, name "all-purpose flour", prep "sifted"
+- "½ tsp salt" and "1 1/2 cups milk" → 0.5 / 1.5
+- "2-3 cloves garlic, minced" → qty 2, max 3, unit clove
+- "1 (14 oz) can black beans, drained" → qty 1, unit can, name "black beans", note contains "14 oz"
+- "salt and pepper to taste" → two ingredients, qty null
+- "juice of 1 lemon" → name "lemon"
+- "For the sauce:" → section header, not an ingredient
+- "Optional: chopped cilantro" → is_optional true
+
+**`lib/ingredients/normalize.ts`**
+
+- eggs → egg; tomatoes → tomato; "green onions, sliced" → green onion
+- alias lookup: scallion → green onion when catalog says so
+- unknown name passes through unchanged
+
+**`lib/ingredients/merge.ts`**
+
+- 2 cup + 1 cup flour → 3 cup
+- 3 tsp + 1 tbsp → 2 tbsp (display in larger unit)
+- 1 cup + 200 g flour → one row, display "1 cup + 200 g"
+- 1 egg + 1.5 egg (after scaling) → 3 egg (rounded up)
+- staple "salt, 1 tsp" dropped; "salt, 2 cups" (pickling) kept
+- regeneration keeps `is_checked` on a row that still exists, deletes a row whose recipe was removed, never touches `is_manual` rows
+
+**`features/tagging/detect.ts`**
+
+- title "Grilled Chicken Tacos" → Grill, Mexican, Chicken
+- ingredients [ground beef, cheddar, flour tortilla] → Beef; not Dairy-free; not Gluten-free
+- ingredients [chickpeas, olive oil, lemon] → Vegetarian, Vegan, Dairy-free, Gluten-free, Nut-free
+- "queso fresco" counts as dairy
+- suppressed tag is not re-added on re-detect; user tag survives re-detect
+- schema.org `suitableForDiet: GlutenFreeDiet` → Gluten-free
+
+**`netlify/functions/lib/extract/`** (fixtures: saved HTML from 6 real sites)
+
+- JSON-LD in `@graph`; `@type: ["Recipe", "NewsArticle"]`; `HowToSection` instructions; `recipeYield: ["4", "4 servings"]`; ingredient line that is a header
+- microdata-only page
+- heuristic page returns `confidence: 'low'`
+- page with nothing returns `confidence: 'none'` and title
+- SSRF: `http://127.0.0.1`, `http://10.0.0.1`, `file:///etc/passwd`, and a redirect to a private IP are all rejected
+- dedupe: `https://www.example.com/recipe/?utm_source=x#top` and `https://example.com/recipe` normalize equal
+
+**Database (pgTAP or Vitest against a local Supabase)**
+
+- member of household A cannot read recipes of household B
+- locked original cannot be updated by anyone through the anon role
+- unlocked manual original can be updated by its author, not by the other member
+- `user`-scoped variant is invisible to the other member
+- `save_recipe_version` replaces ingredients atomically
+- `finish_plan` increments `cooked_count` exactly once when called twice
+
+**Playwright smoke (against a deploy preview)**
+
+- sign in → import a URL → save → recipe appears in library with tags
+- edit → save as our version → switcher shows both → filter by tag finds it
+- add two recipes to this week → generate → shopping mode → check an item →
+  reload → still checked
+
+---
+
+## 11. Assumptions and open questions
+
+Assumptions:
+
+- US units by default; metric shown as-is when a recipe uses it.
+- Week starts Sunday (configurable per user).
+- A week is a bag of recipes; days are optional.
 - Google sign-in for both accounts.
+- Variants are household-shared in v1; personal variants come with the public
+  release.
 
-Questions worth answering before phase 2, none of which block phase 0 or 1:
+Questions that do not block phase 0 or 1:
 
-1. Do you want a day-by-day calendar view, or is "these 5 recipes this week"
-   enough?
-2. One store, or do you split between two (e.g. Costco + a regular store)?
-3. Which day does your week start?
+1. Day-by-day calendar view, or is "these five recipes this week" enough?
+2. One store, or split between two?
+3. Any cuisines or dish types missing from the seed lists in 4.1?
