@@ -57,7 +57,9 @@ Next.js (one function is the whole backend; SSR buys nothing here).
 
 **Free-tier limits that matter**
 
-- Supabase: 500 MB database, 50k monthly active users. Plenty.
+- Supabase: 500 MB database, 1 GB file storage, 2 GB storage egress per
+  month, 50k monthly active users. Plenty: at ~150 KB per resized recipe
+  photo, 1 GB is several thousand recipes.
 - **Supabase pauses a free project after 7 days without API activity.** A
   skipped week of meal planning pauses it and someone has to un-pause it in the
   dashboard. Mitigation: a GitHub Actions cron that hits the REST endpoint every
@@ -85,10 +87,19 @@ user_settings         user_id PK, week_start_dow (0-6, default 0),
 
 -- Recipe container: identity and shared metadata. Content lives in versions.
 recipes               household_id, source_url (nullable; unique per household
-                      after normalization), source_domain, image_url,
+                      after normalization), source_domain,
+                      image_path (nullable; Supabase Storage object path),
+                      image_source_url (nullable; where it was copied from),
+                      import_snapshot (jsonb, nullable; the extracted
+                        structured data as received, for re-parsing later),
+                      imported_at (nullable),
                       is_favorite, is_archived, created_by, cooked_count (int),
                       last_cooked_at (nullable), search_text (tsvector,
                       generated; see 4.1)
+
+-- Storage: private bucket `recipe-images`, objects at
+-- <household_id>/<recipe_id>.<ext>. RLS on storage.objects: a user may read
+-- and write objects whose first path segment is a household they belong to.
 
 -- Recipe content. Exactly one 'original' per recipe, 0..n variants.
 recipe_versions       recipe_id, kind ('original'|'variant'),
@@ -246,8 +257,8 @@ of you see the same tags regardless of which version you're viewing.
   (`target="_blank" rel="noopener noreferrer"`). Manual recipes show no icon.
   The same icon appears on the import preview and in the library row's
   overflow menu.
-- Manual entry form: title, servings, prep/cook minutes, image URL, ingredients
-  as a textarea one per line, instructions as a textarea one step per line
+- Manual entry form: title, servings, prep/cook minutes, photo (4.4a),
+  ingredients as a textarea one per line, instructions as a textarea one step per line
   (blank line separates sections; a line ending with ":" is a section header),
   notes. On blur, the ingredient textarea shows the parsed result beside it
   (qty / unit / name / prep) with inline correction. Saving creates the
@@ -276,6 +287,15 @@ Extraction order, first hit wins:
 4. **Nothing**: return `{ title, confidence: 'none' }` and the client opens
    the manual form with the URL and title prefilled. Never fail silently.
 
+**Everything is saved, nothing is re-fetched** (MUST). The import copies
+the recipe into the database: title, ingredients, steps, yield, times, and
+the image (4.4a). The source page is never contacted again unless the user
+explicitly presses "Re-import". If the site takes the recipe down or moves
+it, the app is unaffected; the external-link icon simply leads to a dead
+page. The function also returns the raw extracted structured data, which the
+client stores in `recipes.import_snapshot`, so a future parser improvement
+can re-run over saved data without fetching.
+
 Dedupe on normalized `source_url` (lowercase host, strip `www.`, strip
 `utm_*`/`fbclid`/`ref` params, strip trailing slash and fragment). If a
 recipe with that URL exists: offer "Open existing" or "Re-import" (replaces
@@ -286,6 +306,52 @@ Safety (MUST): `http`/`https` only; resolve the host and refuse loopback,
 link-local, and RFC 1918 ranges; 10 s timeout; 2 MB response cap; at most 5
 redirects, re-checking the host on each; browser-like User-Agent; reject
 non-HTML content types except `application/ld+json`.
+
+### 4.4a Recipe images
+
+**Where the image comes from on import**, first hit wins:
+
+1. Recipe `image` from JSON-LD or microdata: string, `ImageObject` (use
+   `url` or `contentUrl`), or array (take the first; prefer the largest if
+   width/height are given).
+2. `<meta property="og:image">`, then `<meta name="twitter:image">`.
+3. `<link rel="image_src">`.
+4. Nothing: recipe saves with no image; placeholder shown; user can add a
+   photo later.
+
+Relative URLs are resolved against the page URL. The chosen URL is shown in
+the import preview with a "use a different image" option.
+
+**Copying it** (MUST): on save, the client calls
+`POST /.netlify/functions/store-recipe-image` with `{ recipeId, imageUrl }`
+and the user's JWT. The function verifies the JWT and that the user belongs
+to the recipe's household, fetches the image with the same safety rules as
+4.4 (allowed hosts, 10 s timeout, 5 MB cap, `image/*` content type only),
+resizes so the longest edge is 1600 px and re-encodes as JPEG at quality 82
+(`sharp`; WebP if simpler, but one format everywhere), uploads it to
+`recipe-images/<household_id>/<recipe_id>.jpg` with the service role, and
+sets `recipes.image_path` and `image_source_url`. The image URL from the
+site is not used for display at any point.
+
+Failure is non-fatal: the recipe is saved without an image, the detail page
+shows the placeholder and a "Retry image" button, and the error is logged.
+Re-import re-runs this step and overwrites the object.
+
+**Photo upload for manual recipes** (MUST, phase 3): the edit form has a
+photo field that opens the phone's camera or library (`<input type="file"
+accept="image/*" capture="environment">`). The client resizes on a canvas to
+1600 px longest edge, JPEG 0.82, and uploads directly to the same bucket path
+via the Supabase client (RLS allows it), then sets `image_path`. Also
+available on imported recipes to replace the copied image. Removing a photo
+deletes the object.
+
+**Serving images**: the bucket is private. The client requests signed URLs
+with a 7-day expiry and caches them in TanStack Query keyed by `image_path`;
+one round trip per image per week. The library list requests them in one
+batch call (`createSignedUrls`). Placeholder is an inline SVG, no request.
+
+**Export** (4.10) includes images as a zip alongside the JSON, so a backup
+is complete.
 
 ### 4.5 Weekly plan
 
@@ -477,8 +543,16 @@ household. Not a sync mechanism.
   "1 (14 oz) can black beans" (qty 1, unit "can", name "black beans", note
   "14 oz"), "salt and pepper" (two ingredients), inline section headers,
   metric units, non-English pages (import as-is; tagging will mostly miss).
-- Stale images: store the URL; placeholder on error. Copying images into
-  Supabase Storage is LATER.
+- Images: copied into storage at import (4.4a), so a site removing or
+  moving its photo does not affect the app. A site that blocks image
+  fetches with a 403 leaves the recipe imageless with a retry button; the
+  user can upload their own photo instead.
+- Source page removed or moved: the recipe is unaffected because all content
+  and the image were copied at import. The external-link icon may lead to a
+  dead page; that is expected and needs no handling.
+- Image that is not really the recipe (site logo, author headshot from
+  `og:image`): the preview shows the chosen image so the user can swap it
+  before saving.
 - Same URL imported twice: dedupe flow in 4.4.
 - LATER: bookmarklet / Android share-target that posts the page's JSON-LD from
   the user's own browser, sidestepping bot-blocking.
@@ -583,6 +657,8 @@ Mobile first at 390 px wide; the layout must also be usable at desktop width
 
 - Manual create/edit/archive, ingredient parser with preview.
 - Import function with all four extraction tiers, dedupe, and safety checks.
+- Image extraction with og:image fallback, and copying into Supabase Storage
+  via the store-recipe-image function. Signed-URL display.
 - Original + household variant, switcher, view prefs, locked originals.
 - Auto-tagging with editable chips.
 - Library search, filters, sort, URL-state.
@@ -601,10 +677,12 @@ Mobile first at 390 px wide; the layout must also be usable at desktop width
 **Phase 3 — Polish**
 
 - PWA, aisle ordering, roll-over of unbought items, cooked stats, export /
-  import, "what's different" view, settings screen.
+  import (with images), "what's different" view, settings screen.
+- Photo upload from the phone for manual recipes and to replace an imported
+  image.
 
 **LATER**: bookmarklet import, multi-store, calendar view, photo-to-text,
-nutrition, per-user variants UI, image copying.
+nutrition, per-user variants UI.
 
 ---
 
@@ -628,6 +706,7 @@ nutrition, per-user variants UI, image copying.
       urls.ts           normalizeSourceUrl (pure)
     types/database.ts   generated by `supabase gen types`
   netlify/functions/import-recipe.ts
+  netlify/functions/store-recipe-image.ts
   netlify/functions/lib/extract/  jsonld.ts, microdata.ts, heuristic.ts (pure)
   supabase/migrations/*.sql
   supabase/seed.sql
@@ -705,6 +784,8 @@ least one test.
 - page with nothing returns `confidence: 'none'` and title
 - SSRF: `http://127.0.0.1`, `http://10.0.0.1`, `file:///etc/passwd`, and a redirect to a private IP are all rejected
 - dedupe: `https://www.example.com/recipe/?utm_source=x#top` and `https://example.com/recipe` normalize equal
+- image extraction: JSON-LD `image` as string / `ImageObject` / array picks the right URL; page with no recipe image falls back to `og:image`; relative image URL resolves against the page URL; page with neither returns `image: null`
+- store-recipe-image: rejects a non-image content type; rejects a request for a recipe in another household; a 403 from the image host leaves `image_path` null and the recipe saved; output object is JPEG with longest edge ≤ 1600 px
 
 **Database (pgTAP or Vitest against a local Supabase)**
 
