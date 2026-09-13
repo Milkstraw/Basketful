@@ -65,8 +65,12 @@ Next.js (one function is the whole backend; SSR buys nothing here).
   photo, 1 GB is several thousand recipes.
 - **Supabase pauses a free project after 7 days without API activity.** A
   skipped week of meal planning pauses it and someone has to un-pause it in the
-  dashboard. Mitigation: a GitHub Actions cron that hits the REST endpoint every
-  3 days. Set up in phase 0.
+  dashboard. Mitigation: a Netlify **scheduled function** (free tier) that
+  runs a trivial select through the REST endpoint every 3 days. Not a
+  GitHub Actions cron: GitHub disables scheduled workflows in a repository
+  after 60 days without commits, which is exactly what happens once the app
+  is built, so that approach fails silently at the moment it matters. Set
+  up in phase 0.
 - Netlify: 100 GB bandwidth, 300 build minutes/month. Two users won't dent it.
 - No automated backups on Supabase free. Add "Export everything as JSON" and
   run it occasionally. Also avoids lock-in.
@@ -94,8 +98,10 @@ stores                household_id, name, position, aisle_order (text[]),
                       is_default (bool; exactly one per household)
 
 -- Recipe container: identity and shared metadata. Content lives in versions.
-recipes               household_id, source_url (nullable; unique per household
-                      after normalization), source_domain,
+recipes               household_id, source_url (nullable; as entered),
+                      source_url_normalized (nullable; computed by
+                        `lib/urls.ts` before insert; UNIQUE (household_id,
+                        source_url_normalized)), source_domain,
                       image_path (nullable; Supabase Storage object path),
                       image_source_url (nullable; where it was copied from),
                       import_snapshot (jsonb, nullable; the extracted
@@ -119,7 +125,12 @@ recipe_versions       recipe_id, kind ('original'|'variant'),
                       notes, created_by, based_on_version_id (nullable),
                       is_locked (bool)                  -- see 4.6
                       UNIQUE (recipe_id) WHERE kind='original'
-                      UNIQUE (recipe_id, scope, scope_user_id) WHERE kind='variant'
+                      UNIQUE (recipe_id, scope, scope_user_id)
+                        NULLS NOT DISTINCT WHERE kind='variant'
+                      -- NULLS NOT DISTINCT is required: the household
+                      -- variant has a null scope_user_id, and a plain
+                      -- unique index treats nulls as distinct, which would
+                      -- allow two "our version" rows for one recipe.
 
 recipe_ingredients    version_id, position, section (nullable),
                       raw_text, quantity (numeric, nullable),
@@ -357,7 +368,10 @@ shows the preview and saves.
 Extraction order, first hit wins:
 
 1. **JSON-LD** `@type: Recipe`. Handle: `@graph`, `@type` as array, several
-   JSON-LD blocks, `recipeInstructions` as string / string[] / `HowToStep[]` /
+   JSON-LD blocks (parse each block in its own try/catch and skip the
+   broken ones: trailing commas, HTML comments, and unescaped newlines
+   inside strings are common in the wild), `recipeInstructions` as
+   string / string[] / `HowToStep[]` /
    `HowToSection[]` (sections become instruction sections), `recipeYield` as
    number / string ("4 servings", "Makes 12") / array, `image` as string /
    object / array, HTML entities and `<br>` inside strings, `recipeIngredient`
@@ -385,7 +399,7 @@ the original version's content; variants are untouched; a warning notes that
 the variant may now differ from a changed original).
 
 Safety (MUST): `http`/`https` only; resolve the host and refuse loopback,
-link-local, and RFC 1918 ranges; 10 s timeout; 2 MB response cap; at most 5
+link-local, and RFC 1918 ranges; 8 s timeout; 2 MB response cap; at most 5
 redirects, re-checking the host on each; browser-like User-Agent; reject
 non-HTML content types except `application/ld+json`.
 
@@ -405,15 +419,19 @@ Relative URLs are resolved against the page URL. The chosen URL is shown in
 the import preview with a "use a different image" option.
 
 **Copying it** (MUST): on save, the client calls
-`POST /.netlify/functions/store-recipe-image` with `{ recipeId, imageUrl }`
-and the user's JWT. The function verifies the JWT and that the user belongs
-to the recipe's household, fetches the image with the same safety rules as
-4.4 (allowed hosts, 10 s timeout, 5 MB cap, `image/*` content type only),
-resizes so the longest edge is 1600 px and re-encodes as JPEG at quality 82
-(`sharp`; WebP if simpler, but one format everywhere), uploads it to
-`recipe-images/<household_id>/<recipe_id>.jpg` with the service role, and
-sets `recipes.image_path` and `image_source_url`. The image URL from the
-site is not used for display at any point.
+`POST /.netlify/functions/fetch-image` with `{ url }` and the user's JWT.
+The function verifies the JWT, fetches the image with the same safety
+rules as 4.4 (allowed hosts, 8 s timeout, 5 MB cap, `image/*` content type
+only), and returns the bytes with their content type. The browser draws
+the bytes onto a canvas (same origin now, so no taint), resizes so the
+longest edge is 1600 px, encodes JPEG at quality 0.82, uploads to
+`recipe-images/<household_id>/<recipe_id>.jpg` through the Supabase client
+(storage RLS allows the household prefix), and sets `recipes.image_path`
+and `image_source_url`. No image library runs on the server: `sharp` is a
+native binary that needs bundler exceptions on Netlify and fails in
+confusing ways, and this path avoids it entirely. The same canvas resize
+is reused for phone photo upload below. The image URL from the site is
+not used for display at any point.
 
 Failure is non-fatal: the recipe is saved without an image, the detail page
 shows the placeholder and a "Retry image" button, and the error is logged.
@@ -455,7 +473,9 @@ is complete.
   servings can be changed from the card.
 - **Reordering** (MUST): drag a card within a day, between days, or to and
   from Unscheduled (`@dnd-kit/core` + sortable; touch sensors enabled with a
-  250 ms hold delay so scrolling still works). Every card also has an
+  250 ms hold delay so scrolling still works; the drag handle has
+  `touch-action: none`, without which iOS Safari scrolls the page instead
+  of dragging). Every card also has an
   overflow menu with "Move to…" (day list) and "Move up / down" as the
   non-drag fallback. Drop writes `day` and `position`; positions are
   renumbered 0..n within the affected days in one RPC (`move_plan_recipe`).
@@ -571,7 +591,11 @@ optional ones included:
      the family the first ingredient used. Conversion happens at display
      time from the stored total, so two users with different settings see
      the same row in their own units.
-     Mixed-number display (`1 ½ cups`), never `1.5 cups`.
+     Mixed-number display (`1 ½ cups`), never `1.5 cups`. Quantities are
+     stored as decimals, so ⅓ is 0.3333 and three of them sum to 0.9999:
+     the formatter snaps to the nearest eighth or third (whichever is
+     closer, tolerance 0.02) before rendering, so the result reads "1 cup".
+     `lib/units.ts` owns this and has a test for it.
    - incompatible families (`1 cup` + `200 g`): one row, `quantity_display` =
      "1 cup + 200 g". Never convert volume↔weight.
    - no quantity on either side: one row, no number.
@@ -627,8 +651,14 @@ added, removed, re-scaled, or its version changed on the plan.
 - Quick-add box pinned at top of each tab; new items are `is_manual`,
   category "Other", store = the current tab.
 - Realtime: subscribe to `plan_items` for the active plan via Supabase
-  Realtime. Optimistic toggle with TanStack mutation; on failure, roll back and
-  toast. Retry up to 3 times with backoff on network errors.
+  Realtime. The migration that creates the table must also run
+  `alter publication supabase_realtime add table plan_items`; without it
+  nothing arrives and no error is raised. Optimistic toggle with TanStack
+  mutation; on failure, roll back and toast. Retry up to 3 times with
+  backoff on network errors. Your own writes echo back through the
+  subscription: keep a set of item ids with a pending local mutation and
+  ignore incoming events for those ids until the mutation settles,
+  otherwise a fast double tap flickers or reverts.
 - Each row: checkbox, "2 yellow onions" in cooking units, purchase hint if
   any, and, when the item came from at least one recipe, a small link icon at
   the end of the name. Tapping the row toggles checked; tapping the icon
@@ -669,8 +699,12 @@ household. Not a sync mechanism.
 
 - Google sign-in via Supabase Auth. Session lifetime: refresh tokens enabled,
   so you are not logging in in the store.
-- Disable public sign-ups in Supabase settings. Both users are invited from the
-  dashboard and inserted into `household_members` by a seed migration.
+- Leave public sign-ups **on**. Disabling them rejects a Google account
+  that was not pre-created, and pre-creating one to match a Google identity
+  is fiddly. Both owners sign in once with Google; the seed migration then
+  inserts their `auth.users` ids into `household_members` (the owner pastes
+  the two ids into `supabase/seed.sql` after the first sign-in). Nobody else
+  can see anything, per the next bullet.
 - An authenticated user with no household membership sees a "You're not part
   of a household yet" screen and nothing else. RLS guarantees this even if the
   UI is bypassed.
@@ -767,7 +801,19 @@ household. Not a sync mechanism.
 
 **Ops**
 
-- Supabase auto-pause: keep-alive GitHub Action every 3 days.
+- Supabase auto-pause: Netlify scheduled function every 3 days (section 2
+  explains why not GitHub Actions).
+- Dates: `week_start` and `plan_days.day` are handled as date strings
+  (`YYYY-MM-DD`) end to end, never as JavaScript `Date` objects converted
+  with `toISOString()`, which shifts to UTC and makes "this week" wrong
+  after 5 pm Pacific. Use `date-fns` `format` / `parseISO` with local
+  time only.
+- Function timeouts: Netlify functions are killed at 10 s. Every outbound
+  fetch inside one uses an 8 s abort so the function returns a clean error
+  instead of dying.
+- iOS: the nav pill and any bottom sheet add `env(safe-area-inset-bottom)`
+  to their bottom offset, and `index.html` sets `viewport-fit=cover`;
+  wake lock needs iOS 16.4+ and degrades to nothing on older.
 - Env: `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY` in Netlify build env;
   `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`, `SUPABASE_JWT_SECRET` only in
   the function env.
@@ -831,14 +877,23 @@ Mobile first at 390 px wide; the layout must also be usable at desktop width
   3. Supabase → Authentication → Providers → Google: paste client ID and
      secret. Authentication → URL configuration: site URL = Netlify URL,
      redirect URLs include the Netlify URL and localhost.
-  4. Authentication → Settings: disable "Allow new users to sign up" after
-     both accounts exist, or leave on and rely on RLS.
+  4. Authentication → Settings: leave "Allow new users to sign up" on
+     (section 5). After both owners have signed in once, copy their user
+     ids into the seed migration.
+  5. **Test on a real iPhone before anything else is built**: install the
+     deploy to the home screen, then sign in from inside the installed app.
+     iOS keeps separate storage for Safari and the installed app, so a
+     Safari sign-in does not carry over, and the OAuth redirect must return
+     into the installed app. If it does not, switch the sign-in call to
+     stay in the same window (`skipBrowserRedirect: false`, redirect to the
+     app URL) and re-test before continuing.
 - Error reporting: Sentry free tier (5k events/month) wired into the React
   app and both Netlify functions, with the release tagged by the Netlify
   commit SHA. If Sentry is not wanted, the fallback is `console.error` in
   the browser and Netlify function logs, and section 4.4a's "retry image"
   button is the only signal an image copy failed.
-- Keep-alive GitHub Action committed and passing.
+- Keep-alive Netlify scheduled function deployed; its first run visible in
+  the function log.
 - Hosting URL: `basketful.netlify.app` (or the nearest free variant) unless a custom domain is bought
   (about $10/year, the only paid item anywhere in this plan). Netlify
   handles DNS and HTTPS for a custom domain at no charge.
@@ -919,7 +974,8 @@ photo-to-text, nutrition, per-user variants UI, a third store.
   netlify/functions/lib/extract/  jsonld.ts, microdata.ts, heuristic.ts (pure)
   supabase/migrations/*.sql
   supabase/seed.sql
-  .github/workflows/keepalive.yml
+  netlify/functions/keepalive.ts        scheduled, every 3 days
+  netlify/functions/fetch-image.ts
   netlify.toml
   PLAN.md
 ```

@@ -33,22 +33,32 @@ completes it. Spec references are to `PLAN.md`.
       `user_settings`, `stores`, `updated_at` trigger, RLS helper
       `is_household_member(household_id)`. Done when pgTAP/Vitest DB tests
       for cross-household isolation pass.
-- [ ] **P0-07** Migration 0002: `recipes`, `recipe_versions`,
+- [ ] **P0-07** Migration 0002 (variant uniqueness uses NULLS NOT
+      DISTINCT; `source_url_normalized` carries the unique index):
+      `recipes`, `recipe_versions`,
       `recipe_ingredients`, `recipe_view_prefs`, `tags`, `recipe_tags`,
       `ingredient_catalog` with RLS per spec §3 and §4.6 (locked-original
       trigger, user-scoped version visibility). Done when the §10 database
       tests for versions pass.
 - [ ] **P0-08** Migration 0003: `plans`, `plan_days`, `plan_recipes`,
-      `plan_items`; storage bucket `recipe-images` with path-prefix RLS.
+      `plan_items` (added to the `supabase_realtime` publication in the
+      same migration); storage bucket `recipe-images` with path-prefix RLS
+      on `storage.objects`.
 - [ ] **P0-09** Seed migration: one household, both members, global tag
       vocabulary with synonyms (§4.2), stores Winco (default) and Costco with
       default aisle order, default catalog (staples, common aliases,
       purchase units from §4.7). `default_servings = 4`.
-- [ ] **P0-10** Google sign-in via Supabase Auth; session persistence; the
-      "not part of a household" screen. Done when both owners sign in on
-      phones on the deploy URL.
-- [ ] **P0-11** Keep-alive GitHub Action hitting the REST endpoint every 3
-      days. Done when the first scheduled run is green.
+- [ ] **P0-10** Google sign-in via Supabase Auth with sign-ups left on;
+      session persistence; the "not part of a household" screen. Done when
+      both owners sign in on phones on the deploy URL and their user ids
+      are in the seed migration.
+- [ ] **P0-10a (owner + builder)** Install the deploy to an iPhone home
+      screen and sign in from inside the installed app. Done when the
+      session persists across relaunch. If the redirect does not return
+      into the app, fix per spec §8 phase 0 step 5 before continuing.
+- [ ] **P0-11** Keep-alive as a Netlify scheduled function (every 3 days,
+      one trivial select). Not GitHub Actions. Done when the first run
+      shows in the function log.
 - [ ] **P0-12** Sentry (or console fallback) wired into the app and both
       functions, release tagged by commit SHA.
 - [ ] **P0-13** `README.md` setup steps verified by a fresh clone.
@@ -61,7 +71,8 @@ completes it. Spec references are to `PLAN.md`.
 - [ ] **P1-02** `lib/ingredients/normalize.ts` (singularize, strip prep,
       alias lookup). §10 tests pass.
 - [ ] **P1-03** `lib/units.ts`: families, conversions, largest-whole-unit
-      display, mixed-number formatting. §10 unit tests pass.
+      display, mixed-number formatting with eighth/third snapping so
+      3 × ⅓ renders "1". §10 unit tests pass.
 - [ ] **P1-04** `features/tagging/dictionaries.ts` and `detect.ts`
       (structured data, title synonyms, ingredient rules, absence-derived
       diets, suppression). §10 tagging tests pass.
@@ -79,9 +90,11 @@ completes it. Spec references are to `PLAN.md`.
 - [ ] **P1-09** `netlify/functions/import-recipe.ts`: JWT verification, SSRF
       guard, timeouts, size cap, redirect re-check, content-type check.
       Returns parsed recipe + `import_snapshot`. §10 SSRF tests pass.
-- [ ] **P1-10** `netlify/functions/store-recipe-image.ts`: fetch, resize
-      with `sharp` to 1600 px JPEG, upload with service role, set
-      `image_path`. Non-fatal failure path. §10 tests pass.
+- [ ] **P1-10** `netlify/functions/fetch-image.ts` (JWT, SSRF guard, 8 s
+      abort, 5 MB cap, image/* only, returns bytes) plus
+      `lib/images/resize.ts` (canvas resize to 1600 px, JPEG 0.82) and the
+      client upload that sets `image_path`. No `sharp`. Non-fatal failure
+      path. §10 tests pass.
 - [ ] **P1-11** Import preview screen: URL box, fetch, editable preview,
       image swap, dedupe flow ("open existing" / "re-import"), save.
 - [ ] **P1-12** Recipe detail (§4.3): version switcher, servings stepper
@@ -104,7 +117,8 @@ completes it. Spec references are to `PLAN.md`.
 ## P2 — Plan and list
 
 - [ ] **P2-01** Plan screen (§4.5): seven day rows from the user's week
-      start, `plan_days` toggles with notes, Unscheduled bucket, recipe
+      start (dates as `YYYY-MM-DD` strings, local time, never
+      `toISOString`), `plan_days` toggles with notes, Unscheduled bucket, recipe
       cards with servings and version, header counts.
 - [ ] **P2-02** `features/plans/move.ts` + RPC `move_plan_recipe`; dnd-kit
       drag with 250 ms hold; "Move to…" and up/down menu fallback. §10 move
@@ -124,7 +138,8 @@ completes it. Spec references are to `PLAN.md`.
       icon, quick-add per store, long-press sheet with category and store
       pickers writing back to the catalog.
 - [ ] **P2-08** Realtime subscription on `plan_items` with optimistic
-      toggles, retry, and undo toasts.
+      toggles, retry, undo toasts, and echo suppression for items with a
+      pending local mutation.
 - [ ] **P2-09** Item sources page (§4.8) with per-recipe rows linking to
       `/recipes/:id?version=`.
 - [ ] **P2-10** Finish shopping: status `done`, RPC `finish_plan`
