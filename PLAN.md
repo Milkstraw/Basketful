@@ -82,7 +82,7 @@ All tables have `id uuid primary key default gen_random_uuid()`, `created_at`,
 restrictions are called out per table.
 
 ```
-households            name
+households            name, default_servings (numeric, default 4; see 4.5)
 household_members     household_id, user_id (auth.users), role ('owner'|'member')
 user_settings         user_id PK, week_start_dow (0-6, default 0),
                       unit_system ('us'|'metric', default 'us'),
@@ -100,7 +100,8 @@ recipes               household_id, source_url (nullable; unique per household
                       import_snapshot (jsonb, nullable; the extracted
                         structured data as received, for re-parsing later),
                       imported_at (nullable),
-                      is_favorite, is_archived, created_by, cooked_count (int),
+                      is_favorite, is_archived, rating ('up'|'down'|null),
+                      created_by, cooked_count (int),
                       last_cooked_at (nullable), search_text (tsvector,
                       generated; see 4.1)
 
@@ -456,8 +457,23 @@ is complete.
   renumbered 0..n within the affected days in one RPC (`move_plan_recipe`).
 - Multiple recipes on one day are allowed (a main and a side); they order
   top to bottom.
+- **Servings, not multipliers** (MUST): the add-recipe sheet shows a
+  servings stepper, prefilled with `households.default_servings`, next to
+  the recipe's own yield ("recipe makes 4"). The multiplier is derived
+  (`wanted / recipe_servings`, rounded to the nearest 0.25, minimum 0.25)
+  and stored; the user never types a multiplier. Recipes with unknown
+  yield default to 1x and show "yield unknown". `default_servings` is
+  edited in Settings.
 - Ad-hoc items typed directly into the list ("dish soap"), with a store
   picker defaulting to the household default store.
+- **The active plan** (MUST): quick-add from anywhere (the Shop tab when no
+  week is selected, the library's "add to list" on an ingredient, the
+  home-screen shortcut) targets the current week's plan if its status is not
+  `done`, otherwise next week's plan, created on demand. The target is shown
+  in the quick-add box ("adding to next week") so it is never a surprise.
+- **How was it?** For each recipe on a day that has passed, the plan card
+  shows thumbs up / down. Sets `recipes.rating` (household-level in v1).
+  Also editable from the recipe detail. Library filter "Would make again".
 - "Copy last week" copies `plan_days`, `plan_recipes` (with day and
   position), and manual `plan_items`.
 - Header shows "n dinners planned, m days off" and a "Generate list" /
@@ -777,7 +793,16 @@ household. Not a sync mechanism.
    size), export/import, sign out.
 
 Mobile first at 390 px wide; the layout must also be usable at desktop width
-(max content width 720 px, centered).
+(max content width 720 px, centered). Visual design is specified in section
+12.
+
+9. **Cook mode** (`/recipes/:id/cook?version=&servings=`) — phase 3. Full
+   screen, larger type, wake lock so the screen stays on
+   (`navigator.wakeLock.request('screen')`, re-acquired on visibility
+   change), one step at a time with big previous / next targets, a
+   collapsible ingredient panel scaled to the chosen servings, step
+   ingredients highlighted when a step mentions them (simple substring match
+   on ingredient names). Exit returns to the detail page.
 
 ---
 
@@ -788,8 +813,29 @@ Mobile first at 390 px wide; the layout must also be usable at desktop width
 - Vite + React + TS + Tailwind scaffold; Netlify deploy of the empty shell.
 - Supabase project; all migrations from section 3 applied; seed migration for
   the household, two members, global tags, default catalog.
-- Google sign-in works end to end on the deployed URL.
+- Google sign-in works end to end on the deployed URL. One-time manual
+  setup, done by the owner with the builder's instructions:
+  1. Google Cloud Console → new project → APIs & Services → OAuth consent
+     screen: External, app name, support email; add both household emails
+     as test users (Testing mode is fine; no verification needed for the
+     email and profile scopes).
+  2. Credentials → OAuth client ID (Web): authorized JavaScript origin =
+     the Netlify URL and `http://localhost:5173`; redirect URI =
+     `https://<project>.supabase.co/auth/v1/callback`.
+  3. Supabase → Authentication → Providers → Google: paste client ID and
+     secret. Authentication → URL configuration: site URL = Netlify URL,
+     redirect URLs include the Netlify URL and localhost.
+  4. Authentication → Settings: disable "Allow new users to sign up" after
+     both accounts exist, or leave on and rely on RLS.
+- Error reporting: Sentry free tier (5k events/month) wired into the React
+  app and both Netlify functions, with the release tagged by the Netlify
+  commit SHA. If Sentry is not wanted, the fallback is `console.error` in
+  the browser and Netlify function logs, and section 4.4a's "retry image"
+  button is the only signal an image copy failed.
 - Keep-alive GitHub Action committed and passing.
+- Hosting URL: `<app-name>.netlify.app` unless a custom domain is bought
+  (about $10/year, the only paid item anywhere in this plan). Netlify
+  handles DNS and HTTPS for a custom domain at no charge.
 - Done when: both users can sign in on their phones and see an empty library.
 
 **Phase 1 — Recipes**
@@ -803,7 +849,20 @@ Mobile first at 390 px wide; the layout must also be usable at desktop width
 - Library search, filters, sort, URL-state.
 - Done when: the tests in section 10 for parsing, tagging, versions, and
   filters pass, and importing 10 real recipe URLs from different sites yields
-  a correct preview for at least 8.
+  a correct preview for at least 8. Use these ten, saving each page's HTML
+  as a fixture under `netlify/functions/lib/extract/__fixtures__/` on first
+  fetch so tests never hit the network:
+  1. allrecipes.com (JSON-LD, `@graph`)
+  2. seriouseats.com (JSON-LD, `HowToSection`)
+  3. budgetbytes.com (WordPress Recipe Maker JSON-LD)
+  4. foodnetwork.com (JSON-LD, `@type` array)
+  5. bonappetit.com (JSON-LD, yield as string)
+  6. simplyrecipes.com (JSON-LD)
+  7. smittenkitchen.com (WordPress, older markup; may land on heuristic)
+  8. kingarthurbaking.com (JSON-LD, metric and US both present)
+  9. any small WordPress food blog with the Tasty Recipes plugin
+  10. cooking.nytimes.com — expected to fail on paywall; the test asserts
+      the graceful `confidence: 'none'` path, not a parsed recipe.
 
 **Phase 2 — Plan and list**
 
@@ -823,6 +882,7 @@ Mobile first at 390 px wide; the layout must also be usable at desktop width
   view, settings screen.
 - Photo upload from the phone for manual recipes and to replace an imported
   image.
+- Cook mode (screen 9), "How was it?" ratings, "Would make again" filter.
 
 **LATER**: bookmarklet import, more than one meal slot per day,
 photo-to-text, nutrition, per-user variants UI, a third store.
@@ -978,8 +1038,107 @@ Decided:
 - Variants are household-shared in v1; personal variants come with the public
   release.
 
+Decided in this round (defaults the builder uses unless changed):
+
+- Servings stepper with a household default instead of a raw multiplier.
+- Quick-add targets the current week unless it is done, then next week.
+- Cook mode and thumbs ratings in phase 3.
+- Sentry free tier for errors.
+- Ten named import fixture sites.
+- Google OAuth set up by the owner from the phase 0 checklist.
+
 Still open, none blocking:
 
-1. Which items should the seed catalog send to Costco by default? Deferred
+1. **App name.** Candidates are listed at the end of section 12. Until chosen, the
+   working title in code and mockups is "Larder"; it is a single constant
+   (`APP_NAME`) plus the manifest and favicon, so renaming is a five-minute
+   change.
+2. **Household default servings.** The mechanism is specified; the number
+   is not. Default 4 until the owner sets it in Settings.
+3. **Custom domain.** Netlify subdomain until told otherwise.
+4. Which items should the seed catalog send to Costco by default? Deferred
    by the owner; everything starts at Winco and gets moved once from the
    list. Revisit after a few weeks of use.
+
+---
+
+## 12. Design
+
+**Visual reference**: the owner will supply a Dribbble shot as the design
+reference; it goes in `docs/design/` with a note on which screens it
+covers. Once it lands, the builder lifts palette, type, radii, and spacing
+from it and updates the tables below to match; the values below are
+provisional defaults so work can start before the reference is chosen.
+Everything else in this section (navigation, components, tap sizes,
+states, undo, badges) holds regardless of the reference.
+
+**Feel** (provisional): a quiet, warm utility. Photo-led where photos help
+(library, recipe detail), text-led where speed matters (plan, shopping).
+Never decorative at the cost of tap size or contrast.
+
+**Navigation**: bottom tab bar on phones with four tabs: Recipes, Plan,
+Shop, Settings. Shop opens the active plan's list directly. On desktop the
+same four items become a left rail. Within a tab, pages push with a back
+arrow in the top bar; sheets slide up from the bottom for pickers and item
+details.
+
+**Components**: Tailwind plus shadcn/ui (Button, Sheet, Tabs, Checkbox,
+Badge, Input, DropdownMenu, Dialog, Toast, Skeleton). Icons from Lucide.
+No other UI libraries. Drag and drop via dnd-kit as in 4.5.
+
+**Color** (provisional until the reference lands; CSS variables, light and
+dark; dark follows the system setting, with a manual override in Settings):
+
+| Token | Light | Dark | Use |
+|---|---|---|---|
+| bg | #FAF7F2 | #17150F | page background (warm off-white / warm near-black) |
+| surface | #FFFFFF | #221F17 | cards, sheets, tab bar |
+| border | #E7E1D6 | #3A3527 | hairlines |
+| text | #1F1B14 | #F1EBE0 | primary text |
+| muted | #7A7062 | #A59B8A | secondary text, badges |
+| accent | #2F6B4F | #7FBF9A | primary buttons, checked state, active tab |
+| accent-soft | #E3F0E8 | #22382C | selected chips, active tab background |
+| warn | #B9541B | #F0955F | out-of-date list badge, optional badge |
+| danger | #B3261E | #F2B8B5 | delete, destructive confirms |
+
+Contrast of text on bg and of white on accent is at least 4.5:1 in both
+modes; the builder checks with any WCAG contrast tool before changing a
+value.
+
+**Type** (provisional): Inter (self-hosted via `@fontsource/inter`,
+weights 400/500/600), system font stack as fallback. Base 16 px; shopping list rows 18 px;
+cook-mode steps 22 px; headings 600 weight. Numbers in the shopping list use
+`font-variant-numeric: tabular-nums`.
+
+**Spacing and touch**: 4 px grid. Minimum tap target 48 × 48 px on every
+control a thumb hits in the store (checkbox rows, tab bar, steppers,
+day toggles). 16 px side gutters on phones, 24 px on desktop. Cards have
+12 px radius, 1 px border, no shadow in light mode, a subtle lift in dark.
+
+**States** (every list screen implements all four):
+- Empty: an icon, one sentence, one primary action ("No recipes yet. Import
+  one from a link or add it by hand.").
+- Loading: skeleton rows matching the real row height; never a spinner over
+  a blank page.
+- Error: inline banner with retry; toast for background failures.
+- Offline: a thin banner "Offline. Changes will sync when you're back."
+  when `navigator.onLine` is false; check-offs still work optimistically.
+
+**Undo**: destructive or easy-to-fat-finger actions (check off, skip,
+delete item, remove recipe from plan, archive recipe) show a 5-second toast
+with Undo instead of a confirm dialog. Only "Delete our version" and "Delete
+store" use a confirm dialog.
+
+**Badges** on list rows: "optional" (warn outline), "check pantry" with a
+pantry icon (muted), "edited" (accent-soft) on library rows that have a
+variant, "auto" dotted outline on unconfirmed diet tags.
+
+**PWA identity**: app name from section 11, icon is a simple mark that reads
+at 48 px (to be drawn once the reference and name are set), theme color =
+accent, background color = bg. `display: standalone`, portrait orientation not locked.
+
+**Name candidates** (owner's pick): Larder (working title), Mise,
+Weeknight, Provisions, Supper Club, Basketful, Menu Board, Simmer.
+
+Still open in this section: the Dribbble reference, the final name, and the
+app icon.
