@@ -193,8 +193,8 @@ builder never edits the schema through the dashboard.
 
 | Family | Values (seeded) | Semantics |
 |---|---|---|
-| Cuisine | American, Mexican, Italian, Mediterranean, Asian, Indian, Middle Eastern, Other | OR within family |
-| Dish type | Burger, Grill, Soup, Salad, Pasta, Sandwich, Casserole, Stir-fry, Slow cooker, Breakfast, Dessert, Side, Snack | OR within family |
+| Cuisine | American, Southern, Cajun, BBQ, Mexican, Italian, Mediterranean, Chinese, Japanese, Thai, Korean, Vietnamese, Indian, Middle Eastern, Other | OR within family |
+| Dish type | Burger, Tacos, Pizza, Grill, Soup, Salad, Pasta, Sandwich, Bowl, Sheet pan, Casserole, Stir-fry, Slow cooker, Instant Pot, Breakfast, Dessert, Side, Snack | OR within family |
 | Protein | Beef, Chicken, Pork, Seafood, Turkey, Lamb, Vegetarian | OR within family |
 | Diet | Dairy-free, Gluten-free, Vegan, Vegetarian, Nut-free, Low-carb | AND within family (each is a constraint) |
 | Ingredient | free text, e.g. "chicken thigh" | "contains" or "excludes"; matches normalized ingredient names of the active version |
@@ -228,11 +228,73 @@ re-adds a tag the user removed (that is what `is_suppressed` records).
    `VeganDiet` → vegan, `LowLactoseDiet` → dairy-free is NOT assumed).
    Each value is matched against `tags.label` and `tags.synonyms`
    case-insensitively; unmatched values are dropped, not turned into new tags.
-2. **Keyword rules on the title** for cuisine and dish type. Seed synonyms so
-   "Tex-Mex", "taco", "enchilada", "carnitas" → Mexican; "BBQ", "grilled",
-   "smoked" → Grill; "chowder", "bisque", "stew" → Soup; and so on. The synonym
-   list lives in the `tags.synonyms` column so it can be edited without a
-   deploy.
+2. **Keyword rules on the title** for cuisine and dish type, matched as
+   whole words, case-insensitive, against the title and the import's
+   `keywords` field. The synonym list lives in the `tags.synonyms` column so
+   it can be edited without a deploy. Seed synonyms (the builder extends
+   these; each family has a test):
+
+   Cuisine
+   - American: "classic", "diner", "meatloaf", "mac and cheese", "pot roast"
+   - Southern: "southern", "fried chicken", "biscuit", "grits", "collard",
+     "cornbread", "chicken and dumplings"
+   - Cajun: "cajun", "creole", "gumbo", "jambalaya", "étouffée", "andouille",
+     "dirty rice"
+   - BBQ: "bbq", "barbecue", "barbeque", "pulled pork", "brisket", "ribs",
+     "smoked"
+   - Mexican: "mexican", "tex-mex", "taco", "enchilada", "carnitas", "burrito",
+     "quesadilla", "fajita", "salsa", "tamale", "pozole", "birria", "elote"
+   - Italian: "italian", "parmesan", "parmigiana", "marinara", "bolognese",
+     "risotto", "lasagna", "carbonara", "alfredo", "piccata", "pesto"
+   - Mediterranean: "mediterranean", "greek", "gyro", "tzatziki", "falafel",
+     "hummus", "shawarma", "souvlaki"
+   - Chinese: "chinese", "kung pao", "lo mein", "chow mein", "general tso",
+     "szechuan", "sichuan", "orange chicken", "fried rice", "dumpling",
+     "wonton", "mapo"
+   - Japanese: "japanese", "teriyaki", "ramen", "udon", "katsu", "miso",
+     "sushi", "yakitori", "donburi", "gyoza"
+   - Thai: "thai", "pad thai", "curry" (green/red/yellow/massaman/panang),
+     "tom yum", "tom kha", "larb", "satay"
+   - Korean: "korean", "bulgogi", "bibimbap", "gochujang", "kimchi",
+     "japchae", "tteokbokki"
+   - Vietnamese: "vietnamese", "pho", "banh mi", "bun", "vermicelli bowl",
+     "nuoc cham"
+   - Indian: "indian", "curry" (when no Thai term also hits), "tikka",
+     "masala", "korma", "vindaloo", "biryani", "dal", "naan", "paneer",
+     "tandoori", "saag"
+   - Middle Eastern: "middle eastern", "lebanese", "turkish", "persian",
+     "kofta", "kebab", "tabbouleh", "za'atar", "harissa", "shakshuka"
+
+   Dish type
+   - Burger: "burger", "slider", "patty melt"
+   - Tacos: "taco", "tacos", "tostada"
+   - Pizza: "pizza", "flatbread", "calzone", "stromboli"
+   - Grill: "grill", "grilled", "kebab", "skewer", "bbq"
+   - Soup: "soup", "chowder", "bisque", "stew", "chili", "broth", "ramen",
+     "pho", "gumbo"
+   - Salad: "salad", "slaw"
+   - Pasta: "pasta", "spaghetti", "penne", "fettuccine", "linguine",
+     "rigatoni", "lasagna", "ravioli", "gnocchi", "mac and cheese", "noodle"
+   - Sandwich: "sandwich", "sub", "hoagie", "wrap", "panini", "melt",
+     "banh mi", "sloppy joe"
+   - Bowl: "bowl", "poke", "grain bowl", "burrito bowl", "bibimbap"
+   - Sheet pan: "sheet pan", "sheet-pan", "one pan", "one-pan", "tray bake"
+   - Casserole: "casserole", "bake" (as in "chicken bake"), "hotdish",
+     "gratin", "enchilada casserole"
+   - Stir-fry: "stir fry", "stir-fry", "stirfry", "lo mein", "fried rice"
+   - Slow cooker: "slow cooker", "crockpot", "crock pot", "slow-cooked"
+   - Instant Pot: "instant pot", "pressure cooker", "instapot"
+   - Breakfast: "breakfast", "brunch", "pancake", "waffle", "omelet",
+     "omelette", "frittata", "french toast", "oatmeal", "granola", "hash"
+   - Dessert: "dessert", "cake", "cookie", "brownie", "pie", "tart",
+     "cheesecake", "pudding", "ice cream", "cobbler", "crumble"
+   - Side: "side", "side dish", "roasted vegetables", "mashed potatoes",
+     "rice pilaf", "cornbread", "biscuits"
+   - Snack: "snack", "dip", "appetizer", "bites", "popcorn", "trail mix"
+
+   A synonym can point at more than one tag ("bbq" → BBQ cuisine and Grill
+   dish type; "pho" → Vietnamese and Soup). Cuisine tags are not exclusive:
+   "Korean BBQ tacos" gets Korean, BBQ, Tacos.
 3. **Ingredient rules** on normalized ingredient names of the original
    version:
    - Protein: presence of any term in a per-protein dictionary (beef: "beef",
@@ -918,6 +980,6 @@ Decided:
 
 Still open, none blocking:
 
-1. Any cuisines or dish types missing from the seed lists in 4.1?
-2. Which items should the seed catalog send to Costco by default? Without a
-   list, everything starts at Winco and you move things once.
+1. Which items should the seed catalog send to Costco by default? Deferred
+   by the owner; everything starts at Winco and gets moved once from the
+   list. Revisit after a few weeks of use.
