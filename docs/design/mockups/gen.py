@@ -326,14 +326,14 @@ def sources():
 
 # ---------- 6. App icon ----------
 def app_icon():
-    return head() + '''<div style="width: 420px; height: 200px; display: flex; gap: 40px; align-items: center; padding: 10px;">
-  <div style="width: 180px; height: 180px; border-radius: 42px; background: #8B9B6C; display: flex; align-items: center; justify-content: center;">
-    <svg width="110" height="110" viewBox="0 0 24 24" fill="none" stroke="#F7F2EE" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M8 4h8"></path><path d="M9 4v2.5c0 .6-.4 1-.9 1.3C6.9 8.5 6 9.9 6 11.5V18a3 3 0 0 0 3 3h6a3 3 0 0 0 3-3v-6.5c0-1.6-.9-3-2.1-3.7-.5-.3-.9-.7-.9-1.3V4"></path><path d="M6 13.5h12"></path></svg>
-  </div>
+    big = '<svg width="112" height="112" viewBox="0 0 24 24" fill="none" stroke="#F7F2EE" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4 10h16"></path><path d="M5 10l1.6 8.4A2 2 0 0 0 8.6 20h6.8a2 2 0 0 0 2-1.6L19 10"></path><path d="M8.5 10 12 4l3.5 6"></path><path d="M10 14v3M14 14v3"></path></svg>'
+    small = '<svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="#F7F2EE" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 10h16"></path><path d="M5 10l1.6 8.4A2 2 0 0 0 8.6 20h6.8a2 2 0 0 0 2-1.6L19 10"></path><path d="M8.5 10 12 4l3.5 6"></path><path d="M10 14v3M14 14v3"></path></svg>'
+    return head() + f'''<div style="width: 420px; height: 200px; display: flex; gap: 40px; align-items: center; padding: 10px;">
+  <div style="width: 180px; height: 180px; border-radius: 42px; background: #8B9B6C; display: flex; align-items: center; justify-content: center;">{big}</div>
   <div style="display: flex; flex-direction: column; gap: 14px;">
-    <div style="width: 48px; height: 48px; border-radius: 12px; background: #8B9B6C; display: flex; align-items: center; justify-content: center;"><svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="#F7F2EE" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M8 4h8"></path><path d="M9 4v2.5c0 .6-.4 1-.9 1.3C6.9 8.5 6 9.9 6 11.5V18a3 3 0 0 0 3 3h6a3 3 0 0 0 3-3v-6.5c0-1.6-.9-3-2.1-3.7-.5-.3-.9-.7-.9-1.3V4"></path><path d="M6 13.5h12"></path></svg></div>
-    <div style="font-size: 22px; font-weight: 600;">Larder</div>
-    <div style="font-size: 13px; color: #8A817A;">working title · olive #8B9B6C</div>
+    <div style="width: 48px; height: 48px; border-radius: 12px; background: #8B9B6C; display: flex; align-items: center; justify-content: center;">{small}</div>
+    <div style="font-size: 22px; font-weight: 600;">Basketful</div>
+    <div style="font-size: 13px; color: #8A817A;">olive #8B9B6C · basket mark</div>
   </div>
 </div>
 ''' + tail()
@@ -356,7 +356,7 @@ canvas = {
     {"file": "AppIcon.dc.html", "title": "App icon", "x": 0, "y": 1000, "w": 420, "h": 200}
   ],
   "annotations": [
-    {"id": "ref-note", "x": 0, "y": -170, "w": 520, "text": "Drafted from the Dribbble reference: blush background, pastel cards at 24px radius, Outfit type with mixed-weight headings, floating pill nav. Working title Larder. Sample recipes and quantities are illustrative."}
+    {"id": "ref-note", "x": 0, "y": -170, "w": 520, "text": "Drafted from the Dribbble reference: blush background, pastel cards at 24px radius, Outfit type with mixed-weight headings, floating pill nav. App name: Basketful. Sample recipes and quantities are illustrative."}
   ],
   "launch": {"view": "canvas"}
 }

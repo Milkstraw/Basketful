@@ -839,7 +839,7 @@ Mobile first at 390 px wide; the layout must also be usable at desktop width
   the browser and Netlify function logs, and section 4.4a's "retry image"
   button is the only signal an image copy failed.
 - Keep-alive GitHub Action committed and passing.
-- Hosting URL: `<app-name>.netlify.app` unless a custom domain is bought
+- Hosting URL: `basketful.netlify.app` (or the nearest free variant) unless a custom domain is bought
   (about $10/year, the only paid item anywhere in this plan). Netlify
   handles DNS and HTTPS for a custom domain at no charge.
 - Done when: both users can sign in on their phones and see an empty library.
@@ -1052,16 +1052,14 @@ Decided in this round (defaults the builder uses unless changed):
 - Cook mode and thumbs ratings in phase 3.
 - Sentry free tier for errors.
 - Ten named import fixture sites.
+- App name: **Basketful**. Kept as one constant (`APP_NAME`) plus the
+  manifest and icon.
 - Google OAuth set up by the owner from the phase 0 checklist.
 
 Still open, none blocking:
 
-1. **App name.** Candidates are listed at the end of section 12. Until chosen, the
-   working title in code and mockups is "Larder"; it is a single constant
-   (`APP_NAME`) plus the manifest and favicon, so renaming is a five-minute
-   change.
-2. **Custom domain.** Netlify subdomain until told otherwise.
-3. Which items should the seed catalog send to Costco by default? Deferred
+1. **Custom domain.** Netlify subdomain until told otherwise.
+2. Which items should the seed catalog send to Costco by default? Deferred
    by the owner; everything starts at Winco and gets moved once from the
    list. Revisit after a few weeks of use.
 
@@ -1207,13 +1205,13 @@ store" use a confirm dialog.
 pantry icon (muted), "edited" (accent-soft) on library rows that have a
 variant, "auto" dotted outline on unconfirmed diet tags.
 
-**PWA identity**: app name from section 11. Icon: a white outlined
-pantry jar on an olive #8B9B6C rounded square (drawn on the canvas's "App
-icon" artboard; export it at 512 and 192 px). Theme color = olive,
-background color = #F4EDE8. `display: standalone`, portrait orientation not locked.
+**PWA identity**: name "Basketful". Icon: a white outlined basket on an
+olive #8B9B6C rounded square (drawn on the canvas's "App icon" artboard;
+export it at 512 and 192 px). Theme color = olive, background color =
+#F4EDE8. `display: standalone`, portrait orientation not locked.
 
-**Name candidates** (owner's pick): Larder (working title), Mise,
-Weeknight, Provisions, Supper Club, Basketful, Menu Board, Simmer.
+**Name**: Basketful, chosen by the owner from Larder, Mise, Weeknight,
+Provisions, Supper Club, Basketful, Menu Board, and Simmer. Domain
+availability has not been checked.
 
-Still open in this section: the final name. The mockups use "Larder" and
-the jar icon; both change with the name.
+Nothing is open in this section.
