@@ -249,7 +249,7 @@ def plan():
 def shop():
     def row(name, qty, hint=None, checked=False, optional=False, staple=False, linked=True):
         box = (f'<div style="width: 28px; height: 28px; border-radius: 14px; background: #8B9B6C; display: flex; align-items: center; justify-content: center;">{icon("check", 16, "#FFFFFF", 2.4)}</div>'
-               if checked else '<div style="width: 28px; height: 28px; border-radius: 14px; border: 2px solid #D9CEC5;"></div>')
+               if checked else '<div style="width: 28px; height: 28px; border-radius: 14px; border: 2px solid rgba(30,27,24,0.18); background: #FFFFFF;"></div>')
         style = "text-decoration: line-through; color: #A59B8A;" if checked else ""
         link = icon("link", 15, "#8A817A") if linked else ""
         tags = ""
@@ -266,7 +266,7 @@ def shop():
 </div>'''
     def group(title, bg, rows_html):
         return f'''<div style="border-radius: 24px; background: {bg}; padding: 16px 18px 10px 18px; display: flex; flex-direction: column; gap: 4px;">
-  <div style="font-size: 13px; font-weight: 600; color: #8A817A; text-transform: uppercase; letter-spacing: 0.6px; padding-bottom: 4px;">{title}</div>
+  <div style="font-size: 13px; font-weight: 600; color: rgba(30,27,24,0.6); text-transform: uppercase; letter-spacing: 0.6px; padding-bottom: 4px;">{title}</div>
   {rows_html}
 </div>'''
     produce = row("Yellow onion", "2") + row("Cilantro", "¼ cup", optional=True) + row("Limes", "4", checked=True)
@@ -286,9 +286,9 @@ def shop():
   <div style="width: 36px; height: 36px; border-radius: 18px; background: #FFFFFF; display: flex; align-items: center; justify-content: center;">{icon("plus", 18)}</div>
 </div>
 <div style="display: flex; flex-direction: column; gap: 12px; padding-bottom: 100px;">
-  {group("Produce", "#FFFFFF", produce)}
-  {group("Dairy &amp; Eggs", "#FFFFFF", dairy)}
-  {group("Pantry", "#FFFFFF", pantry)}
+  {group("Produce", "#D5E6CF", produce)}
+  {group("Dairy &amp; Eggs", "#F8EDC2", dairy)}
+  {group("Pantry", "#ECE3D4", pantry)}
 </div>
 ''' + nav("basket") + phone_close() + tail()
 

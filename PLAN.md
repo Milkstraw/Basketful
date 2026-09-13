@@ -82,7 +82,8 @@ All tables have `id uuid primary key default gen_random_uuid()`, `created_at`,
 restrictions are called out per table.
 
 ```
-households            name, default_servings (numeric, default 4; see 4.5)
+households            name, default_servings (numeric, default 4, owner's
+                      household size; see 4.5)
 household_members     household_id, user_id (auth.users), role ('owner'|'member')
 user_settings         user_id PK, week_start_dow (0-6, default 0),
                       unit_system ('us'|'metric', default 'us'),
@@ -611,7 +612,9 @@ added, removed, re-scaled, or its version changed on the plan.
 - Within a store, grouped by aisle in that store's `aisle_order` (default
   for both: Produce, Meat & Seafood, Dairy & Eggs, Bakery, Deli, Frozen,
   Pantry, Canned, Spices, Beverages, Household, Other; edit each store's
-  order in Settings to match its layout). Groups with no items are hidden.
+  order in Settings to match its layout). Each aisle is a tinted card in
+  the color the design section assigns to that aisle, so a glance tells
+  produce from dairy. Groups with no items are hidden.
 - **Staples** render in their aisle with a pantry badge and the text "check
   pantry" under the name. They also appear in a collapsed "Staples" summary
   at the top of the store tab so you can skip the ones you have in one pass
@@ -1043,7 +1046,8 @@ Decided:
 
 Decided in this round (defaults the builder uses unless changed):
 
-- Servings stepper with a household default instead of a raw multiplier.
+- Servings stepper with a household default of 4 (a four-person
+  household) instead of a raw multiplier.
 - Quick-add targets the current week unless it is done, then next week.
 - Cook mode and thumbs ratings in phase 3.
 - Sentry free tier for errors.
@@ -1056,10 +1060,8 @@ Still open, none blocking:
    working title in code and mockups is "Larder"; it is a single constant
    (`APP_NAME`) plus the manifest and favicon, so renaming is a five-minute
    change.
-2. **Household default servings.** The mechanism is specified; the number
-   is not. Default 4 until the owner sets it in Settings.
-3. **Custom domain.** Netlify subdomain until told otherwise.
-4. Which items should the seed catalog send to Costco by default? Deferred
+2. **Custom domain.** Netlify subdomain until told otherwise.
+3. Which items should the seed catalog send to Costco by default? Deferred
    by the owner; everything starts at Winco and gets moved once from the
    list. Revisit after a few weeks of use.
 
@@ -1110,9 +1112,11 @@ Drag and drop via dnd-kit as in 4.5. Recurring shapes from the mockups:
 - Segmented control (version switcher, store tabs): a white pill with 5 px
   padding; the selected segment is black with white text.
 - Stepper: a tinted pill holding two 32 px white circles and the number.
-- List row (shopping): 52 px min height, 28 px circle checkbox; checked =
-  olive fill, white check, name struck through in muted. Quantity right
-  aligned in 600 weight, tabular numerals.
+- Aisle card (shopping): a 24 px-radius card per aisle, tinted by aisle
+  (table below), 16 × 18 px padding, uppercase 13 px label in ink at 60%.
+- List row (shopping): 52 px min height, 28 px circle checkbox, white
+  fill with an ink-18% ring; checked = olive fill, white check, name struck
+  through in muted. Quantity right aligned in 600 weight, tabular numerals.
 - Day toggle (plan): 40 × 24 px switch, olive when on, sand when off; an
   off day shows a dashed 20 px-radius outline with a moon icon and note.
 - Quick-add: 48 px tall blush pill with placeholder text and a 36 px white
@@ -1145,6 +1149,28 @@ contrast):
 Text on every card tint is `ink` at 100% for titles and 70% for meta; the
 builder verifies 4.5:1 for body text on each tint (coral and lilac are the
 tight ones; if they fail, darken the ink on those two cards only).
+
+Aisle tints for the shopping list (lighter than the recipe tints so rows
+stay readable; an aisle the user adds gets `surface` until they pick one
+in Settings):
+
+| Aisle | Tint | Cue |
+|---|---|---|
+| Produce | #D5E6CF | leaf green |
+| Meat & Seafood | #F5D4CA | rosy |
+| Dairy & Eggs | #F8EDC2 | cream |
+| Bakery | #EEDFC4 | wheat |
+| Deli | #F6DCC6 | peach |
+| Frozen | #D6DEF4 | icy blue |
+| Pantry | #ECE3D4 | sand |
+| Canned | #E0DDF0 | lilac |
+| Spices | #F0CFC0 | terracotta |
+| Beverages | #CFE5E3 | aqua |
+| Household | #E3E4EC | grey-blue |
+| Other | #FFFFFF | surface |
+
+The tint lives on the aisle, not the store: Produce is the same green at
+Winco and Costco.
 
 **Type**: Outfit (self-hosted via `@fontsource/outfit`, weights
 400/500/600/700), fallback `'Avenir Next', 'Segoe UI', system-ui,
