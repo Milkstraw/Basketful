@@ -212,9 +212,12 @@ builder never edits the schema through the dashboard.
 Most cooked, Total time (prep + cook). Default: Recently added. Direction
 toggle.
 
-**Result row**: image thumbnail (placeholder if none), title, tag chips (max 4,
-"+n"), total time, cooked count, favorite star, a small "edited" badge if a
-variant exists.
+**Result card** (two-column grid of tinted cards, see section 12): title,
+one meta line (first two tags · total time), an "edited" badge if a variant
+exists, and, when the recipe has an image, a 64 px rounded thumbnail at
+bottom left. Recipes without an image leave that spot empty; there is no
+placeholder graphic. Favorite and cooked count show on the detail page,
+not the card. The arrow circle at bottom right opens the detail.
 
 ### 4.2 Automatic tagging
 
@@ -1077,8 +1080,8 @@ generous radii, black used sparingly for the one primary action and the
 active nav tab, olive green as the "done" and "on" color. Headings mix a
 regular weight with a bold phrase. Photos are absent from the mockups by
 choice: recipe cards carry a tint per recipe (assigned round-robin from
-the card palette on create, editable), and a recipe photo, when present,
-shows on the detail page only. Never decorative at the cost of tap size or
+the card palette on create, editable). A recipe photo, when present, shows
+as a small 64 px thumbnail on the card and full-width on the detail page. Never decorative at the cost of tap size or
 contrast.
 
 **Navigation**: a floating white pill at the bottom of every top-level
@@ -1096,8 +1099,10 @@ tokens below. Icons from Lucide at 1.8 px stroke. No other UI libraries.
 Drag and drop via dnd-kit as in 4.5. Recurring shapes from the mockups:
 
 - Card: 24 px radius, 18 px padding, tinted fill, no border, no shadow.
-  Recipe cards carry a 36 px circle in a darker shade of their tint with
-  an arrow icon at bottom right.
+  Recipe cards are 196 px tall and carry a 36 px circle in a darker shade
+  of their tint with an arrow icon at bottom right; when the recipe has an
+  image, a 64 × 64 px thumbnail with 18 px radius sits at bottom left
+  (served from the stored copy via signed URL, `object-fit: cover`).
 - Pill button: 52 px tall, 26 px radius, black fill, white 15 px 600 text.
   Secondary action beside it is a 52 px olive circle with a white icon.
 - Chip: 22 px radius, 10 × 16 px padding, white; selected = black with

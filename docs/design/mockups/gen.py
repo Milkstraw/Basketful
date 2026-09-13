@@ -98,29 +98,37 @@ def badge(text, bg="#FFFFFF", color="#1E1B18", border=None):
     b = f' border: 1.5px dashed {border};' if border else ''
     return f'<span style="display: inline-flex; align-items: center; padding: 4px 10px; border-radius: 12px; background: {bg}; color: {color}; font-size: 12px; font-weight: 500;{b}">{text}</span>'
 
+def photo(seed):
+    # placeholder standing in for a real recipe photo: warm plate-on-table look
+    palettes = [("#D9A066","#B4713F","#F3D9B8"), ("#B85C43","#7F3B2A","#F0C4A8"), ("#7C8F5A","#4E6035","#DCE5C4")]
+    a,b,c = palettes[seed % 3]
+    return f'''<svg width="64" height="64" viewBox="0 0 64 64" style="border-radius: 18px; display: block;"><defs><linearGradient id="g{seed}" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="{a}"></stop><stop offset="1" stop-color="{b}"></stop></linearGradient></defs><rect width="64" height="64" fill="url(#g{seed})"></rect><circle cx="34" cy="36" r="20" fill="{c}" opacity="0.95"></circle><circle cx="34" cy="36" r="13" fill="{a}"></circle><circle cx="29" cy="32" r="4" fill="{c}" opacity="0.7"></circle></svg>'''
+
 def arrow_circle(tint):
     return f'<div style="width: 36px; height: 36px; border-radius: 18px; background: {tint}; display: flex; align-items: center; justify-content: center;">{icon("arrow", 18)}</div>'
 
 # ---------- 1. Library ----------
 def library():
     cards = [
-        ("#C9CCF2", "#B4B8EA", "Grilled Chicken Tacos", "Mexican · Grill · Chicken", "35 min", True),
-        ("#F1E284", "#E6D66A", "Weeknight Chili", "American · Soup · Beef", "50 min", False),
-        ("#C6DED6", "#AFCFC4", "Lemon Orzo Salad", "Mediterranean · Salad", "25 min", False),
-        ("#F2DCD1", "#EACBBC", "Sheet Pan Salmon", "Sheet pan · Seafood", "30 min", False),
-        ("#B7B9E8", "#A3A6DF", "Bulgogi Bowls", "Korean · Bowl · Beef", "40 min", True),
-        ("#E2977F", "#D5866D", "Pork Carnitas", "Mexican · Slow cooker", "6 hr", False),
+        ("#C9CCF2", "#B4B8EA", "Grilled Chicken Tacos", "Mexican · Grill", "35 min", True, 0),
+        ("#F1E284", "#E6D66A", "Weeknight Chili", "American · Soup", "50 min", False, None),
+        ("#C6DED6", "#AFCFC4", "Lemon Orzo Salad", "Mediterranean · Salad", "25 min", False, 2),
+        ("#F2DCD1", "#EACBBC", "Sheet Pan Salmon", "Sheet pan · Seafood", "30 min", False, 1),
+        ("#B7B9E8", "#A3A6DF", "Bulgogi Bowls", "Korean · Bowl", "40 min", True, None),
+        ("#E2977F", "#D5866D", "Pork Carnitas", "Mexican · Slow cooker", "6 hr", False, 0),
     ]
     grid = ""
-    for bg, tint, title, meta, time, edited in cards:
+    for i, (bg, tint, title, meta, time, edited, ph) in enumerate(cards):
         ed = badge("edited", "rgba(255,255,255,0.7)") if edited else ""
-        grid += f'''<div style="border-radius: 24px; background: {bg}; padding: 18px 18px 16px 18px; height: 176px; display: flex; flex-direction: column; justify-content: space-between;">
-  <div style="display: flex; flex-direction: column; gap: 6px;">
+        left = photo(i) if ph is not None else '<div style="width: 64px; height: 64px;"></div>'
+        grid += f'''<div style="border-radius: 24px; background: {bg}; padding: 18px 18px 16px 18px; height: 196px; display: flex; flex-direction: column; justify-content: space-between;">
+  <div style="display: flex; flex-direction: column; gap: 6px; align-items: flex-start;">
     <div style="font-size: 16px; font-weight: 600; line-height: 1.2;">{title}</div>
-    <div style="font-size: 12px; color: rgba(30,27,24,0.7);">{meta}</div>
+    <div style="display: flex; align-items: center; gap: 6px; font-size: 12px; color: rgba(30,27,24,0.7);">{meta} · {time}</div>
+    {ed}
   </div>
   <div style="display: flex; justify-content: space-between; align-items: flex-end;">
-    <div style="display: flex; flex-direction: column; gap: 6px; align-items: flex-start;">{ed}<div style="display: flex; align-items: center; gap: 4px; font-size: 12px; color: rgba(30,27,24,0.7);">{icon("clock", 14, "rgba(30,27,24,0.7)")}{time}</div></div>
+    {left}
     {arrow_circle(tint)}
   </div>
 </div>
@@ -130,7 +138,7 @@ def library():
   {eyebrow("Recipes · 42")}
   {heading("Something for " + B('any weeknight') + "")}
 </div>
-<div style="display: flex; gap: 8px; overflow: hidden;">
+<div style="display: flex; gap: 8px; overflow: hidden; flex-shrink: 0;">
   {chip("All", True)}{chip("Mexican")}{chip("Grill")}{chip("Chicken")}{chip("Dairy-free")}{chip("Soup")}
 </div>
 <div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px;">
