@@ -449,10 +449,10 @@ is complete.
   that has recipes moves them to Unscheduled. Stored in `plan_days`.
 - **Adding a recipe**: from the library ("Add to this week" → pick a day or
   Unscheduled) or from the plan's own "+" on a day row, which opens the
-  library in picker mode. Choose the servings multiplier (recipe says 4, want
-  6 → 1.5). The plan stores `version_id` = the adding user's active version
-  (4.6) and shows "Chili — our version" / "Chili — original"; the version
-  and multiplier can be changed from the card.
+  library in picker mode. Set servings with the stepper below (default 4).
+  The plan stores `version_id` = the adding user's active version (4.6)
+  and shows "Chili — our version" / "Chili — original"; the version and
+  servings can be changed from the card.
 - **Reordering** (MUST): drag a card within a day, between days, or to and
   from Unscheduled (`@dnd-kit/core` + sortable; touch sensors enabled with a
   250 ms hold delay so scrolling still works). Every card also has an

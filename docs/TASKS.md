@@ -1,0 +1,158 @@
+# Basketful — build tasks
+
+Ordered. Each task has a done condition. Tick the box in the commit that
+completes it. Spec references are to `PLAN.md`.
+
+## P0 — Foundations
+
+- [ ] **P0-00 (owner)** Create the Supabase project, the Netlify site linked
+      to this repo, the Google OAuth client (spec §8 phase 0 checklist), and
+      optionally a Sentry project. Put `VITE_SUPABASE_URL`,
+      `VITE_SUPABASE_ANON_KEY` in Netlify build env; `SUPABASE_URL`,
+      `SUPABASE_SERVICE_ROLE_KEY`, `SUPABASE_JWT_SECRET` in the functions
+      env. Done when the builder can read them from `netlify env:list`.
+- [ ] **P0-01** Scaffold Vite + React 18 + TypeScript + Tailwind + React
+      Router v6 + TanStack Query v5; ESLint, Prettier, Vitest, Playwright.
+      `npm run lint`, `typecheck`, `test` all pass on an empty app. Done when
+      CI (GitHub Actions) runs them on push and Netlify deploys the shell.
+- [ ] **P0-02** `netlify.toml` with SPA redirect and functions dir. Done when
+      a deep link like `/recipes/abc` serves the app on the deploy preview.
+- [ ] **P0-03** Design tokens as CSS variables and Tailwind theme from spec
+      §12 (colors, aisle tints, card tints, radii, type scale). Self-host
+      Outfit via `@fontsource/outfit`. Done when a storybook-free
+      `/_tokens` dev route renders every token swatch and type step.
+- [ ] **P0-04** shadcn/ui installed and restyled: Button (pill), Sheet,
+      Tabs, Checkbox (28 px circle), Badge, Input, DropdownMenu, Dialog,
+      Toast, Skeleton. Done when each renders on the `/_tokens` route
+      matching §12.
+- [ ] **P0-05** App shell: floating pill nav (4 tabs), top bar with logo
+      mark and circle buttons, page container (24 px gutters, 720 px max on
+      desktop, left rail on desktop). Done when all four tab routes render
+      empty states.
+- [ ] **P0-06** Migration 0001: `households`, `household_members`,
+      `user_settings`, `stores`, `updated_at` trigger, RLS helper
+      `is_household_member(household_id)`. Done when pgTAP/Vitest DB tests
+      for cross-household isolation pass.
+- [ ] **P0-07** Migration 0002: `recipes`, `recipe_versions`,
+      `recipe_ingredients`, `recipe_view_prefs`, `tags`, `recipe_tags`,
+      `ingredient_catalog` with RLS per spec §3 and §4.6 (locked-original
+      trigger, user-scoped version visibility). Done when the §10 database
+      tests for versions pass.
+- [ ] **P0-08** Migration 0003: `plans`, `plan_days`, `plan_recipes`,
+      `plan_items`; storage bucket `recipe-images` with path-prefix RLS.
+- [ ] **P0-09** Seed migration: one household, both members, global tag
+      vocabulary with synonyms (§4.2), stores Winco (default) and Costco with
+      default aisle order, default catalog (staples, common aliases,
+      purchase units from §4.7). `default_servings = 4`.
+- [ ] **P0-10** Google sign-in via Supabase Auth; session persistence; the
+      "not part of a household" screen. Done when both owners sign in on
+      phones on the deploy URL.
+- [ ] **P0-11** Keep-alive GitHub Action hitting the REST endpoint every 3
+      days. Done when the first scheduled run is green.
+- [ ] **P0-12** Sentry (or console fallback) wired into the app and both
+      functions, release tagged by commit SHA.
+- [ ] **P0-13** `README.md` setup steps verified by a fresh clone.
+
+## P1 — Recipes
+
+- [ ] **P1-01** `lib/ingredients/parse.ts` on `parse-ingredient` with the
+      section-header, optional, "salt and pepper", and "juice of" rules.
+      Done when every §10 parse test passes.
+- [ ] **P1-02** `lib/ingredients/normalize.ts` (singularize, strip prep,
+      alias lookup). §10 tests pass.
+- [ ] **P1-03** `lib/units.ts`: families, conversions, largest-whole-unit
+      display, mixed-number formatting. §10 unit tests pass.
+- [ ] **P1-04** `features/tagging/dictionaries.ts` and `detect.ts`
+      (structured data, title synonyms, ingredient rules, absence-derived
+      diets, suppression). §10 tagging tests pass.
+- [ ] **P1-05** RPC `save_recipe_version` (create recipe + original, or
+      upsert variant; replace ingredients atomically; run nothing else).
+      DB test passes.
+- [ ] **P1-06** Manual entry form (§4.3) with live parsed preview and tag
+      chip pickers; creates recipe, original version, ingredients, tags.
+- [ ] **P1-07** `extract/jsonld.ts`: `@graph`, `@type` arrays, instruction
+      shapes, yield shapes, image shapes, header lines. Fixtures saved under
+      `__fixtures__/` from the ten sites in spec §8. Tests pass.
+- [ ] **P1-08** `extract/microdata.ts` and `extract/heuristic.ts` with
+      `confidence` levels; image fallback chain (`og:image`,
+      `twitter:image`, `image_src`).
+- [ ] **P1-09** `netlify/functions/import-recipe.ts`: JWT verification, SSRF
+      guard, timeouts, size cap, redirect re-check, content-type check.
+      Returns parsed recipe + `import_snapshot`. §10 SSRF tests pass.
+- [ ] **P1-10** `netlify/functions/store-recipe-image.ts`: fetch, resize
+      with `sharp` to 1600 px JPEG, upload with service role, set
+      `image_path`. Non-fatal failure path. §10 tests pass.
+- [ ] **P1-11** Import preview screen: URL box, fetch, editable preview,
+      image swap, dedupe flow ("open existing" / "re-import"), save.
+- [ ] **P1-12** Recipe detail (§4.3): version switcher, servings stepper
+      (default 4), tags, ingredients by section, steps, source link icon
+      opening a new tab, cooked stats, Add to this week, Archive, Re-detect
+      tags. Signed-URL image loading with a week's cache.
+- [ ] **P1-13** Recipe edit (§4.6): edit opens from the viewed version;
+      "Update original" only for unlocked manual originals by the author;
+      "Save as our version" upserts the household variant; delete variant
+      with confirm.
+- [ ] **P1-14** Library (§4.1): tinted cards with thumbnail, search via
+      `search_text`, six filter families with URL-backed state, sort menu,
+      chips row, favorites, archived toggle.
+- [ ] **P1-15** Custom tags in the "Other" family from the edit screen.
+- [ ] **P1-16** Export everything as JSON (images come in P3).
+- [ ] **P1-17** Playwright smoke: sign in → import URL → save → appears in
+      library with tags; edit → save as our version → switcher shows both →
+      filter finds it.
+
+## P2 — Plan and list
+
+- [ ] **P2-01** Plan screen (§4.5): seven day rows from the user's week
+      start, `plan_days` toggles with notes, Unscheduled bucket, recipe
+      cards with servings and version, header counts.
+- [ ] **P2-02** `features/plans/move.ts` + RPC `move_plan_recipe`; dnd-kit
+      drag with 250 ms hold; "Move to…" and up/down menu fallback. §10 move
+      tests pass; works on a phone without scrolling the page.
+- [ ] **P2-03** Add-to-week flow from library and from a day row's "+"
+      (library in picker mode), with the servings stepper.
+- [ ] **P2-04** Copy last week; active-plan rule for quick-add; "How was
+      it?" thumbs on past days.
+- [ ] **P2-05** `lib/ingredients/merge.ts`: scaling, staples flagged,
+      optional flag, store assignment, unit merging, purchase hints,
+      sources array. §10 merge tests pass.
+- [ ] **P2-06** RPC `generate_plan_items` implementing the regeneration
+      rules (preserve checks and manual rows). §10 regeneration tests pass.
+      Auto-runs on plan changes; "list out of date" banner.
+- [ ] **P2-07** Shopping screen (§4.8): store tabs with remaining counts,
+      aisle cards tinted per §12, staples summary, row anatomy with link
+      icon, quick-add per store, long-press sheet with category and store
+      pickers writing back to the catalog.
+- [ ] **P2-08** Realtime subscription on `plan_items` with optimistic
+      toggles, retry, and undo toasts.
+- [ ] **P2-09** Item sources page (§4.8) with per-recipe rows linking to
+      `/recipes/:id?version=`.
+- [ ] **P2-10** Finish shopping: status `done`, RPC `finish_plan`
+      (idempotent cooked stats), roll-over of unbought items.
+- [ ] **P2-11** Metric display setting with display-time conversion.
+- [ ] **P2-12** Playwright smoke: two onion recipes → list shows 2 with link
+      icon → sources page → recipe detail → source icon present/absent;
+      check-off survives reload; second phone sees the check within 2 s.
+
+## P3 — Polish
+
+- [ ] **P3-01** PWA manifest with the basket icon at 512 and 192 px,
+      service worker for the app shell, install prompt copy.
+- [ ] **P3-02** Settings screen: week start, unit system, stores (add,
+      rename, reorder, default, per-store aisle order), staples, catalog
+      editor with purchase units, default servings, dark mode override,
+      export/import, sign out.
+- [ ] **P3-03** Photo upload from the phone (canvas resize, direct upload,
+      replace, remove).
+- [ ] **P3-04** Cook mode (§7 screen 9) with wake lock.
+- [ ] **P3-05** "What's different" side-by-side for variants.
+- [ ] **P3-06** Export includes images as a zip; import restores into an
+      empty household.
+- [ ] **P3-07** Dark mode values derived per §12 and contrast-checked.
+- [ ] **P3-08** Empty, loading, error, and offline states audited on every
+      list screen per §12.
+
+## Later (do not build)
+
+Bookmarklet import, second meal slot per day, photo-to-text, nutrition,
+per-user variant UI, a third store, Costco default seed list.
