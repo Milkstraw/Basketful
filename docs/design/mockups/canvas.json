@@ -1,0 +1,64 @@
+{
+  "artboards": [
+    {
+      "file": "Main.dc.html",
+      "title": "Recipes",
+      "x": 0,
+      "y": 0,
+      "w": 390,
+      "h": 844
+    },
+    {
+      "file": "RecipeDetail.dc.html",
+      "title": "Recipe detail",
+      "x": 490,
+      "y": 0,
+      "w": 390,
+      "h": 844
+    },
+    {
+      "file": "Plan.dc.html",
+      "title": "Plan",
+      "x": 980,
+      "y": 0,
+      "w": 390,
+      "h": 844
+    },
+    {
+      "file": "Shop.dc.html",
+      "title": "Shopping",
+      "x": 1470,
+      "y": 0,
+      "w": 390,
+      "h": 844
+    },
+    {
+      "file": "ItemSources.dc.html",
+      "title": "Item sources",
+      "x": 1960,
+      "y": 0,
+      "w": 390,
+      "h": 844
+    },
+    {
+      "file": "AppIcon.dc.html",
+      "title": "App icon",
+      "x": 0,
+      "y": 1000,
+      "w": 420,
+      "h": 200
+    }
+  ],
+  "annotations": [
+    {
+      "id": "ref-note",
+      "x": 0,
+      "y": -170,
+      "w": 520,
+      "text": "Drafted from the Dribbble reference: blush background, pastel cards at 24px radius, Outfit type with mixed-weight headings, floating pill nav. App name: Basketful. Sample recipes and quantities are illustrative."
+    }
+  ],
+  "launch": {
+    "view": "canvas"
+  }
+}
