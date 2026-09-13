@@ -131,7 +131,8 @@ plan_recipes          plan_id, recipe_id, version_id, servings_multiplier
 plan_items            plan_id, name, quantity, quantity_display (text), unit,
                       purchase_display (text, nullable),        -- "¾ quart"
                       category, is_checked, is_skipped, is_manual,
-                      source_recipe_ids (uuid[]), source_texts (text[]),
+                      sources (jsonb: [{recipe_id, version_id, title,
+                        raw_text, quantity, unit, multiplier}]),  -- see 4.8
                       position
                       -> this IS the grocery list. It's a snapshot.
 ```
@@ -237,9 +238,14 @@ of you see the same tags regardless of which version you're viewing.
 
 - Detail: image, title, version switcher (4.6), servings with a scale control,
   times, ingredients grouped by section, instructions as numbered steps
-  (grouped by section if any), source link, notes, tags, "cooked n times, last
-  on <date>", buttons: Edit, Add to this week, Favorite, Archive, Re-detect
-  tags, Export.
+  (grouped by section if any), notes, tags, "cooked n times, last on <date>",
+  buttons: Edit, Add to this week, Favorite, Archive, Re-detect tags, Export.
+- **Source link** (MUST): when `recipes.source_url` is set, an external-link
+  icon sits right after the title, with the source domain as its label
+  ("seriouseats.com"). It opens the original page in a new tab
+  (`target="_blank" rel="noopener noreferrer"`). Manual recipes show no icon.
+  The same icon appears on the import preview and in the library row's
+  overflow menu.
 - Manual entry form: title, servings, prep/cook minutes, image URL, ingredients
   as a textarea one per line, instructions as a textarea one step per line
   (blank line separates sections; a line ending with ":" is a section header),
@@ -386,8 +392,11 @@ original). For each non-optional ingredient:
 
 5. Assign `category` from the catalog; unknown → "Other". When the user
    changes a category on the list, write it back to the catalog.
-6. Keep `source_recipe_ids` and `source_texts` so a tap shows "for: Chili
-   (2 lb ground beef), Tacos (1 lb ground beef)".
+6. Record every contributing ingredient line in `sources`: recipe id, the
+   version used, the recipe title at generation time, the raw ingredient text,
+   and the scaled quantity and unit. One entry per contributing line, so a
+   recipe that lists onion twice appears twice. This feeds the item sources
+   page (4.8).
 
 **Regeneration** (MUST): regenerating after the plan changes must not lose
 manual items or check state. Algorithm: compute the new set of recipe-sourced
@@ -409,7 +418,22 @@ added, removed, re-scaled, or its version changed on the plan.
 - Realtime: subscribe to `plan_items` for the active plan via Supabase
   Realtime. Optimistic toggle with TanStack mutation; on failure, roll back and
   toast. Retry up to 3 times with backoff on network errors.
-- Tap an item → sheet with sources, quantity, category picker, delete.
+- Each row: checkbox, "2 yellow onions" in cooking units, purchase hint if
+  any, and, when the item came from at least one recipe, a small link icon at
+  the end of the name. Tapping the row toggles checked; tapping the icon
+  navigates to the item sources page. Manual items have no icon.
+- Long-press (or the "…" on desktop) → sheet with quantity, category picker,
+  skip, delete.
+- **Item sources page** (`/plan/:weekStart/shop/item/:itemId`) (MUST): header
+  is the item name and total ("Yellow onion — 2"). Below it, one row per
+  entry in `sources`, grouped by recipe: recipe title, the scaled quantity
+  for that recipe ("1 onion"), and the raw ingredient line as written ("1
+  large yellow onion, diced"). Each recipe row is a link to
+  `/recipes/:id?version=<version_id>` so it opens the version the plan
+  actually uses. Back returns to the list with scroll position and check
+  state intact. If the plan is regenerated while this page is open, it
+  re-renders from the new `sources`; if the item was removed, it shows "No
+  longer on the list" with a back link.
 - "Finish shopping" sets status `done`, updates cooked stats, and offers to
   roll unchecked, unskipped items into next week's plan as manual items.
 
@@ -526,12 +550,15 @@ household. Not a sync mechanism.
    "From URL" / "Manually".
 3. **Import preview** (`/recipes/import`) — URL box, fetch, editable preview,
    Save.
-4. **Recipe detail** (`/recipes/:id`) — as in 4.3 with the version switcher.
+4. **Recipe detail** (`/recipes/:id?version=`) — as in 4.3 with the version
+   switcher and the external source link. A `version` query param overrides
+   the saved view preference without changing it.
 5. **Recipe edit** (`/recipes/:id/edit?version=`) — form from 4.3, tag pickers
    from 4.2, save buttons from 4.6.
 6. **Plan** (`/plan/:weekStart`) — recipe cards with multiplier and version,
    ad-hoc items, "Generate / Regenerate list", "Go shopping".
 7. **Shopping** (`/plan/:weekStart/shop`) — 4.8.
+7a. **Item sources** (`/plan/:weekStart/shop/item/:itemId`) — 4.8.
 8. **Settings** (`/settings`) — week start, aisle order, staples list, catalog
    editor (alias → canonical → aisle → purchase unit and size), export/import,
    sign out.
@@ -694,6 +721,10 @@ least one test.
 - edit → save as our version → switcher shows both → filter by tag finds it
 - add two recipes to this week → generate → shopping mode → check an item →
   reload → still checked
+- two recipes each calling for one onion → list shows "yellow onion — 2" with
+  a link icon → icon opens the sources page listing both recipes with "1"
+  each → tapping a recipe opens its detail → the source-site icon is present
+  for an imported recipe and opens in a new tab; absent for a manual recipe
 
 ---
 
