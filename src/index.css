@@ -82,6 +82,11 @@
 }
 
 @layer base {
+  /* The canvas behind the page: what iOS paints in the status-bar strip and in
+     the rubber-band overscroll area. Without it those read white, not sand. */
+  html {
+    background-color: var(--color-bg-top);
+  }
   body {
     @apply font-sans text-body text-ink;
     background: linear-gradient(var(--color-bg-top), var(--color-bg-bottom)) fixed;

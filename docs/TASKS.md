@@ -152,7 +152,10 @@ completes it. Spec references are to `PLAN.md`.
 ## P3 — Polish
 
 - [ ] **P3-01** PWA manifest with the basket icon at 512 and 192 px,
-      service worker for the app shell, install prompt copy.
+      service worker for the app shell, install prompt copy. The manifest
+      itself, its `scope`, and the iOS meta tags landed early, because
+      without them iOS opened non-entry routes in a browser view; the
+      icons, service worker, and install copy are what remain.
 - [ ] **P3-02** Settings screen: week start, unit system, stores (add,
       rename, reorder, default, per-store aisle order), staples, catalog
       editor with purchase units, default servings, dark mode override,
