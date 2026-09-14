@@ -39,7 +39,12 @@ export function NewRecipePage() {
           New <b className="font-bold">recipe</b>
         </h1>
       </div>
-      <RecipeForm onSubmit={save} pending={create.isPending} disabled={!household.data} />
+      <RecipeForm
+        householdId={household.data?.household_id}
+        onSubmit={save}
+        pending={create.isPending}
+        disabled={!household.data}
+      />
     </>
   );
 }

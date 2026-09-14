@@ -351,6 +351,7 @@ export function ImportRecipePage() {
                     instructions: recipe.instructions,
                   }}
                   structured={recipe}
+                  householdId={household.data?.household_id}
                   submitLabel={reimport ? 'Replace original' : 'Save recipe'}
                   pending={saving}
                   disabled={!household.data}

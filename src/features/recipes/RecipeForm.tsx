@@ -7,12 +7,15 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Skeleton } from '@/components/ui/skeleton';
 import { detectTags, type TagDef, type TagInput } from '@/features/tagging/detect';
-import { tagRows, type Override } from '@/features/tagging/selection';
+import { chipState, tagRows, type Override } from '@/features/tagging/selection';
 import type { TagRow } from '@/features/tagging/selection';
 import { normalizeName, type AliasIndex } from '@/lib/ingredients/normalize';
 import { parseIngredients } from '@/lib/ingredients/parse';
 import { formatInstructions, parseInstructions, type Step } from '@/lib/instructions';
-import { useAliasIndex, useTagVocabulary, type IngredientRow } from './api';
+import { toast } from 'sonner';
+import { findExistingTag } from '@/features/tagging/custom';
+import { reportError } from '@/lib/report';
+import { useAliasIndex, useCreateTag, useTagVocabulary, type IngredientRow } from './api';
 import { IngredientPreview } from './IngredientPreview';
 import { TagPicker } from './TagPicker';
 
@@ -103,6 +106,7 @@ const text = (n: number | null | undefined) => (n == null ? '' : String(n));
 export function RecipeForm({
   initial = {},
   initialOverrides,
+  householdId,
   structured,
   submitLabel = 'Save recipe',
   actions,
@@ -113,6 +117,8 @@ export function RecipeForm({
   initial?: RecipeFormInitial;
   /** The recipe's existing tag choices (edit). */
   initialOverrides?: Record<string, Override>;
+  /** Where new Other tags are created. Without it the tag picker has no Add field. */
+  householdId?: string;
   structured?: StructuredTags;
   submitLabel?: string;
   /** Several save buttons (edit: "Update original", "Save as our version"). Enter uses the first. */
@@ -123,6 +129,7 @@ export function RecipeForm({
 }) {
   const vocabulary = useTagVocabulary();
   const aliases = useAliasIndex();
+  const createTag = useCreateTag();
 
   const initialIngredients = initial.ingredientRows
     ? rowsToText(initial.ingredientRows)
@@ -155,6 +162,22 @@ export function RecipeForm({
     () => detectFor(title, normalizeRows(rows, aliases.data), vocabulary.data, structured),
     [title, rows, aliases.data, vocabulary.data, structured],
   );
+
+  // Spec 4.1: a typed tag that already exists (any family) is selected, not copied into Other.
+  const addTag = async (label: string) => {
+    if (!vocabulary.data || !householdId) return;
+    try {
+      const tag =
+        findExistingTag(label, vocabulary.data) ??
+        (await createTag.mutateAsync({ householdId, label }));
+      setOverrides((current) =>
+        chipState(tag.id, detected, current) === 'off' ? { ...current, [tag.id]: 'user' } : current,
+      );
+    } catch (error) {
+      reportError(error, { action: 'create tag' });
+      toast.error('Could not add that tag. Try again.');
+    }
+  };
 
   const buttons = actions ?? [{ id: 'save', label: submitLabel }];
 
@@ -265,6 +288,7 @@ export function RecipeForm({
             detected={detected}
             overrides={overrides}
             onChange={setOverrides}
+            onAddTag={householdId ? addTag : undefined}
           />
         ) : (
           <Skeleton className="h-24" />
