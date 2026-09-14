@@ -110,7 +110,7 @@ completes it. Spec references are to `PLAN.md`.
       "Update original" only for unlocked manual originals by the author;
       "Save as our version" upserts the household variant; delete variant
       with confirm.
-- [ ] **P1-14** Library (§4.1): tinted cards with thumbnail, search via
+- [x] **P1-14** Library (§4.1): tinted cards with thumbnail, search via
       `search_text`, six filter families with URL-backed state, sort menu,
       chips row, favorites, archived toggle.
 - [ ] **P1-15** Custom tags in the "Other" family from the edit screen.

@@ -581,6 +581,7 @@ export type Database = {
           source_domain: string | null;
           source_url: string | null;
           source_url_normalized: string | null;
+          tint: number;
           updated_at: string;
         };
         Insert: {
@@ -601,6 +602,7 @@ export type Database = {
           source_domain?: string | null;
           source_url?: string | null;
           source_url_normalized?: string | null;
+          tint?: number;
           updated_at?: string;
         };
         Update: {
@@ -621,6 +623,7 @@ export type Database = {
           source_domain?: string | null;
           source_url?: string | null;
           source_url_normalized?: string | null;
+          tint?: number;
           updated_at?: string;
         };
         Relationships: [
@@ -758,6 +761,7 @@ export type Database = {
       };
       is_household_member: { Args: { household_id: string }; Returns: boolean };
       plan_visible: { Args: { plan_id: string }; Returns: boolean };
+      recipe_search_text: { Args: { p_recipe_id: string }; Returns: unknown };
       recipe_visible: { Args: { recipe_id: string }; Returns: boolean };
       save_recipe_version: {
         Args: {

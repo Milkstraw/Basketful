@@ -38,6 +38,7 @@ export interface RecipeDetail {
   image_source_url: string | null;
   import_snapshot: Json | null;
   is_archived: boolean;
+  is_favorite: boolean;
   cooked_count: number;
   last_cooked_at: string | null;
   versions: DetailVersion[];
@@ -54,7 +55,7 @@ export function useRecipe(id: string) {
         .from('recipes')
         .select(
           `id, household_id, source_url, source_domain, image_path, image_source_url,
-           import_snapshot, is_archived, cooked_count, last_cooked_at,
+           import_snapshot, is_archived, is_favorite, cooked_count, last_cooked_at,
            versions:recipe_versions(id, kind, scope, scope_user_id, title, servings,
              prep_minutes, cook_minutes, instructions, notes, is_locked, created_by, updated_at),
            tags:recipe_tags(tag_id, source, is_suppressed, tag:tags(id, family, slug, label))`,
