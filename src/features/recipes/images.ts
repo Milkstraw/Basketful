@@ -1,6 +1,7 @@
 // Copying an imported recipe's image into storage (spec 4.4a). Runs after the
 // recipe is saved, and never fails the save: on any error the recipe keeps
 // image_path null, shows the placeholder, and can retry from image_source_url.
+import { useQuery } from '@tanstack/react-query';
 import { resizeToJpeg } from '@/lib/images/resize';
 import { reportError } from '@/lib/report';
 import { supabase } from '@/lib/supabase';
@@ -45,4 +46,29 @@ export async function copyRecipeImage({
     reportError(error, { event: 'copy_recipe_image', recipe_id: recipeId });
     return null;
   }
+}
+
+const WEEK_SECONDS = 7 * 24 * 60 * 60;
+
+/**
+ * A signed URL for a stored recipe image (spec 4.4a "Serving images"): the
+ * bucket is private, URLs last 7 days, and the query cache keeps one per
+ * image_path for a little under that so a cached URL never expires in use.
+ * ponytail: the cache is in memory, so a reload asks again; persist the
+ * query cache if that round trip ever matters.
+ */
+export function useSignedImageUrl(path: string | null | undefined) {
+  return useQuery({
+    queryKey: ['signed-image', path],
+    enabled: !!path,
+    staleTime: (WEEK_SECONDS - 60 * 60) * 1000,
+    gcTime: WEEK_SECONDS * 1000,
+    queryFn: async () => {
+      const { data, error } = await supabase.storage
+        .from(RECIPE_IMAGES_BUCKET)
+        .createSignedUrl(path!, WEEK_SECONDS);
+      if (error) throw error;
+      return data.signedUrl;
+    },
+  });
 }

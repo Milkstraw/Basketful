@@ -102,7 +102,7 @@ completes it. Spec references are to `PLAN.md`.
       path. §10 tests pass.
 - [x] **P1-11** Import preview screen: URL box, fetch, editable preview,
       image swap, dedupe flow ("open existing" / "re-import"), save.
-- [ ] **P1-12** Recipe detail (§4.3): version switcher, servings stepper
+- [x] **P1-12** Recipe detail (§4.3): version switcher, servings stepper
       (default 4), tags, ingredients by section, steps, source link icon
       opening a new tab, cooked stats, Add to this week, Archive, Re-detect
       tags. Signed-URL image loading with a week's cache.

@@ -46,7 +46,7 @@ function renderPage() {
       <MemoryRouter initialEntries={['/recipes/new']}>
         <Routes>
           <Route path="/recipes/new" element={<NewRecipePage />} />
-          <Route path="/recipes" element={<h1>Library</h1>} />
+          <Route path="/recipes/:id" element={<h1>Detail</h1>} />
         </Routes>
       </MemoryRouter>
     </QueryClientProvider>,
@@ -78,7 +78,7 @@ test('saving creates the recipe, ingredients, and tags in one RPC call', async (
   fireEvent.click(screen.getByRole('button', { name: 'Soup' }));
 
   fireEvent.click(screen.getByRole('button', { name: 'Save recipe' }));
-  await screen.findByRole('heading', { name: 'Library' });
+  await screen.findByRole('heading', { name: 'Detail' });
 
   expect(rpc).toHaveBeenCalledTimes(1);
   const [fn, args] = rpc.mock.calls[0]!;
@@ -121,5 +121,5 @@ test('Save is disabled until there is a title, and a failed save stays on the fo
   fireEvent.click(save);
   await waitFor(() => expect(rpc).toHaveBeenCalled());
   await waitFor(() => expect(screen.getByRole('button', { name: 'Save recipe' })).toBeTruthy());
-  expect(screen.queryByRole('heading', { name: 'Library' })).toBeNull();
+  expect(screen.queryByRole('heading', { name: 'Detail' })).toBeNull();
 });

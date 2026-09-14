@@ -177,7 +177,7 @@ export function ImportRecipePage() {
     await queryClient.invalidateQueries({ queryKey: ['recipes'] });
     if (image && !copied) toast.warning(`Saved ${title} without its image. You can retry later.`);
     else toast.success(`Saved ${title}`);
-    navigate('/recipes');
+    navigate(`/recipes/${recipeId}`, { replace: true });
   };
 
   const save = async (values: RecipeFormValues) => {

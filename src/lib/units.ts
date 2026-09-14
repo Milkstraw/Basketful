@@ -133,6 +133,26 @@ function withUnit(text: string, quantity: number, unit: string | null): string {
 }
 
 /**
+ * A recipe line's amount as written, scaled: "1 ½ cups", "½ onion", "2–3".
+ * Unlike formatQuantity it keeps the unit and never rounds a count up, since
+ * a recipe says half an onion where a shopping list says one.
+ */
+export function formatAmount(
+  quantity: number | null,
+  quantityMax: number | null,
+  unit: string | null,
+  multiplier = 1,
+): string {
+  if (quantity == null) return unit ?? '';
+  const text = (q: number) =>
+    UNITS[unit ?? '']?.system === 'metric' ? formatDecimal(q, unit!) : formatNumber(q);
+  const low = quantity * multiplier;
+  const high = quantityMax == null ? null : quantityMax * multiplier;
+  const number = high == null ? text(low) : `${text(low)}–${text(high)}`;
+  return withUnit(number, high ?? low, unit);
+}
+
+/**
  * Display text for a total stored in `unit`, in the viewer's unit system.
  * Measured amounts roll up to the largest roll-up unit the total reaches a
  * whole one of, never below the unit as written (spec 4.7 step 4). Amounts
