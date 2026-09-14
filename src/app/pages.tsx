@@ -2,6 +2,7 @@
 // Real screens replace these in phases 1 through 4.
 import { CalendarDays, ShoppingBasket } from 'lucide-react';
 import { EmptyState } from '@/components/EmptyState';
+import { ExportSection } from '@/features/settings/ExportSection';
 import { Button } from '@/components/ui/button';
 import { TopBar } from './AppShell';
 
@@ -49,7 +50,10 @@ export function SettingsPage() {
       <Heading eyebrow="Household">
         <b className="font-bold">Settings</b>
       </Heading>
-      <p className="text-body text-muted">Week start, units, and stores land in phase 2.</p>
+      <div className="flex flex-col gap-5">
+        <ExportSection />
+        <p className="text-body text-muted">Week start, units, and stores land in phase 3.</p>
+      </div>
     </>
   );
 }
