@@ -68,7 +68,7 @@ completes it. Spec references are to `PLAN.md`.
 - [x] **P1-01** `lib/ingredients/parse.ts` on `parse-ingredient` with the
       section-header, optional, "salt and pepper", and "juice of" rules.
       Done when every §10 parse test passes.
-- [ ] **P1-02** `lib/ingredients/normalize.ts` (singularize, strip prep,
+- [x] **P1-02** `lib/ingredients/normalize.ts` (singularize, strip prep,
       alias lookup). §10 tests pass.
 - [ ] **P1-03** `lib/units.ts`: families, conversions, largest-whole-unit
       display, mixed-number formatting with eighth/third snapping so
