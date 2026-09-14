@@ -4,6 +4,17 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
     <title>Basketful</title>
+
+    <!-- Installed-app identity (spec 12 "PWA identity"). "scope" is what keeps
+         every route inside the installed app: without it iOS treats the saved
+         path as the whole app and opens anything else in a browser view with
+         its bars, which also leaves env(safe-area-inset-bottom) stale until a
+         scroll. The icon set and service worker are still P3-01. -->
+    <link rel="manifest" href="/manifest.webmanifest" />
+    <meta name="theme-color" content="#F4EDE8" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+    <meta name="apple-mobile-web-app-title" content="Basketful" />
   </head>
   <body>
     <div id="root"></div>
