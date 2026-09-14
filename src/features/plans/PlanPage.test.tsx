@@ -1,6 +1,7 @@
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
+import { END } from './move';
 import type { Plan, PlanRecipe } from './plan';
 import { PlanPage, PlanRedirect } from './PlanPage';
 
@@ -11,6 +12,7 @@ const mutations = vi.hoisted(() => ({
   restore: vi.fn(),
   update: vi.fn(),
   rate: vi.fn(),
+  move: vi.fn(),
 }));
 const state = vi.hoisted(() => ({ plan: null as unknown, status: null as string | null }));
 
@@ -24,6 +26,7 @@ vi.mock('./api', () => ({
   useRestorePlanRecipe: () => ({ mutate: mutations.restore }),
   useUpdatePlanRecipe: () => ({ mutate: mutations.update, isPending: false }),
   useSetRating: () => ({ mutate: mutations.rate }),
+  useMovePlanRecipe: () => ({ mutate: mutations.move }),
 }));
 vi.mock('@/features/recipes/detailApi', () => ({
   usePlanDefaults: () => ({ data: { defaultServings: 4, weekStartDow: 0 }, isPending: false }),
@@ -165,4 +168,36 @@ test('changing servings from the card stores the derived multiplier', () => {
     { id: 'pr1', multiplier: 1.75, versionId: undefined },
     expect.anything(),
   );
+});
+
+const openMenu = (name: string, nth = 0) =>
+  fireEvent.pointerDown(screen.getAllByRole('button', { name })[nth]!, {
+    button: 0,
+    ctrlKey: false,
+  });
+
+test('menu fallback: Move to a day appends there; up is disabled at the top, down steps', () => {
+  (state.plan as Plan).recipes.push(card({ id: 'pr3', recipe_id: 'r3', day: 2, position: 1 }));
+  renderAt('/plan/2026-09-13');
+  openMenu('Weeknight Chili actions');
+  expect(screen.getByRole('menuitem', { name: 'Move up' }).getAttribute('aria-disabled')).toBe(
+    'true',
+  );
+  fireEvent.click(screen.getByRole('menuitem', { name: 'Move down' }));
+  expect(mutations.move).toHaveBeenCalledWith({ id: 'pr1', day: 2, index: 1 }, expect.anything());
+
+  openMenu('Weeknight Chili actions');
+  fireEvent.click(screen.getByRole('menuitem', { name: 'Move to…' }));
+  expect((screen.getByRole('button', { name: 'FRI 18' }) as HTMLButtonElement).disabled).toBe(true);
+  fireEvent.click(screen.getByRole('button', { name: 'THU 17' }));
+  expect(mutations.move).toHaveBeenLastCalledWith(
+    { id: 'pr1', day: 4, index: END },
+    expect.anything(),
+  );
+});
+
+test('every card has a drag handle that does not scroll the page on touch', () => {
+  renderAt('/plan/2026-09-13');
+  const handle = screen.getAllByRole('button', { name: 'Drag Weeknight Chili' })[0]!;
+  expect(handle.className).toContain('touch-none');
 });

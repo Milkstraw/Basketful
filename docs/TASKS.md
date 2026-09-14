@@ -125,7 +125,7 @@ completes it. Spec references are to `PLAN.md`.
       start (dates as `YYYY-MM-DD` strings, local time, never
       `toISOString`), `plan_days` toggles with notes, Unscheduled bucket, recipe
       cards with servings and version, header counts.
-- [ ] **P2-02** `features/plans/move.ts` + RPC `move_plan_recipe`; dnd-kit
+- [x] **P2-02** `features/plans/move.ts` + RPC `move_plan_recipe`; dnd-kit
       drag with 250 ms hold; "Move to…" and up/down menu fallback. §10 move
       tests pass; works on a phone without scrolling the page.
 - [x] **P2-03** Add-to-week flow from library and from a day row's "+"
