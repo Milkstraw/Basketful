@@ -85,6 +85,21 @@ The seed migration provides the household, stores, tag vocabulary, and a
 starter ingredient catalog, so a reset database is ready to use once a
 member row exists.
 
+### Signing in locally without Google
+
+```
+npx supabase start
+npx supabase db reset     # also runs supabase/seed.sql
+npm run dev:local         # Vite against the local stack (.env.localdb)
+```
+
+The sign-in screen then shows **Sign in as local test user**. It creates an
+anonymous session on the local stack, and `supabase/seed.sql` adds that user
+to the seeded household. Anonymous sign-in is enabled only in
+`supabase/config.toml` for the local stack, the seed file never runs on
+`db push`, and the button is compiled out of production builds. `npm run dev`
+still uses the hosted project from `.env`.
+
 ### Routes worth knowing
 
 - `/_tokens` (dev only): every design token and restyled component from

@@ -3,7 +3,7 @@ import { LogIn } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { LogoMark } from '@/components/LogoMark';
 import { APP_NAME } from '@/app/constants';
-import { signInWithGoogle } from './AuthProvider';
+import { LOCAL_TEST_SIGNIN, signInAsLocalTestUser, signInWithGoogle } from './AuthProvider';
 
 export function SignInPage() {
   return (
@@ -17,6 +17,11 @@ export function SignInPage() {
       <Button onClick={() => signInWithGoogle()}>
         <LogIn /> Continue with Google
       </Button>
+      {LOCAL_TEST_SIGNIN && (
+        <Button variant="surface" onClick={() => signInAsLocalTestUser()}>
+          Sign in as local test user
+        </Button>
+      )}
     </main>
   );
 }

@@ -4,6 +4,7 @@ import { BrowserRouter, Navigate, Route, Routes } from 'react-router';
 import { Toaster } from '@/components/ui/sonner';
 import { AuthGate } from '@/features/auth/AuthGate';
 import { AuthProvider } from '@/features/auth/AuthProvider';
+import { NewRecipePage } from '@/features/recipes/NewRecipePage';
 import { AppShell } from './app/AppShell';
 import { ErrorBoundary } from './app/ErrorBoundary';
 import { PlanPage, RecipesPage, SettingsPage, ShopPage } from './app/pages';
@@ -35,6 +36,7 @@ export function App() {
                 <Route element={<AuthGate />}>
                   <Route element={<AppShell />}>
                     <Route path="/recipes" element={<RecipesPage />} />
+                    <Route path="/recipes/new" element={<NewRecipePage />} />
                     <Route path="/plan" element={<PlanPage />} />
                     <Route path="/shop" element={<ShopPage />} />
                     <Route path="/settings" element={<SettingsPage />} />

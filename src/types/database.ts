@@ -750,6 +750,23 @@ export type Database = {
       is_household_member: { Args: { household_id: string }; Returns: boolean };
       plan_visible: { Args: { plan_id: string }; Returns: boolean };
       recipe_visible: { Args: { recipe_id: string }; Returns: boolean };
+      save_recipe_version: {
+        Args: {
+          p_expected_updated_at?: string;
+          p_household_id?: string;
+          p_ingredients: Json;
+          p_kind: string;
+          p_recipe?: Json;
+          p_recipe_id?: string;
+          p_tags?: Json;
+          p_version: Json;
+        };
+        Returns: {
+          recipe_id: string;
+          version_id: string;
+          version_updated_at: string;
+        }[];
+      };
       storage_path_household: { Args: { name: string }; Returns: string };
       version_editable: { Args: { version_id: string }; Returns: boolean };
     };

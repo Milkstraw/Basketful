@@ -1,6 +1,7 @@
 // P0-05 placeholder pages: each tab renders its top bar and empty state.
 // Real screens replace these in phases 1 through 4.
 import { BookOpen, CalendarDays, Plus, Search, ShoppingBasket } from 'lucide-react';
+import { Link } from 'react-router';
 import { EmptyState } from '@/components/EmptyState';
 import { Button } from '@/components/ui/button';
 import { TopBar } from './AppShell';
@@ -23,8 +24,10 @@ export function RecipesPage() {
             <Button variant="surface" size="circle" aria-label="Search">
               <Search />
             </Button>
-            <Button variant="olive" size="circle" aria-label="Add recipe">
-              <Plus />
+            <Button variant="olive" size="circle" aria-label="Add recipe" asChild>
+              <Link to="/recipes/new">
+                <Plus />
+              </Link>
             </Button>
           </>
         }
@@ -32,7 +35,14 @@ export function RecipesPage() {
       <Heading eyebrow="Library">
         Your <b className="font-bold">recipes</b>
       </Heading>
-      <EmptyState icon={<BookOpen />} action={<Button>Add a recipe</Button>}>
+      <EmptyState
+        icon={<BookOpen />}
+        action={
+          <Button asChild>
+            <Link to="/recipes/new">Add a recipe</Link>
+          </Button>
+        }
+      >
         No recipes yet. Import one from a link or add it by hand.
       </EmptyState>
     </>
