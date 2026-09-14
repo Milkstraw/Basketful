@@ -33,6 +33,18 @@ export class FetchError extends Error {
   }
 }
 
+/** The HTTP status a function answers with for each failure. */
+export const FETCH_ERROR_STATUS: Record<FetchErrorCode, number> = {
+  bad_url: 400,
+  blocked_host: 400,
+  bad_content_type: 415,
+  too_large: 413,
+  too_many_redirects: 502,
+  http_error: 502,
+  network: 502,
+  timeout: 504,
+};
+
 const blocked = new BlockList();
 for (const [net, prefix] of [
   ['0.0.0.0', 8], // "this network"
