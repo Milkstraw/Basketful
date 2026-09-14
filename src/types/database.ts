@@ -769,6 +769,10 @@ export type Database = {
         Returns: string;
       };
       is_household_member: { Args: { household_id: string }; Returns: boolean };
+      move_plan_recipe: {
+        Args: { p_day: number; p_index: number; p_plan_recipe_id: string };
+        Returns: undefined;
+      };
       plan_visible: { Args: { plan_id: string }; Returns: boolean };
       recipe_search_text: { Args: { p_recipe_id: string }; Returns: unknown };
       recipe_visible: { Args: { recipe_id: string }; Returns: boolean };

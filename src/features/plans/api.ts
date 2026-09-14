@@ -2,6 +2,7 @@
 // cards, and the screen's writes. Multi-table writes are RPCs (0012).
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { supabase } from '@/lib/supabase';
+import { moveRecipe } from './move';
 import type { Plan, PlanRecipe } from './plan';
 
 export const planKey = (householdId: string | undefined, weekStart: string) =>
@@ -51,6 +52,42 @@ export function usePlanStatus(householdId: string | undefined, weekStart: string
 function useInvalidatePlans() {
   const queryClient = useQueryClient();
   return () => queryClient.invalidateQueries({ queryKey: ['plans'] });
+}
+
+/**
+ * P2-02: move a card (drag, "Move to…", up/down). The cache takes the move
+ * at once through move.ts, the same rules the RPC applies, and rolls back
+ * if the server refuses it.
+ */
+export function useMovePlanRecipe(householdId: string | undefined, weekStart: string) {
+  const queryClient = useQueryClient();
+  const key = planKey(householdId, weekStart);
+  return useMutation({
+    mutationFn: async (args: { id: string; day: number | null; index: number }) => {
+      const { error } = await supabase.rpc('move_plan_recipe', {
+        p_plan_recipe_id: args.id,
+        // The generated type says number; null (Unscheduled) is a valid smallint argument.
+        p_day: args.day as number,
+        p_index: args.index,
+      });
+      if (error) throw error;
+    },
+    onMutate: async ({ id, day, index }) => {
+      await queryClient.cancelQueries({ queryKey: key });
+      const previous = queryClient.getQueryData<Plan | null>(key);
+      if (previous) {
+        queryClient.setQueryData(key, {
+          ...previous,
+          recipes: moveRecipe(previous.recipes, id, day, index),
+        } satisfies Plan);
+      }
+      return { previous };
+    },
+    onError: (_error, _args, context) => {
+      if (context?.previous) queryClient.setQueryData(key, context.previous);
+    },
+    onSettled: () => queryClient.invalidateQueries({ queryKey: ['plans'] }),
+  });
 }
 
 export function useSetPlanDay(householdId: string | undefined, weekStart: string) {
