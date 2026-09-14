@@ -1,6 +1,7 @@
 import { lazy, Suspense } from 'react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { BrowserRouter, Route, Routes } from 'react-router';
+import { Toaster } from '@/components/ui/sonner';
 
 export const APP_NAME = 'Basketful';
 
@@ -17,6 +18,7 @@ export function App() {
             <Route path="*" element={<h1>{APP_NAME}</h1>} />
           </Routes>
         </Suspense>
+        <Toaster />
       </BrowserRouter>
     </QueryClientProvider>
   );

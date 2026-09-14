@@ -21,7 +21,7 @@ completes it. Spec references are to `PLAN.md`.
       §12 (colors, aisle tints, card tints, radii, type scale). Self-host
       Outfit via `@fontsource/outfit`. Done when a storybook-free
       `/_tokens` dev route renders every token swatch and type step.
-- [ ] **P0-04** shadcn/ui installed and restyled: Button (pill), Sheet,
+- [x] **P0-04** shadcn/ui installed and restyled: Button (pill), Sheet,
       Tabs, Checkbox (28 px circle), Badge, Input, DropdownMenu, Dialog,
       Toast, Skeleton. Done when each renders on the `/_tokens` route
       matching §12.

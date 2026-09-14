@@ -1,6 +1,7 @@
 // Dev-only swatch page for PLAN.md section 12. Hex values are read back from the
 // CSS variables so this page cannot drift from index.css.
 import type { ReactNode } from 'react';
+import { ComponentsGallery } from './ComponentsGallery';
 
 const colors = [
   'bg-top',
@@ -141,6 +142,10 @@ export default function TokensPage() {
             hairline
           </div>
         </div>
+      </Section>
+
+      <Section title="Components">
+        <ComponentsGallery />
       </Section>
     </main>
   );
