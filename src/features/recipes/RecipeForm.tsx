@@ -1,6 +1,6 @@
 // Spec 4.3 recipe form: title, servings, times, ingredients with a parsed
-// preview, instructions, notes, and tags. Shared by manual entry and the
-// import preview, which prefills it from the page.
+// preview, instructions, notes, and tags. Shared by manual entry, the import
+// preview (prefilled from the page), and edit (prefilled from a version).
 import { useId, useMemo, useState, type ReactNode } from 'react';
 import { Textarea } from '@/components/Textarea';
 import { Button } from '@/components/ui/button';
@@ -34,6 +34,8 @@ export interface RecipeFormInitial {
   cookMinutes?: number | null;
   /** One line per ingredient, section headers included. */
   ingredientLines?: string[];
+  /** Saved rows (edit): shown as-is, inline corrections included, until the text changes. */
+  ingredientRows?: IngredientRow[];
   instructions?: Step[];
   notes?: string | null;
 }
@@ -43,6 +45,12 @@ export type StructuredTags = Pick<
   TagInput,
   'keywords' | 'recipeCuisine' | 'recipeCategory' | 'suitableForDiet'
 >;
+
+export interface FormAction {
+  id: string;
+  label: string;
+  variant?: 'default' | 'surface';
+}
 
 export function Field({ label, children }: { label: string; children: (id: string) => ReactNode }) {
   const id = useId();
@@ -54,6 +62,16 @@ export function Field({ label, children }: { label: string; children: (id: strin
       {children(id)}
     </div>
   );
+}
+
+/** Textarea text for saved rows: their raw lines, with a "Section:" line where a section starts. */
+function rowsToText(rows: IngredientRow[]): string {
+  const lines: string[] = [];
+  rows.forEach((row, i) => {
+    if (row.section && row.section !== rows[i - 1]?.section) lines.push(`${row.section}:`);
+    lines.push(row.raw_text);
+  });
+  return lines.join('\n');
 }
 
 function normalizeRows(rows: IngredientRow[], aliases: AliasIndex | undefined): IngredientRow[] {
@@ -84,35 +102,45 @@ const text = (n: number | null | undefined) => (n == null ? '' : String(n));
 
 export function RecipeForm({
   initial = {},
+  initialOverrides,
   structured,
   submitLabel = 'Save recipe',
+  actions,
   pending = false,
   disabled = false,
   onSubmit,
 }: {
   initial?: RecipeFormInitial;
+  /** The recipe's existing tag choices (edit). */
+  initialOverrides?: Record<string, Override>;
   structured?: StructuredTags;
   submitLabel?: string;
+  /** Several save buttons (edit: "Update original", "Save as our version"). Enter uses the first. */
+  actions?: FormAction[];
   pending?: boolean;
   disabled?: boolean;
-  onSubmit: (values: RecipeFormValues) => void;
+  onSubmit: (values: RecipeFormValues, actionId: string) => void;
 }) {
   const vocabulary = useTagVocabulary();
   const aliases = useAliasIndex();
 
-  const initialIngredients = (initial.ingredientLines ?? []).join('\n');
+  const initialIngredients = initial.ingredientRows
+    ? rowsToText(initial.ingredientRows)
+    : (initial.ingredientLines ?? []).join('\n');
   const [title, setTitle] = useState(initial.title ?? '');
   const [servings, setServings] = useState(text(initial.servings));
   const [prep, setPrep] = useState(text(initial.prepMinutes));
   const [cook, setCook] = useState(text(initial.cookMinutes));
   const [ingredientText, setIngredientText] = useState(initialIngredients);
-  const [rows, setRows] = useState<IngredientRow[]>(() => parseIngredients(initialIngredients));
+  const [rows, setRows] = useState<IngredientRow[]>(
+    () => initial.ingredientRows ?? parseIngredients(initialIngredients),
+  );
   const [parsedText, setParsedText] = useState(initialIngredients);
   const [instructionText, setInstructionText] = useState(
     formatInstructions(initial.instructions ?? []),
   );
   const [notes, setNotes] = useState(initial.notes ?? '');
-  const [overrides, setOverrides] = useState<Record<string, Override>>({});
+  const [overrides, setOverrides] = useState<Record<string, Override>>(initialOverrides ?? {});
 
   // Re-parse on blur; corrections in the preview last until the text changes.
   const reparse = () => {
@@ -128,21 +156,30 @@ export function RecipeForm({
     [title, rows, aliases.data, vocabulary.data, structured],
   );
 
-  const submit = (e: React.FormEvent) => {
-    e.preventDefault();
-    if (disabled || pending) return;
+  const buttons = actions ?? [{ id: 'save', label: submitLabel }];
+
+  const submitWith = (actionId: string) => {
+    if (disabled || pending || !title.trim()) return;
     // The textarea may not have blurred yet; parse whatever is there now.
     const finalRows = normalizeRows(reparse(), aliases.data);
-    onSubmit({
-      title: title.trim(),
-      servings: toNumber(servings) || null,
-      prepMinutes: minutes(prep),
-      cookMinutes: minutes(cook),
-      instructions: parseInstructions(instructionText),
-      notes: notes.trim() || null,
-      ingredients: finalRows,
-      tags: tagRows(detectFor(title, finalRows, vocabulary.data, structured), overrides),
-    });
+    onSubmit(
+      {
+        title: title.trim(),
+        servings: toNumber(servings) || null,
+        prepMinutes: minutes(prep),
+        cookMinutes: minutes(cook),
+        instructions: parseInstructions(instructionText),
+        notes: notes.trim() || null,
+        ingredients: finalRows,
+        tags: tagRows(detectFor(title, finalRows, vocabulary.data, structured), overrides),
+      },
+      actionId,
+    );
+  };
+
+  const submit = (e: React.FormEvent) => {
+    e.preventDefault();
+    submitWith(buttons[0]!.id);
   };
 
   return (
@@ -234,9 +271,19 @@ export function RecipeForm({
         )}
       </section>
 
-      <Button type="submit" disabled={!title.trim() || disabled || pending}>
-        {pending ? 'Saving…' : submitLabel}
-      </Button>
+      <div className="flex flex-col gap-3">
+        {buttons.map((action, i) => (
+          <Button
+            key={action.id}
+            type={i === 0 ? 'submit' : 'button'}
+            variant={action.variant ?? (i === 0 ? 'default' : 'surface')}
+            disabled={!title.trim() || disabled || pending}
+            onClick={i === 0 ? undefined : () => submitWith(action.id)}
+          >
+            {pending ? 'Saving…' : action.label}
+          </Button>
+        ))}
+      </div>
     </form>
   );
 }

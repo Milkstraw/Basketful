@@ -18,6 +18,8 @@ export interface DetailVersion extends VersionRef {
   instructions: Step[];
   notes: string | null;
   is_locked: boolean;
+  created_by: string | null;
+  updated_at: string;
 }
 
 export interface DetailTag {
@@ -54,7 +56,7 @@ export function useRecipe(id: string) {
           `id, household_id, source_url, source_domain, image_path, image_source_url,
            import_snapshot, is_archived, cooked_count, last_cooked_at,
            versions:recipe_versions(id, kind, scope, scope_user_id, title, servings,
-             prep_minutes, cook_minutes, instructions, notes, is_locked),
+             prep_minutes, cook_minutes, instructions, notes, is_locked, created_by, updated_at),
            tags:recipe_tags(tag_id, source, is_suppressed, tag:tags(id, family, slug, label))`,
         )
         .eq('id', id)
@@ -228,5 +230,106 @@ export function useAddToWeek() {
       return data;
     },
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ['plans'] }),
+  });
+}
+
+export interface SaveVersionArgs {
+  kind: 'original' | 'variant';
+  userId: string;
+  /** The version the editor was opened from; a variant records it as based_on_version_id. */
+  from: DetailVersion;
+  /** updated_at of the version this save overwrites, if any: a newer one means someone saved first. */
+  expectedUpdatedAt: string | null;
+  values: {
+    title: string;
+    servings: number | null;
+    prepMinutes: number | null;
+    cookMinutes: number | null;
+    instructions: Step[];
+    notes: string | null;
+    ingredients: IngredientRow[];
+  };
+  tags: { tag_id: string; source: 'auto' | 'user'; is_suppressed: boolean }[];
+}
+
+/** Error code save_recipe_version raises when the version changed since it was loaded. */
+export const STALE_SAVE = 'BF409';
+
+/**
+ * "Update original" or "Save as our version" (spec 4.6): one RPC writes the
+ * version, its ingredients, and the recipe's tags. The saved version then
+ * becomes this user's view, so they land on what they just wrote.
+ */
+export function useSaveVersion(recipeId: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async ({
+      kind,
+      userId,
+      from,
+      expectedUpdatedAt,
+      values,
+      tags,
+    }: SaveVersionArgs) => {
+      const { data, error } = await supabase.rpc('save_recipe_version', {
+        p_kind: kind,
+        p_recipe_id: recipeId,
+        p_version: {
+          title: values.title,
+          servings: values.servings,
+          prep_minutes: values.prepMinutes,
+          cook_minutes: values.cookMinutes,
+          instructions: values.instructions as unknown as Json,
+          notes: values.notes,
+          ...(kind === 'variant' ? { based_on_version_id: from.id } : {}),
+        },
+        p_ingredients: values.ingredients as unknown as Json,
+        p_tags: tags as unknown as Json,
+        ...(expectedUpdatedAt ? { p_expected_updated_at: expectedUpdatedAt } : {}),
+      });
+      if (error) throw error;
+      const saved = data[0]!;
+      const pref = await supabase
+        .from('recipe_view_prefs')
+        .upsert(
+          { user_id: userId, recipe_id: recipeId, version_id: saved.version_id },
+          { onConflict: 'user_id,recipe_id' },
+        );
+      if (pref.error) throw pref.error;
+      return saved;
+    },
+    onSuccess: async () => {
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: recipeKey(recipeId) }),
+        queryClient.invalidateQueries({ queryKey: ['recipe_view_prefs', recipeId] }),
+        queryClient.invalidateQueries({ queryKey: ['recipe_ingredients'] }),
+      ]);
+    },
+  });
+}
+
+/**
+ * "Delete our version" (spec 4.6 Revert). Its ingredients and any view
+ * preferences pointing at it cascade; plans keep working because
+ * plan_recipes.version_id falls back to the original.
+ */
+export function useDeleteVariant(recipeId: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (versionId: string) => {
+      const { error, count } = await supabase
+        .from('recipe_versions')
+        .delete({ count: 'exact' })
+        .eq('id', versionId)
+        .eq('kind', 'variant');
+      if (error) throw error;
+      if (!count) throw new Error('That version could not be deleted');
+    },
+    onSuccess: async () => {
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: recipeKey(recipeId) }),
+        queryClient.invalidateQueries({ queryKey: ['recipe_view_prefs', recipeId] }),
+      ]);
+    },
   });
 }

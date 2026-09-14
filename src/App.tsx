@@ -5,6 +5,7 @@ import { Toaster } from '@/components/ui/sonner';
 import { AuthGate } from '@/features/auth/AuthGate';
 import { AuthProvider } from '@/features/auth/AuthProvider';
 import { NewRecipePage } from '@/features/recipes/NewRecipePage';
+import { EditRecipePage } from '@/features/recipes/EditRecipePage';
 import { ImportRecipePage } from '@/features/recipes/ImportRecipePage';
 import { RecipeDetailPage } from '@/features/recipes/RecipeDetailPage';
 import { AppShell } from './app/AppShell';
@@ -41,6 +42,7 @@ export function App() {
                     <Route path="/recipes/new" element={<NewRecipePage />} />
                     <Route path="/recipes/import" element={<ImportRecipePage />} />
                     <Route path="/recipes/:id" element={<RecipeDetailPage />} />
+                    <Route path="/recipes/:id/edit" element={<EditRecipePage />} />
                     <Route path="/plan" element={<PlanPage />} />
                     <Route path="/shop" element={<ShopPage />} />
                     <Route path="/settings" element={<SettingsPage />} />

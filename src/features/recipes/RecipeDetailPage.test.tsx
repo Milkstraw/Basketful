@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { MemoryRouter, Route, Routes } from 'react-router';
 import { beforeEach, expect, test, vi } from 'vitest';
@@ -11,6 +11,7 @@ const mutations = vi.hoisted(() => ({
   setArchived: vi.fn(),
   redetect: vi.fn(),
   addToWeek: vi.fn(),
+  deleteVariant: vi.fn(),
 }));
 const state = vi.hoisted(() => ({
   recipe: null as unknown,
@@ -28,6 +29,7 @@ vi.mock('./detailApi', () => ({
   useSetArchived: () => ({ mutate: mutations.setArchived }),
   useRedetectTags: () => ({ mutate: mutations.redetect, isPending: false }),
   useAddToWeek: () => ({ mutate: mutations.addToWeek, isPending: false }),
+  useDeleteVariant: () => ({ mutate: mutations.deleteVariant, isPending: false }),
 }));
 vi.mock('./api', () => ({ useTagVocabulary: () => ({ data: [] }) }));
 vi.mock('./images', () => ({
@@ -53,6 +55,8 @@ const version = (over: Partial<RecipeDetail['versions'][number]>) => ({
   instructions: [{ section: 'Marinade', text: 'Mix everything.' }, { text: 'Grill.' }],
   notes: null,
   is_locked: true,
+  created_by: 'me',
+  updated_at: '2026-09-01T00:00:00Z',
   ...over,
 });
 
@@ -165,7 +169,7 @@ test('shows the recipe: image, cooked stats, source link, tags, sections, steps'
 test('a manual recipe has no source link', () => {
   state.recipe = { ...(state.recipe as RecipeDetail), source_url: null, source_domain: null };
   renderPage();
-  expect(screen.queryAllByRole('link')).toEqual([]);
+  expect(document.querySelector('a[target="_blank"]')).toBeNull();
 });
 
 test('servings default to the household default and scale the amounts', () => {
@@ -251,4 +255,46 @@ test('Archive and Re-detect tags from the menu', async () => {
     expect.objectContaining({ ingredientNames: ['chicken thigh', 'lime juice', 'tortilla'] }),
     expect.anything(),
   );
+});
+
+test('Edit opens the editor on the version being viewed', () => {
+  (state.recipe as RecipeDetail).versions.push(
+    version({ id: 'v-ours', kind: 'variant', title: 'Our Tacos' }),
+  );
+  renderPage();
+  expect(screen.getByRole('link', { name: 'Edit our version' }).getAttribute('href')).toBe(
+    '/recipes/r1/edit?version=v-ours',
+  );
+});
+
+test('Delete our version asks first, and only exists on a variant', async () => {
+  const openMenu = () =>
+    fireEvent.pointerDown(screen.getByRole('button', { name: 'More actions' }), {
+      button: 0,
+      ctrlKey: false,
+    });
+  renderPage();
+  openMenu();
+  await screen.findByRole('menuitem', { name: 'Archive' });
+  expect(screen.queryByRole('menuitem', { name: /Delete/ })).toBeNull();
+  cleanup();
+
+  (state.recipe as RecipeDetail).versions.push(
+    version({ id: 'v-ours', kind: 'variant', title: 'Our Tacos' }),
+  );
+  renderPage();
+  openMenu();
+  fireEvent.click(await screen.findByRole('menuitem', { name: 'Delete our version' }));
+  const dialog = await screen.findByRole('dialog', { name: 'Delete our version?' });
+  expect(mutations.deleteVariant).not.toHaveBeenCalled();
+
+  fireEvent.click(within(dialog).getByRole('button', { name: 'Keep it' }));
+  expect(mutations.deleteVariant).not.toHaveBeenCalled();
+
+  openMenu();
+  fireEvent.click(await screen.findByRole('menuitem', { name: 'Delete our version' }));
+  fireEvent.click(
+    within(await screen.findByRole('dialog')).getByRole('button', { name: 'Delete' }),
+  );
+  expect(mutations.deleteVariant).toHaveBeenCalledWith('v-ours', expect.anything());
 });

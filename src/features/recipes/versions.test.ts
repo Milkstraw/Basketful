@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest';
-import { pickVersion, versionLabel, type VersionRef } from './versions';
+import { existingVariant, pickVersion, saveKinds, versionLabel, type VersionRef } from './versions';
 
 const original: VersionRef = { id: 'o', kind: 'original', scope: 'household', scope_user_id: null };
 const ours: VersionRef = { id: 'h', kind: 'variant', scope: 'household', scope_user_id: null };
@@ -31,4 +31,26 @@ describe('pickVersion (spec 4.6 default view)', () => {
 
 test('versionLabel', () => {
   expect(all.map(versionLabel)).toEqual(['Original', 'Our version', 'My version']);
+});
+
+describe('saveKinds (spec 4.6)', () => {
+  const base = { ...original, is_locked: false, created_by: 'me' };
+  test('own manual original: Update original and Save as our version', () => {
+    expect(saveKinds(base, 'me')).toEqual(['original', 'variant']);
+  });
+  test('imported (locked) original: only a variant', () => {
+    expect(saveKinds({ ...base, is_locked: true }, 'me')).toEqual(['variant']);
+  });
+  test('someone else wrote the original: only a variant', () => {
+    expect(saveKinds(base, 'partner')).toEqual(['variant']);
+    expect(saveKinds(base, null)).toEqual(['variant']);
+  });
+  test('editing the variant itself saves the variant', () => {
+    expect(saveKinds({ ...ours, is_locked: false, created_by: 'me' }, 'me')).toEqual(['variant']);
+  });
+});
+
+test('existingVariant finds the household variant', () => {
+  expect(existingVariant(all)).toBe(ours);
+  expect(existingVariant([original, mine])).toBeUndefined();
 });
