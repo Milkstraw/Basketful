@@ -7,8 +7,12 @@ import tailwindcss from '@tailwindcss/vite';
 export default defineConfig({
   plugins: [react(), tailwindcss()],
   resolve: { alias: { '@': fileURLToPath(new URL('./src', import.meta.url)) } },
+  // Netlify sets COMMIT_REF at build time; the release tag for error reports.
+  define: { 'import.meta.env.VITE_APP_RELEASE': JSON.stringify(process.env.COMMIT_REF ?? 'dev') },
   test: {
     environment: 'jsdom',
+    globals: true,
     include: ['src/**/*.test.{ts,tsx}', 'netlify/**/*.test.ts'],
+    env: { VITE_SUPABASE_URL: 'http://localhost:54321', VITE_SUPABASE_ANON_KEY: 'test-anon-key' },
   },
 });

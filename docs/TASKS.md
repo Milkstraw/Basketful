@@ -59,7 +59,7 @@ completes it. Spec references are to `PLAN.md`.
 - [ ] **P0-11** Keep-alive as a Netlify scheduled function (every 3 days,
       one trivial select). Not GitHub Actions. Done when the first run
       shows in the function log.
-- [ ] **P0-12** Sentry (or console fallback) wired into the app and both
+- [x] **P0-12** Sentry (or console fallback) wired into the app and both
       functions, release tagged by commit SHA.
 - [ ] **P0-13** `README.md` setup steps verified by a fresh clone.
 
