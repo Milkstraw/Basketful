@@ -85,6 +85,7 @@ beforeEach(() => {
     image_source_url: 'https://cdn/x.jpg',
     import_snapshot: null,
     is_archived: false,
+    is_favorite: false,
     cooked_count: 6,
     last_cooked_at: '2026-08-30T18:00:00Z',
     versions: [version({})],

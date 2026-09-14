@@ -1,7 +1,6 @@
 // P0-05 placeholder pages: each tab renders its top bar and empty state.
 // Real screens replace these in phases 1 through 4.
-import { BookOpen, CalendarDays, Plus, Search, ShoppingBasket } from 'lucide-react';
-import { Link } from 'react-router';
+import { CalendarDays, ShoppingBasket } from 'lucide-react';
 import { EmptyState } from '@/components/EmptyState';
 import { Button } from '@/components/ui/button';
 import { TopBar } from './AppShell';
@@ -12,45 +11,6 @@ function Heading({ eyebrow, children }: { eyebrow: string; children: React.React
       <p className="text-eyebrow text-muted">{eyebrow}</p>
       <h1 className="text-heading">{children}</h1>
     </div>
-  );
-}
-
-export function RecipesPage() {
-  return (
-    <>
-      <TopBar
-        actions={
-          <>
-            <Button variant="surface" size="circle" aria-label="Search">
-              <Search />
-            </Button>
-            <Button variant="olive" size="circle" aria-label="Import a recipe" asChild>
-              <Link to="/recipes/import">
-                <Plus />
-              </Link>
-            </Button>
-          </>
-        }
-      />
-      <Heading eyebrow="Library">
-        Your <b className="font-bold">recipes</b>
-      </Heading>
-      <EmptyState
-        icon={<BookOpen />}
-        action={
-          <div className="flex flex-col gap-2">
-            <Button asChild>
-              <Link to="/recipes/import">Import from a link</Link>
-            </Button>
-            <Button variant="surface" asChild>
-              <Link to="/recipes/new">Add by hand</Link>
-            </Button>
-          </div>
-        }
-      >
-        No recipes yet. Import one from a link or add it by hand.
-      </EmptyState>
-    </>
   );
 }
 

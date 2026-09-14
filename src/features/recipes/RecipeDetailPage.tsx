@@ -13,6 +13,8 @@ import {
   Pencil,
   Plus,
   Sparkles,
+  Star,
+  StarOff,
   Trash2,
 } from 'lucide-react';
 import { useQueryClient } from '@tanstack/react-query';
@@ -60,6 +62,7 @@ import {
   type RecipeDetail,
 } from './detailApi';
 import { copyRecipeImage, useSignedImageUrl } from './images';
+import { useSetFavorite } from './libraryApi';
 import { pickVersion, versionLabel } from './versions';
 
 const TAG_TINT: Record<TagDef['family'], string> = {
@@ -238,6 +241,7 @@ export function RecipeDetailPage() {
   const redetect = useRedetectTags(recipe.data);
   const addToWeek = useAddToWeek();
   const deleteVariant = useDeleteVariant(id);
+  const setFavorite = useSetFavorite(id);
   const [wanted, setWanted] = useState<number | null>(null);
   const [confirmDelete, setConfirmDelete] = useState(false);
 
@@ -401,6 +405,19 @@ export function RecipeDetailPage() {
                 >
                   <Sparkles /> Re-detect tags
                 </DropdownMenuItem>
+                <DropdownMenuItem
+                  onSelect={() =>
+                    setFavorite.mutate(!data.is_favorite, {
+                      onError: (error) => {
+                        reportError(error, { action: 'favorite recipe' });
+                        toast.error('Could not update the recipe. Try again.');
+                      },
+                    })
+                  }
+                >
+                  {data.is_favorite ? <StarOff /> : <Star />}
+                  {data.is_favorite ? 'Remove from favorites' : 'Add to favorites'}
+                </DropdownMenuItem>
                 <DropdownMenuItem onSelect={() => archive(!data.is_archived)}>
                   {data.is_archived ? <ArchiveRestore /> : <Archive />}
                   {data.is_archived ? 'Unarchive' : 'Archive'}
@@ -447,6 +464,7 @@ export function RecipeDetailPage() {
         <div className="flex flex-col gap-2">
           <p className="text-eyebrow text-muted">
             {cookedText(data)}
+            {data.is_favorite && ' · Favorite'}
             {data.is_archived && ' · Archived'}
           </p>
           <h1 className="text-heading">

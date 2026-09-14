@@ -7,10 +7,11 @@ import { AuthProvider } from '@/features/auth/AuthProvider';
 import { NewRecipePage } from '@/features/recipes/NewRecipePage';
 import { EditRecipePage } from '@/features/recipes/EditRecipePage';
 import { ImportRecipePage } from '@/features/recipes/ImportRecipePage';
+import { LibraryPage } from '@/features/recipes/LibraryPage';
 import { RecipeDetailPage } from '@/features/recipes/RecipeDetailPage';
 import { AppShell } from './app/AppShell';
 import { ErrorBoundary } from './app/ErrorBoundary';
-import { PlanPage, RecipesPage, SettingsPage, ShopPage } from './app/pages';
+import { PlanPage, SettingsPage, ShopPage } from './app/pages';
 import { reportError } from './lib/report';
 
 // Every failed query and mutation in the app reports from here, so a feature
@@ -38,7 +39,7 @@ export function App() {
                 {import.meta.env.DEV && <Route path="/_tokens" element={<TokensPage />} />}
                 <Route element={<AuthGate />}>
                   <Route element={<AppShell />}>
-                    <Route path="/recipes" element={<RecipesPage />} />
+                    <Route path="/recipes" element={<LibraryPage />} />
                     <Route path="/recipes/new" element={<NewRecipePage />} />
                     <Route path="/recipes/import" element={<ImportRecipePage />} />
                     <Route path="/recipes/:id" element={<RecipeDetailPage />} />

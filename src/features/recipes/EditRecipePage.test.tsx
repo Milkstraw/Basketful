@@ -77,6 +77,7 @@ function recipe(versions: DetailVersion[], over: Partial<RecipeDetail> = {}): Re
     image_source_url: null,
     import_snapshot: null,
     is_archived: false,
+    is_favorite: false,
     cooked_count: 0,
     last_cooked_at: null,
     versions,
