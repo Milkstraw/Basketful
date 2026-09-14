@@ -115,10 +115,7 @@ export function detectTags(input: TagInput, vocabulary: TagDef[]): string[] {
       anyHit(NOT_VEGETARIAN) ||
       Object.keys(PROTEIN).some((slug) => slugs.has(slug));
     const dairyFree = !anyHit(DAIRY);
-    if (!meat) {
-      slugs.add('vegetarian');
-      slugs.add('vegetarian-diet');
-    }
+    if (!meat) slugs.add('vegetarian');
     if (dairyFree) slugs.add('dairy-free');
     if (!anyHit(GLUTEN)) slugs.add('gluten-free');
     if (!anyHit(NUTS)) slugs.add('nut-free');
