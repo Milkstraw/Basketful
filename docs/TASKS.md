@@ -44,7 +44,7 @@ completes it. Spec references are to `PLAN.md`.
       `plan_items` (added to the `supabase_realtime` publication in the
       same migration); storage bucket `recipe-images` with path-prefix RLS
       on `storage.objects`.
-- [ ] **P0-09** Seed migration `0004_seed.sql`: one household, global tag
+- [x] **P0-09** Seed migration `0004_seed.sql`: one household, global tag
       vocabulary with synonyms (§4.2), stores Winco (default) and Costco with
       default aisle order, default catalog (staples, common aliases,
       purchase units from §4.7). `default_servings = 4`.

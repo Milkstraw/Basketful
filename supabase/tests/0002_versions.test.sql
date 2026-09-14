@@ -40,7 +40,6 @@ insert into public.recipe_ingredients (version_id, position, raw_text, name) val
   ('c0000000-0000-0000-0000-000000000011', 0, '1 lb beef', 'beef'),
   ('c0000000-0000-0000-0000-000000000013', 0, '1 lb chicken', 'chicken');
 insert into public.tags (household_id, family, slug, label) values
-  (null, 'cuisine', 'mexican', 'Mexican'),
   ('10000000-0000-0000-0000-000000000000', 'other', 'weeknight', 'Weeknight'),
   ('20000000-0000-0000-0000-000000000000', 'other', 'b-only', 'B only');
 
@@ -53,7 +52,7 @@ select results_eq(
   'B sees only their own recipe versions'
 );
 select results_eq(
-  $$ select slug from public.tags order by slug $$,
+  $$ select slug from public.tags where household_id is not null or slug = 'mexican' order by slug $$,
   $$ values ('b-only'), ('mexican') $$,
   'B sees global tags and their own, not A''s'
 );
