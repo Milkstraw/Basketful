@@ -76,7 +76,7 @@ completes it. Spec references are to `PLAN.md`.
 - [x] **P1-04** `features/tagging/dictionaries.ts` and `detect.ts`
       (structured data, title synonyms, ingredient rules, absence-derived
       diets, suppression). §10 tagging tests pass.
-- [ ] **P1-05** RPC `save_recipe_version` (create recipe + original, or
+- [x] **P1-05** RPC `save_recipe_version` (create recipe + original, or
       upsert variant; replace ingredients atomically; run nothing else).
       DB test passes.
 - [ ] **P1-06** Manual entry form (§4.3) with live parsed preview and tag
