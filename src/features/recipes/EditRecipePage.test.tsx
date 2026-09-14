@@ -7,6 +7,7 @@ import type { DetailVersion, RecipeDetail, SaveVersionArgs } from './detailApi';
 import { EditRecipePage } from './EditRecipePage';
 
 const save = vi.hoisted(() => vi.fn());
+const createTag = vi.hoisted(() => vi.fn());
 const state = vi.hoisted(() => ({
   recipe: null as unknown,
   ingredients: {} as Record<string, unknown[]>,
@@ -32,6 +33,7 @@ vi.mock('./api', () => ({
     ],
   }),
   useAliasIndex: () => ({ data: undefined }),
+  useCreateTag: () => ({ mutateAsync: createTag }),
 }));
 vi.mock('@/features/auth/AuthProvider', () => ({ useSession: () => ({ user: { id: 'me' } }) }));
 
@@ -239,4 +241,45 @@ test('success returns to the detail page; a stale save explains itself', async (
   save.mockImplementationOnce((_args, { onSuccess }) => onSuccess());
   fireEvent.click(screen.getByRole('button', { name: 'Update original' }));
   await waitFor(() => expect(screen.getByRole('heading', { name: 'Detail' })).toBeTruthy());
+});
+
+test('a new Other tag is created in the household, turned on, and saved as a user tag', async () => {
+  state.recipe = recipe([version({})]);
+  createTag.mockReset().mockResolvedValue({
+    id: 't-date',
+    family: 'other',
+    slug: 'date-night',
+    label: 'Date night',
+    synonyms: [],
+  });
+  renderPage();
+  const input = screen.getByLabelText('New tag');
+  fireEvent.change(input, { target: { value: 'Date night' } });
+  fireEvent.keyDown(input, { key: 'Enter' });
+
+  await waitFor(() =>
+    expect(createTag).toHaveBeenCalledWith({ householdId: 'h1', label: 'Date night' }),
+  );
+  // Enter in the tag field did not submit the recipe.
+  expect(save).not.toHaveBeenCalled();
+  await waitFor(() => expect((input as HTMLInputElement).value).toBe(''));
+
+  fireEvent.click(screen.getByRole('button', { name: 'Update original' }));
+  expect(lastSave().tags).toContainEqual({
+    tag_id: 't-date',
+    source: 'user',
+    is_suppressed: false,
+  });
+});
+
+test('typing a tag that already exists selects it instead of making a copy', async () => {
+  state.recipe = recipe([version({ title: 'Soup' })]);
+  createTag.mockReset();
+  renderPage();
+  fireEvent.change(screen.getByLabelText('New tag'), { target: { value: 'grill' } });
+  fireEvent.click(screen.getByRole('button', { name: 'Add' }));
+  await waitFor(() =>
+    expect(screen.getByRole('button', { name: 'Grill' }).getAttribute('aria-pressed')).toBe('true'),
+  );
+  expect(createTag).not.toHaveBeenCalled();
 });

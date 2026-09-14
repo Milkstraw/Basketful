@@ -132,6 +132,7 @@ export function EditRecipePage() {
         }}
         initialOverrides={overridesFrom(data.tags)}
         structured={structured}
+        householdId={data.household_id}
         actions={actions}
         pending={save.isPending}
         onSubmit={onSubmit}

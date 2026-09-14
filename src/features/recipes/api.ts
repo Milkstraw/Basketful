@@ -1,6 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type { TagDef } from '@/features/tagging/detect';
 import type { TagRow } from '@/features/tagging/selection';
+import { cleanTagLabel, tagSlug } from '@/features/tagging/custom';
 import { buildAliasIndex } from '@/lib/ingredients/normalize';
 import type { Step } from '@/lib/instructions';
 import { supabase } from '@/lib/supabase';
@@ -100,5 +101,42 @@ export function useCreateRecipe() {
       return data[0]!;
     },
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ['recipes'] }),
+  });
+}
+
+/**
+ * A household tag in the "Other" family (spec 4.1). If the household already
+ * has that slug (a double tap, or the other person just made it), the
+ * existing tag is returned instead.
+ */
+export function useCreateTag() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async ({ householdId, label }: { householdId: string; label: string }) => {
+      const clean = cleanTagLabel(label);
+      const slug = tagSlug(clean);
+      if (!slug) throw new Error('A tag needs a letter or number');
+      const inserted = await supabase
+        .from('tags')
+        .insert({ household_id: householdId, family: 'other', slug, label: clean })
+        .select('id, family, slug, label, synonyms')
+        .single();
+      if (!inserted.error) return inserted.data as TagDef;
+      if (inserted.error.code !== '23505') throw inserted.error;
+      const existing = await supabase
+        .from('tags')
+        .select('id, family, slug, label, synonyms')
+        .eq('household_id', householdId)
+        .eq('slug', slug)
+        .single();
+      if (existing.error) throw existing.error;
+      return existing.data as TagDef;
+    },
+    onSuccess: (tag) =>
+      queryClient.setQueryData<TagDef[]>(['tags'], (old) =>
+        old && !old.some((t) => t.id === tag.id)
+          ? [...old, tag].sort((a, b) => a.label.localeCompare(b.label))
+          : old,
+      ),
   });
 }
