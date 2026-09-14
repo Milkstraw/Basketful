@@ -46,6 +46,18 @@ export function signInWithGoogle() {
   });
 }
 
+// Dev only, against the local stack: an anonymous session that
+// supabase/seed.sql adds to the seeded household. Never compiled into a
+// production build (import.meta.env.DEV is false there).
+export const LOCAL_TEST_SIGNIN =
+  import.meta.env.DEV &&
+  /^http:\/\/(127\.0\.0\.1|localhost)[:/]/.test(import.meta.env.VITE_SUPABASE_URL);
+
+export function signInAsLocalTestUser() {
+  if (!LOCAL_TEST_SIGNIN) throw new Error('local test sign-in is only for the local stack');
+  return supabase.auth.signInAnonymously();
+}
+
 export function signOut() {
   return supabase.auth.signOut();
 }
