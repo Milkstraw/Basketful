@@ -65,7 +65,7 @@ completes it. Spec references are to `PLAN.md`.
 
 ## P1 — Recipes
 
-- [ ] **P1-01** `lib/ingredients/parse.ts` on `parse-ingredient` with the
+- [x] **P1-01** `lib/ingredients/parse.ts` on `parse-ingredient` with the
       section-header, optional, "salt and pepper", and "juice of" rules.
       Done when every §10 parse test passes.
 - [ ] **P1-02** `lib/ingredients/normalize.ts` (singularize, strip prep,

@@ -1,0 +1,168 @@
+import { describe, expect, test } from 'vitest';
+import { parseIngredientLine, parseIngredients } from './parse';
+
+// Spec section 10, lib/ingredients/parse.ts, plus the section 6 quirks.
+describe('spec section 10', () => {
+  test('quantity, unit, name, and prep', () => {
+    expect(parseIngredientLine('2 cups all-purpose flour, sifted')).toEqual([
+      {
+        raw_text: '2 cups all-purpose flour, sifted',
+        quantity: 2,
+        quantity_max: null,
+        unit: 'cup',
+        name: 'all-purpose flour',
+        prep_note: 'sifted',
+        is_optional: false,
+      },
+    ]);
+  });
+
+  test('unicode and mixed fractions', () => {
+    expect(parseIngredientLine('½ tsp salt')[0]).toMatchObject({ quantity: 0.5, unit: 'tsp' });
+    expect(parseIngredientLine('1 1/2 cups milk')[0]).toMatchObject({
+      quantity: 1.5,
+      unit: 'cup',
+      name: 'milk',
+    });
+  });
+
+  test('ranges', () => {
+    expect(parseIngredientLine('2-3 cloves garlic, minced')[0]).toMatchObject({
+      quantity: 2,
+      quantity_max: 3,
+      unit: 'clove',
+      name: 'garlic',
+      prep_note: 'minced',
+    });
+  });
+
+  test('parenthetical package size', () => {
+    const [line] = parseIngredientLine('1 (14 oz) can black beans, drained');
+    expect(line).toMatchObject({ quantity: 1, unit: 'can', name: 'black beans' });
+    expect(line?.prep_note).toContain('14 oz');
+    expect(line?.prep_note).toContain('drained');
+  });
+
+  test('salt and pepper to taste is two ingredients with no quantity', () => {
+    const lines = parseIngredientLine('salt and pepper to taste');
+    expect(lines.map((l) => [l.name, l.quantity, l.prep_note])).toEqual([
+      ['salt', null, 'to taste'],
+      ['pepper', null, 'to taste'],
+    ]);
+    expect(lines.every((l) => l.raw_text === 'salt and pepper to taste')).toBe(true);
+  });
+
+  test('juice of 1 lemon', () => {
+    expect(parseIngredientLine('juice of 1 lemon')[0]).toMatchObject({
+      quantity: 1,
+      name: 'lemon',
+      prep_note: 'juice of',
+    });
+  });
+
+  test('section header is not an ingredient', () => {
+    expect(parseIngredientLine('For the sauce:')).toEqual([]);
+    expect(parseIngredients(['For the sauce:'])).toEqual([]);
+  });
+
+  test('Optional: prefix', () => {
+    expect(parseIngredientLine('Optional: chopped cilantro')[0]).toMatchObject({
+      name: 'chopped cilantro',
+      is_optional: true,
+    });
+  });
+});
+
+describe('more quirks', () => {
+  test('optional as a parenthetical or trailing note', () => {
+    expect(parseIngredientLine('1 lb chicken thighs (optional)')[0]).toMatchObject({
+      name: 'chicken thighs',
+      prep_note: null,
+      is_optional: true,
+    });
+    expect(parseIngredientLine('1/4 cup pecans, toasted, optional')[0]).toMatchObject({
+      name: 'pecans',
+      prep_note: 'toasted',
+      is_optional: true,
+    });
+  });
+
+  test('to taste without a quantity', () => {
+    expect(parseIngredientLine('Kosher salt, to taste')[0]).toMatchObject({
+      quantity: null,
+      name: 'Kosher salt',
+      prep_note: 'to taste',
+    });
+  });
+
+  test('size words stay in the name, not the unit', () => {
+    expect(parseIngredientLine('2 large eggs')[0]).toMatchObject({
+      quantity: 2,
+      unit: null,
+      name: 'large eggs',
+    });
+  });
+
+  test('units map to the short forms lib/units.ts uses', () => {
+    const units = [
+      '1 tablespoon oil',
+      '8 fl oz stock',
+      '12 ounces pasta',
+      '2 pounds beef',
+      '500 g flour',
+      '1 kg potatoes',
+      '250 ml cream',
+      '1 liter water',
+      '1 quart milk',
+    ].map((s) => parseIngredientLine(s)[0]?.unit);
+    expect(units).toEqual(['tbsp', 'fl oz', 'oz', 'lb', 'g', 'kg', 'ml', 'l', 'quart']);
+  });
+
+  test('zest of and word ranges', () => {
+    expect(parseIngredientLine('zest of 2 limes')[0]).toMatchObject({
+      quantity: 2,
+      name: 'limes',
+      prep_note: 'zest of',
+    });
+    expect(parseIngredientLine('1 1/2 to 2 cups broth')[0]).toMatchObject({
+      quantity: 1.5,
+      quantity_max: 2,
+      unit: 'cup',
+    });
+  });
+
+  test('"For ..." with an ingredient after it is not a header', () => {
+    expect(parseIngredientLine('For garnish: fresh parsley')[0]).toMatchObject({
+      name: 'fresh parsley',
+      prep_note: 'for garnish',
+    });
+    expect(parseIngredientLine('For serving, lime wedges')[0]).toMatchObject({
+      name: 'lime wedges',
+      prep_note: 'for serving',
+    });
+    expect(parseIngredientLine('For the sauce')).toEqual([]);
+    expect(parseIngredientLine('Sauce:')).toEqual([]);
+  });
+
+  test('bullets and blank lines are ignored', () => {
+    expect(parseIngredients(['', '  ', '- 1 onion', '• 2 carrots']).map((l) => l.name)).toEqual([
+      'onion',
+      'carrots',
+    ]);
+  });
+});
+
+describe('parseIngredients', () => {
+  test('headers set the section for the lines after them, positions are 0..n', () => {
+    const text = `2 cups flour
+For the glaze:
+1 cup powdered sugar
+salt and pepper to taste`;
+    expect(parseIngredients(text).map((l) => [l.position, l.section, l.name])).toEqual([
+      [0, null, 'flour'],
+      [1, 'For the glaze', 'powdered sugar'],
+      [2, 'For the glaze', 'salt'],
+      [3, 'For the glaze', 'pepper'],
+    ]);
+  });
+});
