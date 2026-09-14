@@ -33,7 +33,7 @@ completes it. Spec references are to `PLAN.md`.
       `user_settings`, `stores`, `updated_at` trigger, RLS helper
       `is_household_member(household_id)`. Done when pgTAP/Vitest DB tests
       for cross-household isolation pass.
-- [ ] **P0-07** Migration 0002 (variant uniqueness uses NULLS NOT
+- [x] **P0-07** Migration 0002 (variant uniqueness uses NULLS NOT
       DISTINCT; `source_url_normalized` carries the unique index):
       `recipes`, `recipe_versions`,
       `recipe_ingredients`, `recipe_view_prefs`, `tags`, `recipe_tags`,

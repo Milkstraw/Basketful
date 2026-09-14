@@ -84,6 +84,343 @@ export type Database = {
         };
         Relationships: [];
       };
+      ingredient_catalog: {
+        Row: {
+          aliases: string[];
+          canonical_name: string;
+          category: string;
+          created_at: string;
+          household_id: string;
+          id: string;
+          is_staple: boolean;
+          purchase_size: number | null;
+          purchase_unit: string | null;
+          store_id: string | null;
+          updated_at: string;
+        };
+        Insert: {
+          aliases?: string[];
+          canonical_name: string;
+          category?: string;
+          created_at?: string;
+          household_id: string;
+          id?: string;
+          is_staple?: boolean;
+          purchase_size?: number | null;
+          purchase_unit?: string | null;
+          store_id?: string | null;
+          updated_at?: string;
+        };
+        Update: {
+          aliases?: string[];
+          canonical_name?: string;
+          category?: string;
+          created_at?: string;
+          household_id?: string;
+          id?: string;
+          is_staple?: boolean;
+          purchase_size?: number | null;
+          purchase_unit?: string | null;
+          store_id?: string | null;
+          updated_at?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: 'ingredient_catalog_household_id_fkey';
+            columns: ['household_id'];
+            isOneToOne: false;
+            referencedRelation: 'households';
+            referencedColumns: ['id'];
+          },
+          {
+            foreignKeyName: 'ingredient_catalog_store_id_fkey';
+            columns: ['store_id'];
+            isOneToOne: false;
+            referencedRelation: 'stores';
+            referencedColumns: ['id'];
+          },
+        ];
+      };
+      recipe_ingredients: {
+        Row: {
+          created_at: string;
+          id: string;
+          is_optional: boolean;
+          name: string;
+          position: number;
+          prep_note: string | null;
+          quantity: number | null;
+          quantity_max: number | null;
+          raw_text: string;
+          section: string | null;
+          unit: string | null;
+          updated_at: string;
+          version_id: string;
+        };
+        Insert: {
+          created_at?: string;
+          id?: string;
+          is_optional?: boolean;
+          name: string;
+          position: number;
+          prep_note?: string | null;
+          quantity?: number | null;
+          quantity_max?: number | null;
+          raw_text: string;
+          section?: string | null;
+          unit?: string | null;
+          updated_at?: string;
+          version_id: string;
+        };
+        Update: {
+          created_at?: string;
+          id?: string;
+          is_optional?: boolean;
+          name?: string;
+          position?: number;
+          prep_note?: string | null;
+          quantity?: number | null;
+          quantity_max?: number | null;
+          raw_text?: string;
+          section?: string | null;
+          unit?: string | null;
+          updated_at?: string;
+          version_id?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: 'recipe_ingredients_version_id_fkey';
+            columns: ['version_id'];
+            isOneToOne: false;
+            referencedRelation: 'recipe_versions';
+            referencedColumns: ['id'];
+          },
+        ];
+      };
+      recipe_tags: {
+        Row: {
+          created_at: string;
+          is_suppressed: boolean;
+          recipe_id: string;
+          source: string;
+          tag_id: string;
+          updated_at: string;
+        };
+        Insert: {
+          created_at?: string;
+          is_suppressed?: boolean;
+          recipe_id: string;
+          source: string;
+          tag_id: string;
+          updated_at?: string;
+        };
+        Update: {
+          created_at?: string;
+          is_suppressed?: boolean;
+          recipe_id?: string;
+          source?: string;
+          tag_id?: string;
+          updated_at?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: 'recipe_tags_recipe_id_fkey';
+            columns: ['recipe_id'];
+            isOneToOne: false;
+            referencedRelation: 'recipes';
+            referencedColumns: ['id'];
+          },
+          {
+            foreignKeyName: 'recipe_tags_tag_id_fkey';
+            columns: ['tag_id'];
+            isOneToOne: false;
+            referencedRelation: 'tags';
+            referencedColumns: ['id'];
+          },
+        ];
+      };
+      recipe_versions: {
+        Row: {
+          based_on_version_id: string | null;
+          cook_minutes: number | null;
+          created_at: string;
+          created_by: string | null;
+          id: string;
+          instructions: Json;
+          is_locked: boolean;
+          kind: string;
+          notes: string | null;
+          prep_minutes: number | null;
+          recipe_id: string;
+          scope: string;
+          scope_user_id: string | null;
+          servings: number | null;
+          title: string;
+          updated_at: string;
+        };
+        Insert: {
+          based_on_version_id?: string | null;
+          cook_minutes?: number | null;
+          created_at?: string;
+          created_by?: string | null;
+          id?: string;
+          instructions?: Json;
+          is_locked?: boolean;
+          kind: string;
+          notes?: string | null;
+          prep_minutes?: number | null;
+          recipe_id: string;
+          scope?: string;
+          scope_user_id?: string | null;
+          servings?: number | null;
+          title: string;
+          updated_at?: string;
+        };
+        Update: {
+          based_on_version_id?: string | null;
+          cook_minutes?: number | null;
+          created_at?: string;
+          created_by?: string | null;
+          id?: string;
+          instructions?: Json;
+          is_locked?: boolean;
+          kind?: string;
+          notes?: string | null;
+          prep_minutes?: number | null;
+          recipe_id?: string;
+          scope?: string;
+          scope_user_id?: string | null;
+          servings?: number | null;
+          title?: string;
+          updated_at?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: 'recipe_versions_based_on_version_id_fkey';
+            columns: ['based_on_version_id'];
+            isOneToOne: false;
+            referencedRelation: 'recipe_versions';
+            referencedColumns: ['id'];
+          },
+          {
+            foreignKeyName: 'recipe_versions_recipe_id_fkey';
+            columns: ['recipe_id'];
+            isOneToOne: false;
+            referencedRelation: 'recipes';
+            referencedColumns: ['id'];
+          },
+        ];
+      };
+      recipe_view_prefs: {
+        Row: {
+          created_at: string;
+          recipe_id: string;
+          updated_at: string;
+          user_id: string;
+          version_id: string;
+        };
+        Insert: {
+          created_at?: string;
+          recipe_id: string;
+          updated_at?: string;
+          user_id: string;
+          version_id: string;
+        };
+        Update: {
+          created_at?: string;
+          recipe_id?: string;
+          updated_at?: string;
+          user_id?: string;
+          version_id?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: 'recipe_view_prefs_recipe_id_fkey';
+            columns: ['recipe_id'];
+            isOneToOne: false;
+            referencedRelation: 'recipes';
+            referencedColumns: ['id'];
+          },
+          {
+            foreignKeyName: 'recipe_view_prefs_version_id_fkey';
+            columns: ['version_id'];
+            isOneToOne: false;
+            referencedRelation: 'recipe_versions';
+            referencedColumns: ['id'];
+          },
+        ];
+      };
+      recipes: {
+        Row: {
+          cooked_count: number;
+          created_at: string;
+          created_by: string | null;
+          household_id: string;
+          id: string;
+          image_path: string | null;
+          image_source_url: string | null;
+          import_snapshot: Json | null;
+          imported_at: string | null;
+          is_archived: boolean;
+          is_favorite: boolean;
+          last_cooked_at: string | null;
+          rating: string | null;
+          search_text: unknown;
+          source_domain: string | null;
+          source_url: string | null;
+          source_url_normalized: string | null;
+          updated_at: string;
+        };
+        Insert: {
+          cooked_count?: number;
+          created_at?: string;
+          created_by?: string | null;
+          household_id: string;
+          id?: string;
+          image_path?: string | null;
+          image_source_url?: string | null;
+          import_snapshot?: Json | null;
+          imported_at?: string | null;
+          is_archived?: boolean;
+          is_favorite?: boolean;
+          last_cooked_at?: string | null;
+          rating?: string | null;
+          search_text?: unknown;
+          source_domain?: string | null;
+          source_url?: string | null;
+          source_url_normalized?: string | null;
+          updated_at?: string;
+        };
+        Update: {
+          cooked_count?: number;
+          created_at?: string;
+          created_by?: string | null;
+          household_id?: string;
+          id?: string;
+          image_path?: string | null;
+          image_source_url?: string | null;
+          import_snapshot?: Json | null;
+          imported_at?: string | null;
+          is_archived?: boolean;
+          is_favorite?: boolean;
+          last_cooked_at?: string | null;
+          rating?: string | null;
+          search_text?: unknown;
+          source_domain?: string | null;
+          source_url?: string | null;
+          source_url_normalized?: string | null;
+          updated_at?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: 'recipes_household_id_fkey';
+            columns: ['household_id'];
+            isOneToOne: false;
+            referencedRelation: 'households';
+            referencedColumns: ['id'];
+          },
+        ];
+      };
       stores: {
         Row: {
           aisle_order: string[];
@@ -125,6 +462,47 @@ export type Database = {
           },
         ];
       };
+      tags: {
+        Row: {
+          created_at: string;
+          family: string;
+          household_id: string | null;
+          id: string;
+          label: string;
+          slug: string;
+          synonyms: string[];
+          updated_at: string;
+        };
+        Insert: {
+          created_at?: string;
+          family: string;
+          household_id?: string | null;
+          id?: string;
+          label: string;
+          slug: string;
+          synonyms?: string[];
+          updated_at?: string;
+        };
+        Update: {
+          created_at?: string;
+          family?: string;
+          household_id?: string | null;
+          id?: string;
+          label?: string;
+          slug?: string;
+          synonyms?: string[];
+          updated_at?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: 'tags_household_id_fkey';
+            columns: ['household_id'];
+            isOneToOne: false;
+            referencedRelation: 'households';
+            referencedColumns: ['id'];
+          },
+        ];
+      };
       user_settings: {
         Row: {
           created_at: string;
@@ -158,6 +536,8 @@ export type Database = {
     };
     Functions: {
       is_household_member: { Args: { household_id: string }; Returns: boolean };
+      recipe_visible: { Args: { recipe_id: string }; Returns: boolean };
+      version_editable: { Args: { version_id: string }; Returns: boolean };
     };
     Enums: {
       [_ in never]: never;
