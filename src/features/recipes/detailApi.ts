@@ -233,12 +233,15 @@ export function useAddToWeek() {
       versionId: string;
       weekStart: string;
       multiplier: number;
+      /** Plan day (offset from week start); omitted means Unscheduled. */
+      day?: number | null;
     }) => {
       const { data, error } = await supabase.rpc('add_recipe_to_week', {
         p_recipe_id: args.recipeId,
         p_version_id: args.versionId,
         p_week_start: args.weekStart,
         p_servings_multiplier: args.multiplier,
+        ...(args.day != null ? { p_day: args.day } : {}),
       });
       if (error) throw error;
       return data;

@@ -1,0 +1,587 @@
+// Spec 4.5 / screen 6: the plan at /plan/:weekStart. Seven day rows from the
+// week start with meal toggles and notes, recipe cards with servings and
+// version, the Unscheduled bucket, header counts, copy last week, and
+// "How was it?" thumbs on days that have passed.
+import { useState } from 'react';
+import {
+  CalendarDays,
+  ChevronLeft,
+  ChevronRight,
+  Copy,
+  ExternalLink,
+  Moon,
+  MoreHorizontal,
+  Plus,
+  SlidersHorizontal,
+  ThumbsDown,
+  ThumbsUp,
+  Trash2,
+} from 'lucide-react';
+import { Link, Navigate, useNavigate, useParams } from 'react-router';
+import { toast } from 'sonner';
+import { TopBar } from '@/app/AppShell';
+import { ServingsStepper } from '@/components/ServingsStepper';
+import { Button } from '@/components/ui/button';
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu';
+import { Input } from '@/components/ui/input';
+import {
+  Sheet,
+  SheetContent,
+  SheetDescription,
+  SheetHeader,
+  SheetTitle,
+} from '@/components/ui/sheet';
+import { Skeleton } from '@/components/ui/skeleton';
+import { useHousehold } from '@/features/auth/AuthProvider';
+import { usePlanDefaults } from '@/features/recipes/detailApi';
+import { tint } from '@/features/recipes/tints';
+import { versionLabel } from '@/features/recipes/versions';
+import { reportError } from '@/lib/report';
+import { servingsMultiplier, weekStart as weekStartOf } from '@/lib/servings';
+import { cn } from '@/lib/utils';
+import {
+  usePlan,
+  usePlanStatus,
+  useCopyLastWeek,
+  useRemovePlanRecipe,
+  useRestorePlanRecipe,
+  useSetPlanDay,
+  useSetRating,
+  useUpdatePlanRecipe,
+  WEEK_NOT_EMPTY,
+} from './api';
+import { cardMeta, cardServings, cardVersion, planCounts, planRows, type PlanRecipe } from './plan';
+import {
+  activeWeekStart,
+  addDays,
+  dayLabel,
+  isDateString,
+  isPastDay,
+  weekName,
+  weekRangeLabel,
+} from './weeks';
+
+/** /plan opens the active plan's week (4.5): this week, or next once this one is done. */
+export function PlanRedirect() {
+  const household = useHousehold();
+  const defaults = usePlanDefaults(household.data?.household_id);
+  const thisWeek = weekStartOf(new Date(), defaults.data?.weekStartDow ?? 0);
+  const status = usePlanStatus(defaults.data ? household.data?.household_id : undefined, thisWeek);
+  if (defaults.isError || status.isError) return <Navigate to={`/plan/${thisWeek}`} replace />;
+  if (!defaults.data || status.isPending) return <PlanSkeleton />;
+  const week = activeWeekStart(new Date(), defaults.data.weekStartDow, status.data);
+  return <Navigate to={`/plan/${week}`} replace />;
+}
+
+function PlanSkeleton() {
+  return (
+    <>
+      <TopBar />
+      <div className="my-5 flex flex-col gap-2" aria-label="Loading plan">
+        <Skeleton className="h-4 w-1/2" />
+        <Skeleton className="h-9 w-3/4" />
+      </div>
+      <div className="flex flex-col gap-2">
+        {Array.from({ length: 7 }, (_, i) => (
+          <Skeleton key={i} className="h-[68px] rounded-[20px]" />
+        ))}
+      </div>
+    </>
+  );
+}
+
+function DayToggle({
+  on,
+  label,
+  disabled,
+  onChange,
+}: {
+  on: boolean;
+  label: string;
+  disabled?: boolean;
+  onChange: (on: boolean) => void;
+}) {
+  // Spec 12: 40 x 24 switch, olive on, sand off, inside a 48 px tap target.
+  return (
+    <button
+      type="button"
+      role="switch"
+      aria-checked={on}
+      aria-label={label}
+      disabled={disabled}
+      onClick={() => onChange(!on)}
+      className="grid size-12 shrink-0 place-items-center disabled:opacity-50"
+    >
+      <span
+        className={cn(
+          'relative h-6 w-10 rounded-full transition-colors',
+          on ? 'bg-olive' : 'bg-sand',
+        )}
+      >
+        <span
+          className={cn(
+            'absolute top-[3px] size-[18px] rounded-full bg-surface transition-[left]',
+            on ? 'left-[19px]' : 'left-[3px]',
+          )}
+        />
+      </span>
+    </button>
+  );
+}
+
+function RecipeCard({
+  recipe,
+  past,
+  onEdit,
+  onRemove,
+}: {
+  recipe: PlanRecipe;
+  past: boolean;
+  onEdit: () => void;
+  onRemove: () => void;
+}) {
+  const version = cardVersion(recipe);
+  const title = version?.title ?? 'Recipe';
+  const setRating = useSetRating();
+  const rate = (rating: 'up' | 'down') =>
+    setRating.mutate(
+      { recipeId: recipe.recipe_id, rating: recipe.recipe.rating === rating ? null : rating },
+      {
+        onError: (error) => {
+          reportError(error, { action: 'rate recipe' });
+          toast.error('Could not save the rating. Try again.');
+        },
+      },
+    );
+  return (
+    <div
+      className={cn('flex flex-col rounded-[20px] py-1.5 pr-1 pl-4', tint(recipe.recipe.tint).card)}
+    >
+      <div className="flex items-center gap-2">
+        <Link
+          to={`/recipes/${recipe.recipe_id}${recipe.version_id ? `?version=${recipe.version_id}` : ''}`}
+          className="flex min-h-12 grow flex-col justify-center gap-0.5"
+        >
+          <span className="text-[15px] leading-tight font-semibold">{title}</span>
+          <span className="text-[12px] text-ink/70">{cardMeta(recipe)}</span>
+        </Link>
+        <DropdownMenu>
+          <DropdownMenuTrigger asChild>
+            <button
+              type="button"
+              aria-label={`${title} actions`}
+              className="grid size-12 shrink-0 place-items-center text-ink/55"
+            >
+              <MoreHorizontal className="size-5" />
+            </button>
+          </DropdownMenuTrigger>
+          <DropdownMenuContent align="end">
+            <DropdownMenuItem onSelect={onEdit}>
+              <SlidersHorizontal /> Servings and version
+            </DropdownMenuItem>
+            <DropdownMenuItem asChild>
+              <Link to={`/recipes/${recipe.recipe_id}`}>
+                <ExternalLink /> Open recipe
+              </Link>
+            </DropdownMenuItem>
+            <DropdownMenuItem variant="destructive" onSelect={onRemove}>
+              <Trash2 /> Remove from plan
+            </DropdownMenuItem>
+          </DropdownMenuContent>
+        </DropdownMenu>
+      </div>
+      {past && (
+        <div className="flex items-center gap-1 pb-1 text-[12px] text-ink/70">
+          How was it?
+          {(['up', 'down'] as const).map((rating) => {
+            const Icon = rating === 'up' ? ThumbsUp : ThumbsDown;
+            const selected = recipe.recipe.rating === rating;
+            return (
+              <button
+                key={rating}
+                type="button"
+                aria-label={rating === 'up' ? 'Would make again' : 'Would not make again'}
+                aria-pressed={selected}
+                onClick={() => rate(rating)}
+                className="grid size-12 place-items-center"
+              >
+                <span
+                  className={cn(
+                    'grid size-8 place-items-center rounded-full',
+                    selected ? 'bg-ink text-surface' : 'bg-surface/70',
+                  )}
+                >
+                  <Icon className="size-4" />
+                </span>
+              </button>
+            );
+          })}
+        </div>
+      )}
+    </div>
+  );
+}
+
+/** Servings and version for one card (4.5: "the version and servings can be changed from the card"). */
+function CardSheet({ recipe, onClose }: { recipe: PlanRecipe | null; onClose: () => void }) {
+  const update = useUpdatePlanRecipe();
+  const [wanted, setWanted] = useState<number | null>(null);
+  const [versionId, setVersionId] = useState<string | null>(null);
+  if (!recipe) return null;
+  const current = cardVersion(recipe);
+  const chosen = recipe.recipe.versions.find((v) => v.id === versionId) ?? current;
+  const servings = wanted ?? cardServings(recipe) ?? 4;
+  const versions = [...recipe.recipe.versions].sort((a, b) =>
+    a.kind === b.kind ? 0 : a.kind === 'original' ? -1 : 1,
+  );
+
+  const save = () =>
+    update.mutate(
+      {
+        id: recipe.id,
+        multiplier: chosen?.servings ? servingsMultiplier(servings, chosen.servings) : undefined,
+        versionId: chosen && chosen.id !== recipe.version_id ? chosen.id : undefined,
+      },
+      {
+        onSuccess: onClose,
+        onError: (error) => {
+          reportError(error, { action: 'update plan recipe' });
+          toast.error('Could not save. Try again.');
+        },
+      },
+    );
+
+  return (
+    <Sheet open onOpenChange={(open) => !open && onClose()}>
+      <SheetContent>
+        <SheetHeader className="p-0">
+          <SheetTitle>{chosen?.title}</SheetTitle>
+          <SheetDescription>
+            {chosen?.servings
+              ? `Recipe makes ${chosen.servings}`
+              : 'Yield unknown, amounts as written'}
+          </SheetDescription>
+        </SheetHeader>
+        {versions.length > 1 && (
+          <div
+            role="radiogroup"
+            aria-label="Version"
+            className="flex gap-1.5 self-start rounded-full bg-bg-top p-[5px]"
+          >
+            {versions.map((v) => (
+              <button
+                key={v.id}
+                type="button"
+                role="radio"
+                aria-checked={v.id === chosen?.id}
+                onClick={() => setVersionId(v.id)}
+                className={cn(
+                  'min-h-11 rounded-full px-[18px] text-[14px] font-medium',
+                  v.id === chosen?.id ? 'bg-ink text-surface' : 'text-muted',
+                )}
+              >
+                {versionLabel(v)}
+              </button>
+            ))}
+          </div>
+        )}
+        {chosen?.servings ? (
+          <div className="self-start">
+            <ServingsStepper
+              value={servings}
+              onStep={(d) => setWanted((w) => Math.max(1, (w ?? cardServings(recipe) ?? 4) + d))}
+            />
+          </div>
+        ) : null}
+        <Button onClick={save} disabled={update.isPending}>
+          {update.isPending ? 'Saving…' : 'Save'}
+        </Button>
+      </SheetContent>
+    </Sheet>
+  );
+}
+
+function NoteSheet({
+  day,
+  label,
+  note,
+  onSave,
+  onClose,
+}: {
+  day: number | null;
+  label: string;
+  note: string;
+  onSave: (note: string) => void;
+  onClose: () => void;
+}) {
+  const [value, setValue] = useState(note);
+  return (
+    <Sheet open={day !== null} onOpenChange={(open) => !open && onClose()}>
+      <SheetContent>
+        <SheetHeader className="p-0">
+          <SheetTitle>{label}: no meal</SheetTitle>
+          <SheetDescription>A note for the night, like leftovers or eating out.</SheetDescription>
+        </SheetHeader>
+        <form
+          className="flex flex-col gap-3"
+          onSubmit={(e) => {
+            e.preventDefault();
+            onSave(value);
+          }}
+        >
+          <Input
+            aria-label="Note"
+            placeholder="Leftovers"
+            value={value}
+            maxLength={60}
+            onChange={(e) => setValue(e.target.value)}
+          />
+          <Button type="submit">Save note</Button>
+        </form>
+      </SheetContent>
+    </Sheet>
+  );
+}
+
+export function PlanPage() {
+  const params = useParams();
+  const navigate = useNavigate();
+  const household = useHousehold();
+  const householdId = household.data?.household_id;
+  const defaults = usePlanDefaults(householdId);
+  const week = params.weekStart ?? '';
+  const valid = isDateString(week);
+  const plan = usePlan(valid ? householdId : undefined, week);
+  const setDay = useSetPlanDay(householdId, week);
+  const copy = useCopyLastWeek(householdId, week);
+  const remove = useRemovePlanRecipe();
+  const restore = useRestorePlanRecipe();
+  const [editing, setEditing] = useState<PlanRecipe | null>(null);
+  const [noteDay, setNoteDay] = useState<number | null>(null);
+
+  if (!valid) return <Navigate to="/plan" replace />;
+  if (household.isPending || plan.isPending || defaults.isPending) return <PlanSkeleton />;
+
+  const today = new Date();
+  const dow = defaults.data?.weekStartDow ?? 0;
+  const rows = planRows(plan.data ?? null);
+  const { dinners, daysOff } = planCounts(plan.data ?? null);
+  const empty = !plan.data?.recipes.length;
+
+  const fail = (action: string, message: string) => (error: Error) => {
+    reportError(error, { action });
+    toast.error(message);
+  };
+
+  const toggle = (day: number, on: boolean, count: number) =>
+    setDay.mutate(
+      { day, hasMeal: on, note: null },
+      {
+        onSuccess: () => {
+          if (!on && count) toast(`${count} moved to Unscheduled`);
+        },
+        onError: fail('toggle plan day', 'Could not change the day. Try again.'),
+      },
+    );
+
+  const removeCard = (recipe: PlanRecipe) =>
+    remove.mutate(recipe.id, {
+      onSuccess: () =>
+        // Spec 12 "Undo": removing a recipe from the plan offers Undo, no confirm.
+        toast(`Removed ${cardVersion(recipe)?.title ?? 'recipe'}`, {
+          duration: 5000,
+          action: {
+            label: 'Undo',
+            onClick: () =>
+              restore.mutate(
+                { planId: plan.data!.id, recipe },
+                { onError: fail('restore plan recipe', 'Could not undo. Add it again.') },
+              ),
+          },
+        }),
+      onError: fail('remove plan recipe', 'Could not remove the recipe. Try again.'),
+    });
+
+  const copyLastWeek = () =>
+    copy.mutate(undefined, {
+      onSuccess: () => toast.success('Copied last week'),
+      onError: (error) => {
+        const code = (error as { code?: string }).code;
+        if (code === 'P0002') return void toast('Last week has no plan to copy');
+        if (code === WEEK_NOT_EMPTY) return void toast('This week already has a plan');
+        fail('copy last week', 'Could not copy last week. Try again.')(error);
+      },
+    });
+
+  const pick = (day: number | null) => navigate(`/recipes?pick=${week}&day=${day ?? 'u'}`);
+
+  const card = (recipe: PlanRecipe, past: boolean) => (
+    <RecipeCard
+      key={recipe.id}
+      recipe={recipe}
+      past={past}
+      onEdit={() => setEditing(recipe)}
+      onRemove={() => removeCard(recipe)}
+    />
+  );
+
+  const addButton = (day: number | null, label: string) => (
+    <button
+      type="button"
+      aria-label={`Add a recipe to ${label}`}
+      onClick={() => pick(day)}
+      className="flex min-h-12 items-center gap-2 rounded-[20px] px-3 text-[14px] text-muted"
+    >
+      <span className="grid size-8 place-items-center rounded-full bg-surface shadow-hairline">
+        <Plus className="size-4" />
+      </span>
+      Add
+    </button>
+  );
+
+  const nameOfWeek = weekName(week, today, dow);
+  const noteRow = noteDay === null ? null : rows.days[noteDay];
+
+  return (
+    <>
+      <TopBar
+        actions={
+          <>
+            <Button
+              variant="surface"
+              size="circle"
+              aria-label="Previous week"
+              onClick={() => navigate(`/plan/${addDays(week, -7)}`)}
+            >
+              <ChevronLeft />
+            </Button>
+            <Button
+              variant="surface"
+              size="circle"
+              aria-label="Next week"
+              onClick={() => navigate(`/plan/${addDays(week, 7)}`)}
+            >
+              <ChevronRight />
+            </Button>
+          </>
+        }
+      />
+
+      <div className="my-5 flex flex-col gap-2">
+        <p className="text-eyebrow text-muted">
+          {nameOfWeek === 'This week' || nameOfWeek === 'Next week' || nameOfWeek === 'Last week'
+            ? `${nameOfWeek} · ${weekRangeLabel(week)}`
+            : nameOfWeek}
+          {daysOff > 0 && ` · ${daysOff} ${daysOff === 1 ? 'night' : 'nights'} off`}
+        </p>
+        <h1 className="text-heading">
+          {dinners} {dinners === 1 ? 'dinner' : 'dinners'} <b className="font-bold">planned</b>
+        </h1>
+        {plan.data?.status === 'done' && (
+          <p className="text-[13px] text-muted">This week is done.</p>
+        )}
+      </div>
+
+      {plan.isError && (
+        <div
+          role="alert"
+          className="mb-4 flex items-center justify-between gap-3 rounded-card bg-surface p-4 text-row"
+        >
+          The plan could not be loaded.
+          <Button size="sm" variant="surface" onClick={() => plan.refetch()}>
+            Retry
+          </Button>
+        </div>
+      )}
+
+      {empty && !plan.isError && (
+        <div className="mb-4 flex items-center gap-3 rounded-card bg-surface p-4">
+          <CalendarDays className="size-5 shrink-0 text-muted" />
+          <p className="grow text-[14px]">Nothing planned yet. Add a recipe to a day.</p>
+          <Button size="sm" variant="surface" onClick={copyLastWeek} disabled={copy.isPending}>
+            <Copy /> Copy last week
+          </Button>
+        </div>
+      )}
+
+      <ol className="flex flex-col gap-2" aria-label="Days">
+        {rows.days.map((d) => {
+          const { weekday, date } = dayLabel(week, d.day);
+          const label = `${weekday} ${date}`;
+          const past = isPastDay(week, d.day, today);
+          return (
+            <li
+              key={d.day}
+              aria-label={label}
+              className={cn('flex gap-2', d.has_meal ? 'items-start' : 'items-center')}
+            >
+              <div
+                className={cn(
+                  'flex w-11 shrink-0 flex-col items-center',
+                  d.has_meal && 'pt-2.5',
+                  (past || !d.has_meal) && 'text-muted',
+                )}
+              >
+                <span className="text-[12px] font-semibold text-muted">{weekday}</span>
+                <span className="text-[16px] font-medium">{date}</span>
+              </div>
+              {d.has_meal ? (
+                <div className="flex grow flex-col gap-2">
+                  {d.recipes.map((r) => card(r, past))}
+                  {addButton(d.day, label)}
+                </div>
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => setNoteDay(d.day)}
+                  aria-label={`${label} note: ${d.note || 'none'}`}
+                  className="flex min-h-12 grow items-center gap-2 rounded-[20px] border-[1.5px] border-dashed border-[#D9CEC5] px-3.5 text-left text-[14px] text-muted"
+                >
+                  <Moon className="size-4 shrink-0" />
+                  {d.note || 'No meal · add a note'}
+                </button>
+              )}
+              <DayToggle
+                on={d.has_meal}
+                label={`${label} has a meal`}
+                disabled={setDay.isPending}
+                onChange={(on) => toggle(d.day, on, d.recipes.length)}
+              />
+            </li>
+          );
+        })}
+      </ol>
+
+      <section className="mt-5 flex flex-col gap-2 pb-6" aria-label="Unscheduled">
+        <h2 className="text-[13px] font-semibold tracking-[0.6px] text-muted uppercase">
+          Unscheduled
+        </h2>
+        {rows.unscheduled.map((r) => card(r, false))}
+        {addButton(null, 'Unscheduled')}
+      </section>
+
+      <CardSheet key={editing?.id} recipe={editing} onClose={() => setEditing(null)} />
+      <NoteSheet
+        key={noteDay ?? 'closed'}
+        day={noteDay}
+        label={noteRow ? Object.values(dayLabel(week, noteRow.day)).join(' ') : ''}
+        note={noteRow?.note ?? ''}
+        onClose={() => setNoteDay(null)}
+        onSave={(note) =>
+          setDay.mutate(
+            { day: noteDay!, hasMeal: false, note },
+            {
+              onSuccess: () => setNoteDay(null),
+              onError: fail('save day note', 'Could not save the note. Try again.'),
+            },
+          )
+        }
+      />
+    </>
+  );
+}

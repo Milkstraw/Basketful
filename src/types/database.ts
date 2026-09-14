@@ -752,11 +752,20 @@ export type Database = {
     Functions: {
       add_recipe_to_week: {
         Args: {
+          p_day?: number;
           p_recipe_id: string;
           p_servings_multiplier: number;
           p_version_id: string;
           p_week_start: string;
         };
+        Returns: string;
+      };
+      copy_last_week: {
+        Args: { p_household_id: string; p_week_start: string };
+        Returns: string;
+      };
+      ensure_plan: {
+        Args: { p_household_id: string; p_week_start: string };
         Returns: string;
       };
       is_household_member: { Args: { household_id: string }; Returns: boolean };
@@ -779,6 +788,16 @@ export type Database = {
           version_id: string;
           version_updated_at: string;
         }[];
+      };
+      set_plan_day: {
+        Args: {
+          p_day: number;
+          p_has_meal: boolean;
+          p_household_id: string;
+          p_note: string;
+          p_week_start: string;
+        };
+        Returns: string;
       };
       storage_path_household: { Args: { name: string }; Returns: string };
       version_being_created: { Args: { version_id: string }; Returns: boolean };

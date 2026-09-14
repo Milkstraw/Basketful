@@ -3,7 +3,7 @@ import { MemoryRouter, Route, Routes } from 'react-router';
 import { expect, test } from 'vitest';
 import { App } from './App';
 import { AppShell } from './app/AppShell';
-import { PlanPage } from './app/pages';
+import { ShopPage } from './app/pages';
 
 test('signed out, the app shows only the Google sign-in', async () => {
   render(<App />);
@@ -13,15 +13,15 @@ test('signed out, the app shows only the Google sign-in', async () => {
 
 test('the shell renders the four tabs with the current one marked', () => {
   render(
-    <MemoryRouter initialEntries={['/plan']}>
+    <MemoryRouter initialEntries={['/shop']}>
       <Routes>
         <Route element={<AppShell />}>
-          <Route path="/plan" element={<PlanPage />} />
+          <Route path="/shop" element={<ShopPage />} />
         </Route>
       </Routes>
     </MemoryRouter>,
   );
-  expect(screen.getByRole('heading', { level: 1 }).textContent).toBe("What's cooking");
+  expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Your list');
   const links = within(screen.getByRole('navigation', { name: 'Main' })).getAllByRole('link');
   expect(links.map((l) => l.getAttribute('href'))).toEqual([
     '/recipes',
@@ -29,5 +29,5 @@ test('the shell renders the four tabs with the current one marked', () => {
     '/shop',
     '/settings',
   ]);
-  expect(links[1]?.getAttribute('aria-current')).toBe('page');
+  expect(links[2]?.getAttribute('aria-current')).toBe('page');
 });

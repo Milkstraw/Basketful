@@ -1,9 +1,8 @@
 // P0-05 placeholder pages: each tab renders its top bar and empty state.
 // Real screens replace these in phases 1 through 4.
-import { CalendarDays, ShoppingBasket } from 'lucide-react';
+import { ShoppingBasket } from 'lucide-react';
 import { EmptyState } from '@/components/EmptyState';
 import { ExportSection } from '@/features/settings/ExportSection';
-import { Button } from '@/components/ui/button';
 import { TopBar } from './AppShell';
 
 function Heading({ eyebrow, children }: { eyebrow: string; children: React.ReactNode }) {
@@ -12,20 +11,6 @@ function Heading({ eyebrow, children }: { eyebrow: string; children: React.React
       <p className="text-eyebrow text-muted">{eyebrow}</p>
       <h1 className="text-heading">{children}</h1>
     </div>
-  );
-}
-
-export function PlanPage() {
-  return (
-    <>
-      <TopBar />
-      <Heading eyebrow="This week">
-        What's <b className="font-bold">cooking</b>
-      </Heading>
-      <EmptyState icon={<CalendarDays />} action={<Button>Plan the week</Button>}>
-        Nothing planned yet. Pick a day and add a recipe.
-      </EmptyState>
-    </>
   );
 }
 
