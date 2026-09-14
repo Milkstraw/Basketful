@@ -1,7 +1,7 @@
 // @vitest-environment node
 import { describe, expect, test, vi } from 'vitest';
-import { createHandler, isRasterImage, type Deps } from './fetch-image.mts';
-import { FetchError } from './lib/safe-fetch';
+import { createHandler, isRasterImage, type Deps } from '../functions/fetch-image.mts';
+import { FetchError } from '../functions/lib/safe-fetch';
 
 const PNG = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
 
