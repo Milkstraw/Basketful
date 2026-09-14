@@ -2,6 +2,7 @@
 // cards, and the screen's writes. Multi-table writes are RPCs (0012).
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { supabase } from '@/lib/supabase';
+import { regenerateIfGenerated } from './listApi';
 import { moveRecipe } from './move';
 import type { Plan, PlanRecipe } from './plan';
 
@@ -127,7 +128,12 @@ export function useCopyLastWeek(householdId: string | undefined, weekStart: stri
 export function useUpdatePlanRecipe() {
   const invalidate = useInvalidatePlans();
   return useMutation({
-    mutationFn: async (args: { id: string; multiplier?: number; versionId?: string }) => {
+    mutationFn: async (args: {
+      id: string;
+      planId: string;
+      multiplier?: number;
+      versionId?: string;
+    }) => {
       const { error } = await supabase
         .from('plan_recipes')
         .update({
@@ -136,6 +142,7 @@ export function useUpdatePlanRecipe() {
         })
         .eq('id', args.id);
       if (error) throw error;
+      await regenerateIfGenerated(args.planId);
     },
     onSettled: invalidate,
   });
@@ -144,9 +151,10 @@ export function useUpdatePlanRecipe() {
 export function useRemovePlanRecipe() {
   const invalidate = useInvalidatePlans();
   return useMutation({
-    mutationFn: async (id: string) => {
+    mutationFn: async ({ id, planId }: { id: string; planId: string }) => {
       const { error } = await supabase.from('plan_recipes').delete().eq('id', id);
       if (error) throw error;
+      await regenerateIfGenerated(planId);
     },
     onSettled: invalidate,
   });
@@ -167,6 +175,7 @@ export function useRestorePlanRecipe() {
         position: recipe.position,
       });
       if (error) throw error;
+      await regenerateIfGenerated(planId);
     },
     onSettled: invalidate,
   });

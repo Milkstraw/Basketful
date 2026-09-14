@@ -3,6 +3,8 @@ import {
   cardMeta,
   cardServings,
   cardVersion,
+  listOutOfDate,
+  planLines,
   planCounts,
   planRows,
   type Plan,
@@ -111,4 +113,51 @@ test('header counts dinners on meal days and days off', () => {
   );
   expect(planCounts(p)).toEqual({ dinners: 2, daysOff: 2 });
   expect(planCounts(null)).toEqual({ dinners: 0, daysOff: 0 });
+});
+
+test('the list is out of date only when a used version was saved after generation', () => {
+  const p = plan([card({ day: 0 })]);
+  expect(listOutOfDate(p)).toBe(false); // never generated
+  expect(listOutOfDate({ ...p, generated_at: '2026-09-02T00:00:00Z' })).toBe(false);
+  expect(listOutOfDate({ ...p, generated_at: '2026-08-31T00:00:00Z' })).toBe(true);
+});
+
+test('plan lines: card version or the original, plan order, scaled by the card', () => {
+  const ingredient = (name: string, position: number) => ({
+    position,
+    raw_text: `1 ${name}`,
+    quantity: 1,
+    quantity_max: null,
+    unit: null,
+    name,
+    is_optional: false,
+  });
+  const versions = [
+    { ...original, ingredients: [ingredient('beans', 1), ingredient('onion', 0)] },
+    { ...ours, ingredients: [ingredient('beef', 0)] },
+  ];
+  const lines = planLines([
+    {
+      recipe_id: 'u',
+      version_id: 'v-ours',
+      servings_multiplier: 1,
+      day: null,
+      position: 0,
+      recipe: { versions },
+    },
+    {
+      recipe_id: 'r',
+      version_id: 'gone',
+      servings_multiplier: 2,
+      day: 3,
+      position: 0,
+      recipe: { versions },
+    },
+  ]);
+  expect(lines.map((l) => [l.recipe_id, l.title, l.name, l.multiplier])).toEqual([
+    ['r', 'Chili', 'onion', 2],
+    ['r', 'Chili', 'beans', 2],
+    ['u', 'Our chili', 'beef', 1],
+  ]);
+  expect(lines[0]).toMatchObject({ version_id: 'v-o', raw_text: '1 onion' });
 });
