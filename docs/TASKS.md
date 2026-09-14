@@ -11,11 +11,11 @@ completes it. Spec references are to `PLAN.md`.
       `VITE_SUPABASE_ANON_KEY` in Netlify build env; `SUPABASE_URL`,
       `SUPABASE_SERVICE_ROLE_KEY` in the functions
       env. Done when the builder can read them from `netlify env:list`.
-- [ ] **P0-01** Scaffold Vite + React 19 + TypeScript + Tailwind v4 + React
+- [x] **P0-01** Scaffold Vite + React 19 + TypeScript + Tailwind v4 + React
       Router 7 + TanStack Query v5; ESLint, Prettier, Vitest, Playwright.
       `npm run lint`, `typecheck`, `test` all pass on an empty app. Done when
       CI (GitHub Actions) runs them on push and Netlify deploys the shell.
-- [ ] **P0-02** `netlify.toml` with SPA redirect and functions dir. Done when
+- [x] **P0-02** `netlify.toml` with SPA redirect and functions dir. Done when
       a deep link like `/recipes/abc` serves the app on the deploy preview.
 - [x] **P0-03** Design tokens as CSS variables and Tailwind theme from spec
       §12 (colors, aisle tints, card tints, radii, type scale). Self-host
@@ -40,7 +40,7 @@ completes it. Spec references are to `PLAN.md`.
       `ingredient_catalog` with RLS per spec §3 and §4.6 (locked-original
       trigger, user-scoped version visibility). Done when the §10 database
       tests for versions pass.
-- [ ] **P0-08** Migration 0003: `plans`, `plan_days`, `plan_recipes`,
+- [x] **P0-08** Migration 0003: `plans`, `plan_days`, `plan_recipes`,
       `plan_items` (added to the `supabase_realtime` publication in the
       same migration); storage bucket `recipe-images` with path-prefix RLS
       on `storage.objects`.

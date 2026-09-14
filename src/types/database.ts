@@ -141,6 +141,218 @@ export type Database = {
           },
         ];
       };
+      plan_days: {
+        Row: {
+          created_at: string;
+          day: number;
+          has_meal: boolean;
+          note: string | null;
+          plan_id: string;
+          updated_at: string;
+        };
+        Insert: {
+          created_at?: string;
+          day: number;
+          has_meal?: boolean;
+          note?: string | null;
+          plan_id: string;
+          updated_at?: string;
+        };
+        Update: {
+          created_at?: string;
+          day?: number;
+          has_meal?: boolean;
+          note?: string | null;
+          plan_id?: string;
+          updated_at?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: 'plan_days_plan_id_fkey';
+            columns: ['plan_id'];
+            isOneToOne: false;
+            referencedRelation: 'plans';
+            referencedColumns: ['id'];
+          },
+        ];
+      };
+      plan_items: {
+        Row: {
+          category: string;
+          created_at: string;
+          id: string;
+          is_checked: boolean;
+          is_manual: boolean;
+          is_optional: boolean;
+          is_skipped: boolean;
+          is_staple: boolean;
+          name: string;
+          plan_id: string;
+          position: number;
+          purchase_display: string | null;
+          quantity: number | null;
+          quantity_display: string | null;
+          sources: Json;
+          store_id: string | null;
+          unit: string | null;
+          updated_at: string;
+        };
+        Insert: {
+          category?: string;
+          created_at?: string;
+          id?: string;
+          is_checked?: boolean;
+          is_manual?: boolean;
+          is_optional?: boolean;
+          is_skipped?: boolean;
+          is_staple?: boolean;
+          name: string;
+          plan_id: string;
+          position?: number;
+          purchase_display?: string | null;
+          quantity?: number | null;
+          quantity_display?: string | null;
+          sources?: Json;
+          store_id?: string | null;
+          unit?: string | null;
+          updated_at?: string;
+        };
+        Update: {
+          category?: string;
+          created_at?: string;
+          id?: string;
+          is_checked?: boolean;
+          is_manual?: boolean;
+          is_optional?: boolean;
+          is_skipped?: boolean;
+          is_staple?: boolean;
+          name?: string;
+          plan_id?: string;
+          position?: number;
+          purchase_display?: string | null;
+          quantity?: number | null;
+          quantity_display?: string | null;
+          sources?: Json;
+          store_id?: string | null;
+          unit?: string | null;
+          updated_at?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: 'plan_items_plan_id_fkey';
+            columns: ['plan_id'];
+            isOneToOne: false;
+            referencedRelation: 'plans';
+            referencedColumns: ['id'];
+          },
+          {
+            foreignKeyName: 'plan_items_store_id_fkey';
+            columns: ['store_id'];
+            isOneToOne: false;
+            referencedRelation: 'stores';
+            referencedColumns: ['id'];
+          },
+        ];
+      };
+      plan_recipes: {
+        Row: {
+          created_at: string;
+          day: number | null;
+          id: string;
+          plan_id: string;
+          position: number;
+          recipe_id: string;
+          servings_multiplier: number;
+          updated_at: string;
+          version_id: string | null;
+        };
+        Insert: {
+          created_at?: string;
+          day?: number | null;
+          id?: string;
+          plan_id: string;
+          position?: number;
+          recipe_id: string;
+          servings_multiplier?: number;
+          updated_at?: string;
+          version_id?: string | null;
+        };
+        Update: {
+          created_at?: string;
+          day?: number | null;
+          id?: string;
+          plan_id?: string;
+          position?: number;
+          recipe_id?: string;
+          servings_multiplier?: number;
+          updated_at?: string;
+          version_id?: string | null;
+        };
+        Relationships: [
+          {
+            foreignKeyName: 'plan_recipes_plan_id_fkey';
+            columns: ['plan_id'];
+            isOneToOne: false;
+            referencedRelation: 'plans';
+            referencedColumns: ['id'];
+          },
+          {
+            foreignKeyName: 'plan_recipes_recipe_id_fkey';
+            columns: ['recipe_id'];
+            isOneToOne: false;
+            referencedRelation: 'recipes';
+            referencedColumns: ['id'];
+          },
+          {
+            foreignKeyName: 'plan_recipes_version_id_fkey';
+            columns: ['version_id'];
+            isOneToOne: false;
+            referencedRelation: 'recipe_versions';
+            referencedColumns: ['id'];
+          },
+        ];
+      };
+      plans: {
+        Row: {
+          created_at: string;
+          generated_at: string | null;
+          household_id: string;
+          id: string;
+          notes: string | null;
+          status: string;
+          updated_at: string;
+          week_start: string;
+        };
+        Insert: {
+          created_at?: string;
+          generated_at?: string | null;
+          household_id: string;
+          id?: string;
+          notes?: string | null;
+          status?: string;
+          updated_at?: string;
+          week_start: string;
+        };
+        Update: {
+          created_at?: string;
+          generated_at?: string | null;
+          household_id?: string;
+          id?: string;
+          notes?: string | null;
+          status?: string;
+          updated_at?: string;
+          week_start?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: 'plans_household_id_fkey';
+            columns: ['household_id'];
+            isOneToOne: false;
+            referencedRelation: 'households';
+            referencedColumns: ['id'];
+          },
+        ];
+      };
       recipe_ingredients: {
         Row: {
           created_at: string;
@@ -536,7 +748,9 @@ export type Database = {
     };
     Functions: {
       is_household_member: { Args: { household_id: string }; Returns: boolean };
+      plan_visible: { Args: { plan_id: string }; Returns: boolean };
       recipe_visible: { Args: { recipe_id: string }; Returns: boolean };
+      storage_path_household: { Args: { name: string }; Returns: string };
       version_editable: { Args: { version_id: string }; Returns: boolean };
     };
     Enums: {
