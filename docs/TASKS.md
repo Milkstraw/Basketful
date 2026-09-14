@@ -52,7 +52,7 @@ completes it. Spec references are to `PLAN.md`.
       session persistence; the "not part of a household" screen. Done when
       both owners sign in on phones on the deploy URL and their user ids
       are in `0005_household_members.sql`.
-- [ ] **P0-10a (owner + builder)** Install the deploy to an iPhone home
+- [x] **P0-10a (owner + builder)** Install the deploy to an iPhone home
       screen and sign in from inside the installed app. Done when the
       session persists across relaunch. If the redirect does not return
       into the app, fix per spec §8 phase 0 step 5 before continuing.
