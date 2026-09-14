@@ -138,14 +138,14 @@ completes it. Spec references are to `PLAN.md`.
 - [x] **P2-06** RPC `generate_plan_items` implementing the regeneration
       rules (preserve checks and manual rows). §10 regeneration tests pass.
       Auto-runs on plan changes; "list out of date" banner.
-- [ ] **P2-07** Shopping screen (§4.8): store tabs with remaining counts,
+- [x] **P2-07** Shopping screen (§4.8): store tabs with remaining counts,
       aisle cards tinted per §12, staples summary, row anatomy with link
       icon, quick-add per store, long-press sheet with category and store
       pickers writing back to the catalog.
 - [ ] **P2-08** Realtime subscription on `plan_items` with optimistic
       toggles, retry, undo toasts, and echo suppression for items with a
       pending local mutation.
-- [ ] **P2-09** Item sources page (§4.8) with per-recipe rows linking to
+- [x] **P2-09** Item sources page (§4.8) with per-recipe rows linking to
       `/recipes/:id?version=`.
 - [ ] **P2-10** Finish shopping: status `done`, RPC `finish_plan`
       (idempotent cooked stats), roll-over of unbought items.
