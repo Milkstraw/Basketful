@@ -48,7 +48,7 @@ completes it. Spec references are to `PLAN.md`.
       vocabulary with synonyms (§4.2), stores Winco (default) and Costco with
       default aisle order, default catalog (staples, common aliases,
       purchase units from §4.7). `default_servings = 4`.
-- [ ] **P0-10** Google sign-in via Supabase Auth with sign-ups left on;
+- [x] **P0-10** Google sign-in via Supabase Auth with sign-ups left on;
       session persistence; the "not part of a household" screen. Done when
       both owners sign in on phones on the deploy URL and their user ids
       are in `0005_household_members.sql`.
@@ -61,7 +61,7 @@ completes it. Spec references are to `PLAN.md`.
       shows in the function log.
 - [x] **P0-12** Sentry (or console fallback) wired into the app and both
       functions, release tagged by commit SHA.
-- [ ] **P0-13** `README.md` setup steps verified by a fresh clone.
+- [x] **P0-13** `README.md` setup steps verified by a fresh clone.
 
 ## P1 — Recipes
 
