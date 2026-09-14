@@ -2,10 +2,10 @@
 // on the page (spec 4.4). Reads nothing from and writes nothing to the
 // database; the client previews and saves, storing each recipe's snapshot in
 // recipes.import_snapshot.
-import { createClient } from '@supabase/supabase-js';
+import { requestUserId, supabaseUserLookup, type GetUserId } from './lib/auth';
 import { extractRecipes, type ExtractedRecipe } from './lib/extract/index';
 import { logEvent, reportError } from './lib/report';
-import { FetchError, safeFetch, type SafeFetchResult } from './lib/safe-fetch';
+import { FETCH_ERROR_STATUS, FetchError, safeFetch, type SafeFetchResult } from './lib/safe-fetch';
 
 export interface ImportResponse {
   /** The URL after redirects; what the client stores as source_url. */
@@ -16,20 +16,8 @@ export interface ImportResponse {
 
 const HTML_TYPES = new Set(['text/html', 'application/xhtml+xml', 'application/ld+json']);
 
-const ERROR_STATUS: Record<FetchError['code'], number> = {
-  bad_url: 400,
-  blocked_host: 400,
-  bad_content_type: 415,
-  too_large: 413,
-  too_many_redirects: 502,
-  http_error: 502,
-  network: 502,
-  timeout: 504,
-};
-
 export interface Deps {
-  /** Resolves to the user id for a valid JWT, or null. */
-  getUserId: (jwt: string) => Promise<string | null>;
+  getUserId: GetUserId;
   fetchPage: (url: string) => Promise<SafeFetchResult>;
 }
 
@@ -55,10 +43,7 @@ function pageHtml(page: SafeFetchResult): string {
 export function createHandler(deps: Deps) {
   return async (req: Request): Promise<Response> => {
     if (req.method !== 'POST') return json(405, { error: 'method_not_allowed' });
-
-    const jwt = /^Bearer\s+(.+)$/i.exec(req.headers.get('authorization') ?? '')?.[1];
-    const userId = jwt ? await deps.getUserId(jwt) : null;
-    if (!userId) return json(401, { error: 'unauthorized' });
+    if (!(await requestUserId(req, deps.getUserId))) return json(401, { error: 'unauthorized' });
 
     const body = (await req.json().catch(() => null)) as { url?: unknown } | null;
     if (typeof body?.url !== 'string' || !body.url.trim()) {
@@ -92,7 +77,7 @@ export function createHandler(deps: Deps) {
           status: error.status,
           duration_ms: Date.now() - startedAt,
         });
-        return json(ERROR_STATUS[error.code], {
+        return json(FETCH_ERROR_STATUS[error.code], {
           error: error.code,
           message: error.message,
           ...(error.status ? { status: error.status } : {}),
@@ -105,21 +90,10 @@ export function createHandler(deps: Deps) {
 }
 
 export default async (req: Request) => {
-  const url = Netlify.env.get('SUPABASE_URL');
-  const key = Netlify.env.get('SUPABASE_SERVICE_ROLE_KEY');
-  if (!url || !key) {
-    reportError(new Error('SUPABASE_URL or SUPABASE_SERVICE_ROLE_KEY is not set'), {
-      event: 'import_recipe',
-      outcome: 'misconfigured',
-    });
-    return json(500, { error: 'misconfigured' });
-  }
-  const admin = createClient(url, key, {
-    auth: { persistSession: false, autoRefreshToken: false },
-  });
+  const getUserId = supabaseUserLookup('import_recipe');
+  if (!getUserId) return json(500, { error: 'misconfigured' });
   return createHandler({
-    // getUser verifies with the auth server, so legacy and asymmetric signing keys both work.
-    getUserId: async (jwt) => (await admin.auth.getUser(jwt)).data.user?.id ?? null,
+    getUserId,
     fetchPage: (pageUrl) =>
       safeFetch(pageUrl, {
         maxBytes: 2 * 1024 * 1024,

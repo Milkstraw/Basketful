@@ -95,7 +95,7 @@ completes it. Spec references are to `PLAN.md`.
 - [x] **P1-09** `netlify/functions/import-recipe.ts`: JWT verification, SSRF
       guard, timeouts, size cap, redirect re-check, content-type check.
       Returns parsed recipe + `import_snapshot`. §10 SSRF tests pass.
-- [ ] **P1-10** `netlify/functions/fetch-image.ts` (JWT, SSRF guard, 8 s
+- [x] **P1-10** `netlify/functions/fetch-image.ts` (JWT, SSRF guard, 8 s
       abort, 5 MB cap, image/* only, returns bytes) plus
       `lib/images/resize.ts` (canvas resize to 1600 px, JPEG 0.82) and the
       client upload that sets `image_path`. No `sharp`. Non-fatal failure
