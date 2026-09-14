@@ -86,7 +86,7 @@ completes it. Spec references are to `PLAN.md`.
       DB test passes.
 - [x] **P1-06** Manual entry form (§4.3) with live parsed preview and tag
       chip pickers; creates recipe, original version, ingredients, tags.
-- [ ] **P1-07** `extract/jsonld.ts`: `@graph`, `@type` arrays, instruction
+- [x] **P1-07** `extract/jsonld.ts`: `@graph`, `@type` arrays, instruction
       shapes, yield shapes, image shapes, header lines. Fixtures saved under
       `__fixtures__/` from the ten sites in spec §8. Tests pass.
 - [ ] **P1-08** `extract/microdata.ts` and `extract/heuristic.ts` with

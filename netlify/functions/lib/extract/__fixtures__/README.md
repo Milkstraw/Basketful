@@ -1,0 +1,18 @@
+# Recipe page fixtures
+
+Saved HTML from real recipe pages, fetched once on 2026-09-14 with a plain
+browser User-Agent request, so extractor tests never hit the network (spec
+section 8, phase 1). Test data only; the pages belong to their publishers.
+
+| File | Source | Notes |
+|---|---|---|
+| `allrecipes.html` | https://www.allrecipes.com/recipe/16354/easy-meatloaf/ | JSON-LD |
+| `seriouseats.html` | https://www.seriouseats.com/the-food-lab-best-chocolate-chip-cookie-recipe | JSON-LD |
+| `minimalistbaker-wprm.html` | https://minimalistbaker.com/1-pot-everyday-lentil-soup/ | WordPress Recipe Maker. Stands in for budgetbytes.com, whose page Windows Defender quarantined on download as `Trojan:HTML/Phish.RPD!MTB` |
+| `foodnetwork-403.html` | https://www.foodnetwork.com/recipes/food-network-kitchen/creamy-skillet-chicken-3696427 | The site's bot protection answered 403 "Access Denied" to every request; kept as the blocked-site case |
+| `bonappetit.html` | https://www.bonappetit.com/recipe/bas-best-chocolate-chip-cookies | JSON-LD |
+| `simplyrecipes.html` | https://www.simplyrecipes.com/recipes/homemade_pizza/ | JSON-LD |
+| `smittenkitchen.html` | https://smittenkitchen.com/2007/09/tortilla-de-patatas/ | No JSON-LD; microdata only |
+| `kingarthurbaking.html` | https://www.kingarthurbaking.com/recipes/classic-sandwich-bread-recipe | JSON-LD |
+| `pinchofyum-tasty.html` | https://pinchofyum.com/the-best-soft-chocolate-chip-cookies | Tasty Recipes plugin |
+| `nytcooking.html` | https://cooking.nytimes.com/recipes/1015819-chocolate-chip-cookies | Fetched without an account |
