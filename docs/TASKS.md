@@ -29,7 +29,7 @@ completes it. Spec references are to `PLAN.md`.
       mark and circle buttons, page container (24 px gutters, 720 px max on
       desktop, left rail on desktop). Done when all four tab routes render
       empty states.
-- [ ] **P0-06** Migration 0001: `households`, `household_members`,
+- [x] **P0-06** Migration 0001: `households`, `household_members`,
       `user_settings`, `stores`, `updated_at` trigger, RLS helper
       `is_household_member(household_id)`. Done when pgTAP/Vitest DB tests
       for cross-household isolation pass.
