@@ -12,7 +12,7 @@ section 8, phase 1). Test data only; the pages belong to their publishers.
 | `foodnetwork-403.html` | https://www.foodnetwork.com/recipes/food-network-kitchen/creamy-skillet-chicken-3696427 | The site's bot protection answered 403 "Access Denied" to every request; kept as the blocked-site case |
 | `bonappetit.html` | https://www.bonappetit.com/recipe/bas-best-chocolate-chip-cookies | JSON-LD |
 | `simplyrecipes.html` | https://www.simplyrecipes.com/recipes/homemade_pizza/ | JSON-LD |
-| `smittenkitchen.html` | https://smittenkitchen.com/2007/09/tortilla-de-patatas/ | No JSON-LD; microdata only |
+| `smittenkitchen.html` | https://smittenkitchen.com/2007/09/tortilla-de-patatas/ | No JSON-LD; Jetpack microdata, read by the microdata tier |
 | `kingarthurbaking.html` | https://www.kingarthurbaking.com/recipes/classic-sandwich-bread-recipe | JSON-LD |
 | `pinchofyum-tasty.html` | https://pinchofyum.com/the-best-soft-chocolate-chip-cookies | Tasty Recipes plugin |
 | `nytcooking.html` | https://cooking.nytimes.com/recipes/1015819-chocolate-chip-cookies | Fetched without an account |

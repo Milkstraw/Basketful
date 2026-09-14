@@ -1,15 +1,18 @@
 // @vitest-environment node
-// The JSON-LD tier against saved pages from real sites (spec section 8, phase 1).
+// The extraction tiers against saved pages from real sites (spec section 8, phase 1).
 // Sources and fetch notes: __fixtures__/README.md.
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { describe, expect, test } from 'vitest';
 import { parseIngredients } from '@/lib/ingredients/parse';
+import { extractRecipes } from './index';
 import { extractJsonLd } from './jsonld';
 
+const read = (file: string) =>
+  readFileSync(resolve('netlify/functions/lib/extract/__fixtures__', file), 'utf8');
+
 function extract(file: string, url: string) {
-  const html = readFileSync(resolve('netlify/functions/lib/extract/__fixtures__', file), 'utf8');
-  return extractJsonLd(html, url);
+  return extractJsonLd(read(file), url);
 }
 
 describe('real pages with JSON-LD', () => {
@@ -146,7 +149,57 @@ describe('real pages without a JSON-LD recipe', () => {
     expect(extract('foodnetwork-403.html', 'https://www.foodnetwork.com/')).toEqual([]);
   });
 
-  test('smittenkitchen: older markup has no JSON-LD (the microdata tier, P1-08, handles it)', () => {
+  test('smittenkitchen: older markup has no JSON-LD', () => {
     expect(extract('smittenkitchen.html', 'https://smittenkitchen.com/')).toEqual([]);
+  });
+});
+
+describe('real pages through the full tier chain', () => {
+  test('smittenkitchen: Jetpack microdata, method from the h-recipe container, og:image', () => {
+    const [recipe, ...rest] = extractRecipes(
+      read('smittenkitchen.html'),
+      'https://smittenkitchen.com/2007/09/tortilla-de-patatas/',
+    );
+    expect(rest).toEqual([]);
+    expect(recipe).toMatchObject({
+      confidence: 'high',
+      source: 'microdata',
+      title: 'Tortilla de Patatas (Tortilla Española)',
+      servings: 8,
+      ingredients: [
+        '1 1/4 to 1 1/2 pounds (3 to 4) yukon gold potatoes',
+        '1 small white or yellow onion',
+        '1 cup olive oil',
+        '7 large eggs',
+        'Salt and freshly ground black pepper (don’t skimp)',
+      ],
+      image:
+        'https://i0.wp.com/smittenkitchen.com/wp-content/uploads/2007/09/tortilla-de-patatas-1-scaled.jpg?fit=1200%2C800&quality=89&ssl=1',
+    });
+    expect(recipe?.instructions[0]?.text).toMatch(/^Prepare potatoes and onions: Peel potatoes/);
+    expect(recipe?.instructions.length).toBeGreaterThanOrEqual(5);
+    expect(parseIngredients(recipe!.ingredients)).toHaveLength(5);
+  });
+
+  test('foodnetwork 403 page: confidence none, with the title the page had', () => {
+    const [recipe] = extractRecipes(read('foodnetwork-403.html'), 'https://www.foodnetwork.com/');
+    expect(recipe).toMatchObject({ confidence: 'none', source: 'none', ingredients: [] });
+  });
+
+  test('every JSON-LD page keeps its tier and has an image', () => {
+    for (const file of [
+      'allrecipes.html',
+      'seriouseats.html',
+      'minimalistbaker-wprm.html',
+      'bonappetit.html',
+      'simplyrecipes.html',
+      'kingarthurbaking.html',
+      'pinchofyum-tasty.html',
+      'nytcooking.html',
+    ]) {
+      const [recipe] = extractRecipes(read(file), 'https://example.com/');
+      expect(recipe?.source, file).toBe('jsonld');
+      expect(recipe?.image, file).toMatch(/^https:\/\//);
+    }
   });
 });

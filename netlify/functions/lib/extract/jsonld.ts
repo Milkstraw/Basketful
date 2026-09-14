@@ -5,7 +5,7 @@ import { load } from 'cheerio/slim';
 import type { ExtractedRecipe, Step } from './types';
 import { cleanText, durationMinutes, parseYield, pickImage, toList } from './values';
 
-type Node = Record<string, unknown>;
+export type Node = Record<string, unknown>;
 
 /**
  * JSON.parse, then one repair pass for what sites get wrong: HTML comments and
@@ -91,11 +91,16 @@ function ingredientLines(node: Node): string[] {
   );
 }
 
-function toRecipe(node: Node, pageUrl: string): ExtractedRecipe {
+/** A schema.org Recipe node (from JSON-LD, or microdata shaped like it) as an ExtractedRecipe. */
+export function toRecipe(
+  node: Node,
+  pageUrl: string,
+  source: 'jsonld' | 'microdata' = 'jsonld',
+): ExtractedRecipe {
   const title = cleanText(Array.isArray(node.name) ? node.name[0] : node.name) || null;
   return {
     confidence: 'high',
-    source: 'jsonld',
+    source,
     title,
     description: cleanText(node.description) || null,
     ingredients: ingredientLines(node),

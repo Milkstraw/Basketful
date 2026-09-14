@@ -89,7 +89,7 @@ completes it. Spec references are to `PLAN.md`.
 - [x] **P1-07** `extract/jsonld.ts`: `@graph`, `@type` arrays, instruction
       shapes, yield shapes, image shapes, header lines. Fixtures saved under
       `__fixtures__/` from the ten sites in spec §8. Tests pass.
-- [ ] **P1-08** `extract/microdata.ts` and `extract/heuristic.ts` with
+- [x] **P1-08** `extract/microdata.ts` and `extract/heuristic.ts` with
       `confidence` levels; image fallback chain (`og:image`,
       `twitter:image`, `image_src`).
 - [ ] **P1-09** `netlify/functions/import-recipe.ts`: JWT verification, SSRF

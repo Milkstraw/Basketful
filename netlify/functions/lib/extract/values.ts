@@ -14,6 +14,11 @@ export function cleanText(value: unknown): string {
     .join('\n');
 }
 
+/** Text of an HTML fragment with a line break after each block element, so paragraphs stay apart. */
+export function blockText(html: string): string {
+  return cleanText(html.replace(/<\/(?:p|li|div|h[1-6])>/gi, '$&<br>'));
+}
+
 /** A string, an array of strings, or a comma- or semicolon-separated string, as a list. */
 export function toList(value: unknown, splitCommas = true): string[] {
   const items = Array.isArray(value) ? value : value == null ? [] : [value];
@@ -100,7 +105,10 @@ export function pickImage(value: unknown, pageUrl: string): string | null {
 
 export function resolveUrl(url: string, pageUrl: string): string | null {
   try {
-    const resolved = new URL(cleanText(url), pageUrl);
+    // Only decode real entities: a URL read from an attribute is already decoded, and
+    // decoding again would turn "&not=" into "¬=".
+    const raw = /&#?[a-z0-9]+;/i.test(url) ? cleanText(url) : url.trim();
+    const resolved = new URL(raw, pageUrl);
     return resolved.protocol === 'http:' || resolved.protocol === 'https:' ? resolved.href : null;
   } catch {
     return null;
