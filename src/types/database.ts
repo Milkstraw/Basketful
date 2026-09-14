@@ -768,6 +768,7 @@ export type Database = {
         }[];
       };
       storage_path_household: { Args: { name: string }; Returns: string };
+      version_being_created: { Args: { version_id: string }; Returns: boolean };
       version_editable: { Args: { version_id: string }; Returns: boolean };
     };
     Enums: {

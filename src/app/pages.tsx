@@ -24,8 +24,8 @@ export function RecipesPage() {
             <Button variant="surface" size="circle" aria-label="Search">
               <Search />
             </Button>
-            <Button variant="olive" size="circle" aria-label="Add recipe" asChild>
-              <Link to="/recipes/new">
+            <Button variant="olive" size="circle" aria-label="Import a recipe" asChild>
+              <Link to="/recipes/import">
                 <Plus />
               </Link>
             </Button>
@@ -38,9 +38,14 @@ export function RecipesPage() {
       <EmptyState
         icon={<BookOpen />}
         action={
-          <Button asChild>
-            <Link to="/recipes/new">Add a recipe</Link>
-          </Button>
+          <div className="flex flex-col gap-2">
+            <Button asChild>
+              <Link to="/recipes/import">Import from a link</Link>
+            </Button>
+            <Button variant="surface" asChild>
+              <Link to="/recipes/new">Add by hand</Link>
+            </Button>
+          </div>
         }
       >
         No recipes yet. Import one from a link or add it by hand.

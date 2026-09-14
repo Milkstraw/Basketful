@@ -9,6 +9,8 @@ export default defineConfig({
   resolve: { alias: { '@': fileURLToPath(new URL('./src', import.meta.url)) } },
   // Netlify sets COMMIT_REF at build time; the release tag for error reports.
   define: { 'import.meta.env.VITE_APP_RELEASE': JSON.stringify(process.env.COMMIT_REF ?? 'dev') },
+  // `npm run dev:functions` serves the Netlify functions on 9999 in local dev.
+  server: { proxy: { '/.netlify/functions': 'http://localhost:9999' } },
   test: {
     environment: 'jsdom',
     globals: true,

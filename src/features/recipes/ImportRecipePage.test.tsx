@@ -1,0 +1,201 @@
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { MemoryRouter, Route, Routes } from 'react-router';
+import { beforeEach, expect, test, vi } from 'vitest';
+import { ImportRecipePage } from './ImportRecipePage';
+import { FunctionError, type ImportResult } from './importApi';
+
+const tables: Record<string, unknown[]> = {
+  tags: [
+    { id: 't-american', family: 'cuisine', slug: 'american', label: 'American', synonyms: [] },
+    { id: 't-soup', family: 'dish_type', slug: 'soup', label: 'Soup', synonyms: ['soup'] },
+  ],
+  ingredient_catalog: [],
+};
+
+const rpc = vi.fn();
+vi.mock('@/lib/supabase', () => ({
+  supabase: {
+    from: (table: string) => ({
+      select: () => {
+        const result = Promise.resolve({ data: tables[table], error: null });
+        return Object.assign(result, { order: () => result });
+      },
+    }),
+    rpc: (...args: unknown[]) => rpc(...args),
+  },
+}));
+vi.mock('@/features/auth/AuthProvider', () => ({
+  useHousehold: () => ({ data: { household_id: 'h1', role: 'owner' } }),
+}));
+
+const api = vi.hoisted(() => ({
+  importRecipe: vi.fn(),
+  findExistingRecipe: vi.fn(),
+  reimportRecipe: vi.fn(),
+  postFunction: vi.fn(),
+}));
+vi.mock('./importApi', async (original) => ({
+  ...(await original<typeof import('./importApi')>()),
+  ...api,
+}));
+const copyRecipeImage = vi.fn();
+vi.mock('./images', () => ({ copyRecipeImage: (...a: unknown[]) => copyRecipeImage(...a) }));
+
+const imported: ImportResult = {
+  url: 'https://www.example.com/lentil-soup/',
+  recipes: [
+    {
+      confidence: 'high',
+      source: 'jsonld',
+      title: 'Lentil Soup',
+      description: null,
+      ingredients: ['1 cup lentils', '4 cups stock'],
+      instructions: [{ text: 'Simmer.' }],
+      servings: 4,
+      yieldText: null,
+      prepMinutes: 10,
+      cookMinutes: 30,
+      totalMinutes: 40,
+      image: 'https://cdn.example.com/soup.jpg',
+      keywords: [],
+      recipeCuisine: ['American'],
+      recipeCategory: [],
+      suitableForDiet: [],
+      snapshot: { '@type': 'Recipe', name: 'Lentil Soup' },
+    },
+  ],
+};
+
+beforeEach(() => {
+  rpc.mockReset().mockResolvedValue({
+    data: [{ recipe_id: 'r1', version_id: 'v1', version_updated_at: 'now' }],
+    error: null,
+  });
+  api.importRecipe.mockReset().mockResolvedValue(imported);
+  api.findExistingRecipe.mockReset().mockResolvedValue(null);
+  api.reimportRecipe.mockReset().mockResolvedValue(undefined);
+  // The image preview: a failed load shows the placeholder, which is fine here.
+  api.postFunction.mockReset().mockRejectedValue(new FunctionError(502, 'http_error', 403));
+  copyRecipeImage.mockReset().mockResolvedValue('h1/r1.jpg');
+  vi.spyOn(console, 'error').mockImplementation(() => {});
+});
+
+function renderPage() {
+  render(
+    <QueryClientProvider client={new QueryClient()}>
+      <MemoryRouter initialEntries={['/recipes/import']}>
+        <Routes>
+          <Route path="/recipes/import" element={<ImportRecipePage />} />
+          <Route path="/recipes" element={<h1>Library</h1>} />
+        </Routes>
+      </MemoryRouter>
+    </QueryClientProvider>,
+  );
+}
+
+async function fetchLink(link = 'https://example.com/lentil-soup?utm_source=pin') {
+  fireEvent.change(screen.getByLabelText('Recipe link'), { target: { value: link } });
+  fireEvent.click(screen.getByRole('button', { name: 'Get recipe' }));
+}
+
+test('import a link, review the prefilled form, save with import fields, then copy the image', async () => {
+  renderPage();
+  await fetchLink();
+
+  const title = (await screen.findByLabelText('Title')) as HTMLInputElement;
+  expect(title.value).toBe('Lentil Soup');
+  expect((screen.getByLabelText('Servings') as HTMLInputElement).value).toBe('4');
+  expect((screen.getByLabelText('Ingredients') as HTMLTextAreaElement).value).toBe(
+    '1 cup lentils\n4 cups stock',
+  );
+  expect(screen.getByText('example.com')).toBeTruthy();
+  // Dedupe looks up both the link as typed and the final URL.
+  expect(api.findExistingRecipe).toHaveBeenCalledWith('h1', ['example.com/lentil-soup']);
+  // Structured cuisine feeds tag detection.
+  expect(
+    (await screen.findByRole('button', { name: 'American' })).getAttribute('aria-pressed'),
+  ).toBe('true');
+
+  fireEvent.change(title, { target: { value: 'Weeknight Lentil Soup' } });
+  fireEvent.click(screen.getByRole('button', { name: 'Save recipe' }));
+  await screen.findByRole('heading', { name: 'Library' });
+
+  const [fn, args] = rpc.mock.calls[0]!;
+  expect(fn).toBe('save_recipe_version');
+  expect(args).toMatchObject({
+    p_kind: 'original',
+    p_household_id: 'h1',
+    p_version: { title: 'Weeknight Lentil Soup', servings: 4, prep_minutes: 10, cook_minutes: 30 },
+    p_recipe: {
+      source_url: 'https://www.example.com/lentil-soup/',
+      source_url_normalized: 'example.com/lentil-soup',
+      source_domain: 'example.com',
+      image_source_url: 'https://cdn.example.com/soup.jpg',
+      import_snapshot: { '@type': 'Recipe', name: 'Lentil Soup' },
+    },
+  });
+  expect(args.p_ingredients).toHaveLength(2);
+  expect(copyRecipeImage).toHaveBeenCalledWith({
+    householdId: 'h1',
+    recipeId: 'r1',
+    imageUrl: 'https://cdn.example.com/soup.jpg',
+  });
+});
+
+test('"No image" saves without copying one', async () => {
+  renderPage();
+  await fetchLink();
+  fireEvent.click(await screen.findByRole('button', { name: 'No image' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Save recipe' }));
+  await screen.findByRole('heading', { name: 'Library' });
+  expect(rpc.mock.calls[0]![1].p_recipe.image_source_url).toBeNull();
+  expect(copyRecipeImage).not.toHaveBeenCalled();
+});
+
+test('a link already in the library offers Open existing or Re-import', async () => {
+  api.findExistingRecipe.mockResolvedValue({ id: 'r9', title: 'Old Lentil Soup' });
+  renderPage();
+  await fetchLink();
+
+  expect((await screen.findByRole('link', { name: 'Open existing' })).getAttribute('href')).toBe(
+    '/recipes/r9',
+  );
+  expect(screen.queryByLabelText('Title')).toBeNull();
+
+  fireEvent.click(screen.getByRole('button', { name: 'Re-import' }));
+  expect(await screen.findByText(/Your household's version is kept/)).toBeTruthy();
+  fireEvent.click(screen.getByRole('button', { name: 'Replace original' }));
+  await screen.findByRole('heading', { name: 'Library' });
+
+  expect(rpc).not.toHaveBeenCalled();
+  expect(api.reimportRecipe).toHaveBeenCalledWith(
+    expect.objectContaining({
+      recipeId: 'r9',
+      version: expect.objectContaining({ title: 'Lentil Soup' }),
+      recipe: expect.objectContaining({ source_url: 'https://www.example.com/lentil-soup/' }),
+    }),
+  );
+  expect(copyRecipeImage).toHaveBeenCalledWith(expect.objectContaining({ recipeId: 'r9' }));
+});
+
+test('a site that refuses the request says so and offers manual entry', async () => {
+  api.importRecipe.mockRejectedValue(new FunctionError(502, 'http_error', 403));
+  renderPage();
+  await fetchLink();
+  expect(
+    await screen.findByText('The site refused the request. Add this recipe by hand.'),
+  ).toBeTruthy();
+  expect(screen.getByRole('link', { name: 'Add by hand' }).getAttribute('href')).toBe(
+    '/recipes/new',
+  );
+});
+
+test('an image that fails to copy still saves the recipe', async () => {
+  copyRecipeImage.mockResolvedValue(null);
+  renderPage();
+  await fetchLink();
+  fireEvent.click(await screen.findByRole('button', { name: 'Save recipe' }));
+  await screen.findByRole('heading', { name: 'Library' });
+  await waitFor(() => expect(rpc).toHaveBeenCalledTimes(1));
+});

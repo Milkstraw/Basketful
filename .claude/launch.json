@@ -12,6 +12,12 @@
       "runtimeExecutable": "npm",
       "runtimeArgs": ["run", "dev:local"],
       "port": 5173
+    },
+    {
+      "name": "netlify-local",
+      "runtimeExecutable": "bash",
+      "runtimeArgs": ["scripts/netlify-local.sh"],
+      "port": 5173
     }
   ]
 }
