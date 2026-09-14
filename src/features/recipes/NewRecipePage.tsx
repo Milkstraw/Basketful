@@ -18,9 +18,9 @@ export function NewRecipePage() {
     create.mutate(
       { householdId: household.data.household_id, ...values },
       {
-        onSuccess: () => {
+        onSuccess: (saved) => {
           toast.success(`Saved ${values.title}`);
-          navigate('/recipes');
+          navigate(`/recipes/${saved.recipe_id}`, { replace: true });
         },
         onError: (error) => {
           reportError(error, { action: 'create recipe' });

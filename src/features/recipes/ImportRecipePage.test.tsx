@@ -87,7 +87,7 @@ function renderPage() {
       <MemoryRouter initialEntries={['/recipes/import']}>
         <Routes>
           <Route path="/recipes/import" element={<ImportRecipePage />} />
-          <Route path="/recipes" element={<h1>Library</h1>} />
+          <Route path="/recipes/:id" element={<h1>Detail</h1>} />
         </Routes>
       </MemoryRouter>
     </QueryClientProvider>,
@@ -119,7 +119,7 @@ test('import a link, review the prefilled form, save with import fields, then co
 
   fireEvent.change(title, { target: { value: 'Weeknight Lentil Soup' } });
   fireEvent.click(screen.getByRole('button', { name: 'Save recipe' }));
-  await screen.findByRole('heading', { name: 'Library' });
+  await screen.findByRole('heading', { name: 'Detail' });
 
   const [fn, args] = rpc.mock.calls[0]!;
   expect(fn).toBe('save_recipe_version');
@@ -148,7 +148,7 @@ test('"No image" saves without copying one', async () => {
   await fetchLink();
   fireEvent.click(await screen.findByRole('button', { name: 'No image' }));
   fireEvent.click(screen.getByRole('button', { name: 'Save recipe' }));
-  await screen.findByRole('heading', { name: 'Library' });
+  await screen.findByRole('heading', { name: 'Detail' });
   expect(rpc.mock.calls[0]![1].p_recipe.image_source_url).toBeNull();
   expect(copyRecipeImage).not.toHaveBeenCalled();
 });
@@ -166,7 +166,7 @@ test('a link already in the library offers Open existing or Re-import', async ()
   fireEvent.click(screen.getByRole('button', { name: 'Re-import' }));
   expect(await screen.findByText(/Your household's version is kept/)).toBeTruthy();
   fireEvent.click(screen.getByRole('button', { name: 'Replace original' }));
-  await screen.findByRole('heading', { name: 'Library' });
+  await screen.findByRole('heading', { name: 'Detail' });
 
   expect(rpc).not.toHaveBeenCalled();
   expect(api.reimportRecipe).toHaveBeenCalledWith(
@@ -196,6 +196,6 @@ test('an image that fails to copy still saves the recipe', async () => {
   renderPage();
   await fetchLink();
   fireEvent.click(await screen.findByRole('button', { name: 'Save recipe' }));
-  await screen.findByRole('heading', { name: 'Library' });
+  await screen.findByRole('heading', { name: 'Detail' });
   await waitFor(() => expect(rpc).toHaveBeenCalledTimes(1));
 });

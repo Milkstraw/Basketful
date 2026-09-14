@@ -1,0 +1,485 @@
+// Spec 4.3 / screen 4: recipe detail at /recipes/:id?version=. Image, title
+// with the source link, version switcher, servings stepper that scales the
+// ingredients, times, tags, ingredients and steps by section, notes, cooked
+// stats, Add to this week, Re-detect tags, Archive.
+import {
+  Archive,
+  ArchiveRestore,
+  Clock,
+  ExternalLink,
+  ImageOff,
+  Minus,
+  MoreHorizontal,
+  Plus,
+  Sparkles,
+} from 'lucide-react';
+import { useQueryClient } from '@tanstack/react-query';
+import { useState } from 'react';
+import { useParams, useSearchParams } from 'react-router';
+import { toast } from 'sonner';
+import { TopBar } from '@/app/AppShell';
+import { EmptyState } from '@/components/EmptyState';
+import { Button } from '@/components/ui/button';
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu';
+import { Skeleton } from '@/components/ui/skeleton';
+import { useHousehold, useSession } from '@/features/auth/AuthProvider';
+import type { TagDef } from '@/features/tagging/detect';
+import type { Step } from '@/lib/instructions';
+import { reportError } from '@/lib/report';
+import { servingsMultiplier, weekStart } from '@/lib/servings';
+import { formatAmount } from '@/lib/units';
+import { cn } from '@/lib/utils';
+import { useTagVocabulary, type IngredientRow } from './api';
+import {
+  useAddToWeek,
+  useIngredients,
+  usePlanDefaults,
+  useRecipe,
+  useRedetectTags,
+  useSetArchived,
+  useSetViewPref,
+  useViewPref,
+  recipeKey,
+  type DetailTag,
+  type RecipeDetail,
+} from './detailApi';
+import { copyRecipeImage, useSignedImageUrl } from './images';
+import { pickVersion, versionLabel } from './versions';
+
+const TAG_TINT: Record<TagDef['family'], string> = {
+  cuisine: 'bg-card-blush',
+  dish_type: 'bg-card-yellow',
+  protein: 'bg-card-lavender',
+  diet: 'bg-card-sage',
+  other: 'bg-card-lilac',
+};
+
+/** "Grilled Chicken Tacos" -> Grilled Chicken <b>Tacos</b>, the heading style from spec 12. */
+function Title({ text }: { text: string }) {
+  const cut = text.lastIndexOf(' ');
+  if (cut < 0) return <b className="font-bold">{text}</b>;
+  return (
+    <>
+      {text.slice(0, cut + 1)}
+      <b className="font-bold">{text.slice(cut + 1)}</b>
+    </>
+  );
+}
+
+function cookedText(recipe: RecipeDetail): string {
+  if (!recipe.cooked_count) return 'Not cooked yet';
+  const times = recipe.cooked_count === 1 ? 'once' : `${recipe.cooked_count} times`;
+  if (!recipe.last_cooked_at) return `Cooked ${times}`;
+  const last = new Date(recipe.last_cooked_at).toLocaleDateString(undefined, {
+    month: 'short',
+    day: 'numeric',
+  });
+  return `Cooked ${times} · last ${last}`;
+}
+
+function bySection<T extends { section?: string | null }>(items: T[]) {
+  const groups: { section: string | null; items: T[] }[] = [];
+  for (const item of items) {
+    const section = item.section ?? null;
+    const last = groups.at(-1);
+    if (last && last.section === section) last.items.push(item);
+    else groups.push({ section, items: [item] });
+  }
+  return groups;
+}
+
+function SectionLabel({ children }: { children: React.ReactNode }) {
+  return <p className="pt-1.5 text-label text-muted uppercase">{children}</p>;
+}
+
+function Hero({ recipe }: { recipe: RecipeDetail }) {
+  const signed = useSignedImageUrl(recipe.image_path);
+  const queryClient = useQueryClient();
+  const [retrying, setRetrying] = useState(false);
+
+  if (recipe.image_path) {
+    return signed.data ? (
+      <img src={signed.data} alt="" className="aspect-[4/3] w-full rounded-card object-cover" />
+    ) : (
+      <Skeleton className="aspect-[4/3] w-full rounded-card" />
+    );
+  }
+  // Spec 4.4a: an import whose image copy failed shows a placeholder and a retry.
+  if (!recipe.image_source_url) return null;
+  const retry = async () => {
+    setRetrying(true);
+    const path = await copyRecipeImage({
+      householdId: recipe.household_id,
+      recipeId: recipe.id,
+      imageUrl: recipe.image_source_url!,
+    });
+    setRetrying(false);
+    if (path) await queryClient.invalidateQueries({ queryKey: recipeKey(recipe.id) });
+    else toast.error('The image still could not be copied.');
+  };
+  return (
+    <div className="flex aspect-[4/3] w-full flex-col items-center justify-center gap-3 rounded-card bg-sand text-muted">
+      <ImageOff className="size-8" />
+      <Button variant="surface" onClick={retry} disabled={retrying}>
+        {retrying ? 'Copying…' : 'Retry image'}
+      </Button>
+    </div>
+  );
+}
+
+function Tags({ tags }: { tags: DetailTag[] }) {
+  const shown = tags.filter((t) => !t.is_suppressed);
+  if (!shown.length) return null;
+  return (
+    <ul aria-label="Tags" className="flex flex-wrap gap-1.5">
+      {shown.map(({ tag, source }) => {
+        // Spec 12 badges: an unconfirmed (auto) diet tag is a dotted outline.
+        const unconfirmed = tag.family === 'diet' && source === 'auto';
+        return (
+          <li
+            key={tag.id}
+            className={cn(
+              'inline-flex items-center rounded-[12px] px-2.5 py-1 text-[12px] font-medium',
+              unconfirmed ? 'border border-dotted border-muted text-muted' : TAG_TINT[tag.family],
+            )}
+          >
+            {unconfirmed ? `${tag.label} · auto` : tag.label}
+          </li>
+        );
+      })}
+    </ul>
+  );
+}
+
+function Ingredients({ rows, multiplier }: { rows: IngredientRow[]; multiplier: number }) {
+  return (
+    <section className="flex flex-col gap-2.5 rounded-card bg-surface p-5">
+      <h2 className="text-card-title">Ingredients</h2>
+      {bySection(rows).map((group, g) => (
+        <div key={g} className="flex flex-col gap-2.5">
+          {group.section && <SectionLabel>{group.section}</SectionLabel>}
+          <ul className="flex flex-col gap-2.5">
+            {group.items.map((row) => (
+              <li key={row.position} className="flex items-baseline gap-3 text-row">
+                <span className="w-16 shrink-0 font-semibold text-olive-ink tabular-nums">
+                  {formatAmount(row.quantity, row.quantity_max, row.unit, multiplier)}
+                </span>
+                <span>
+                  {row.name}
+                  {row.prep_note && <span className="text-muted">, {row.prep_note}</span>}
+                  {row.is_optional && (
+                    <span className="ml-2 rounded-full border border-dashed border-warn-line px-2 text-[12px] text-warn">
+                      optional
+                    </span>
+                  )}
+                </span>
+              </li>
+            ))}
+          </ul>
+        </div>
+      ))}
+    </section>
+  );
+}
+
+function Steps({ steps }: { steps: Step[] }) {
+  if (!steps.length) return null;
+  // Numbering runs on across sections.
+  const numbered = steps.map((step, i) => ({ ...step, n: i + 1 }));
+  return (
+    <section className="flex flex-col gap-3 rounded-card bg-surface p-5">
+      <h2 className="text-card-title">Steps</h2>
+      {bySection(numbered).map((group, g) => (
+        <div key={g} className="flex flex-col gap-3">
+          {group.section && <SectionLabel>{group.section}</SectionLabel>}
+          <ol className="flex flex-col gap-3">
+            {group.items.map((step) => (
+              <li key={step.n} className="flex gap-3 text-row">
+                <span className="w-6 shrink-0 font-semibold text-olive-ink tabular-nums">
+                  {step.n}
+                </span>
+                <span>{step.text}</span>
+              </li>
+            ))}
+          </ol>
+        </div>
+      ))}
+    </section>
+  );
+}
+
+export function RecipeDetailPage() {
+  const { id = '' } = useParams();
+  const [search, setSearch] = useSearchParams();
+  const session = useSession();
+  const household = useHousehold();
+  const recipe = useRecipe(id);
+  const pref = useViewPref(id);
+  const defaults = usePlanDefaults(recipe.data?.household_id ?? household.data?.household_id);
+  const vocabulary = useTagVocabulary();
+  const setPref = useSetViewPref(id);
+  const setArchived = useSetArchived(id);
+  const redetect = useRedetectTags(recipe.data);
+  const addToWeek = useAddToWeek();
+  const [wanted, setWanted] = useState<number | null>(null);
+
+  const data = recipe.data;
+  const versions = [...(data?.versions ?? [])].sort((a, b) =>
+    a.kind === b.kind ? 0 : a.kind === 'original' ? -1 : 1,
+  );
+  const version = data
+    ? pickVersion(versions, {
+        queryVersionId: search.get('version'),
+        prefVersionId: pref.data,
+        userId: session?.user.id,
+      })
+    : undefined;
+  const ingredients = useIngredients(version?.id);
+
+  if (recipe.isPending || pref.isPending) {
+    return (
+      <>
+        <TopBar back />
+        <div className="mt-5 flex flex-col gap-4">
+          <Skeleton className="h-10 w-3/4" />
+          <Skeleton className="h-12 w-1/2" />
+          <Skeleton className="h-64" />
+        </div>
+      </>
+    );
+  }
+  if (recipe.isError || !data || !version) {
+    return (
+      <>
+        <TopBar back />
+        <div className="mt-5">
+          <EmptyState icon={<ImageOff />}>
+            {recipe.isError
+              ? 'This recipe could not be loaded.'
+              : 'This recipe is not in your library.'}
+          </EmptyState>
+        </div>
+      </>
+    );
+  }
+
+  const servings = wanted ?? defaults.data?.defaultServings ?? 4;
+  // Functional update: two quick taps must count twice.
+  const step = (delta: number) =>
+    setWanted((w) => Math.max(1, (w ?? defaults.data?.defaultServings ?? 4) + delta));
+  const multiplier = version.servings ? servings / version.servings : 1;
+  const minutes = (version.prep_minutes ?? 0) + (version.cook_minutes ?? 0);
+
+  const choose = (versionId: string) => {
+    if (search.has('version')) {
+      search.delete('version');
+      setSearch(search, { replace: true });
+    }
+    if (session) setPref.mutate({ userId: session.user.id, versionId });
+  };
+
+  const archive = (archived: boolean) =>
+    setArchived.mutate(archived, {
+      onSuccess: () => {
+        if (!archived) return void toast.success('Back in the library');
+        // Spec 12 "Undo": archive shows a 5-second Undo instead of a confirm.
+        toast('Recipe archived', {
+          duration: 5000,
+          action: { label: 'Undo', onClick: () => setArchived.mutate(false) },
+        });
+      },
+      onError: (error) => {
+        reportError(error, { action: 'archive recipe' });
+        toast.error('Could not update the recipe. Try again.');
+      },
+    });
+
+  const runRedetect = () => {
+    if (!vocabulary.data || !ingredients.data) return;
+    redetect.mutate(
+      {
+        version,
+        ingredientNames: ingredients.data.map((r) => r.name),
+        vocabulary: vocabulary.data,
+      },
+      {
+        onSuccess: ({ insert, delete: removed }) =>
+          toast.success(
+            insert.length || removed.length
+              ? `Tags updated: ${insert.length} added, ${removed.length} removed`
+              : 'Tags are up to date',
+          ),
+        onError: (error) => {
+          reportError(error, { action: 'redetect tags' });
+          toast.error('Could not re-detect tags. Try again.');
+        },
+      },
+    );
+  };
+
+  const add = () => {
+    addToWeek.mutate(
+      {
+        recipeId: data.id,
+        versionId: version.id,
+        weekStart: weekStart(new Date(), defaults.data?.weekStartDow ?? 0),
+        multiplier: servingsMultiplier(servings, version.servings),
+      },
+      {
+        onSuccess: () => toast.success(`Added to this week, ${servings} servings`),
+        onError: (error) => {
+          reportError(error, { action: 'add to week' });
+          toast.error('Could not add to this week. Try again.');
+        },
+      },
+    );
+  };
+
+  return (
+    <>
+      <TopBar
+        back
+        actions={
+          <>
+            {data.source_url && (
+              <a
+                href={data.source_url}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="flex h-11 items-center gap-2 rounded-full bg-surface pr-1.5 pl-4 text-[13px] font-medium shadow-hairline"
+              >
+                {data.source_domain}
+                <span className="grid size-8 place-items-center rounded-full bg-blush">
+                  <ExternalLink className="size-4" aria-label="Open the original page" />
+                </span>
+              </a>
+            )}
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <Button variant="surface" size="circle" aria-label="More actions">
+                  <MoreHorizontal />
+                </Button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end">
+                <DropdownMenuItem
+                  onSelect={runRedetect}
+                  disabled={!vocabulary.data || !ingredients.data || redetect.isPending}
+                >
+                  <Sparkles /> Re-detect tags
+                </DropdownMenuItem>
+                <DropdownMenuItem onSelect={() => archive(!data.is_archived)}>
+                  {data.is_archived ? <ArchiveRestore /> : <Archive />}
+                  {data.is_archived ? 'Unarchive' : 'Archive'}
+                </DropdownMenuItem>
+              </DropdownMenuContent>
+            </DropdownMenu>
+          </>
+        }
+      />
+
+      <div className="mt-5 flex flex-col gap-5 pb-6">
+        <Hero recipe={data} />
+
+        <div className="flex flex-col gap-2">
+          <p className="text-eyebrow text-muted">
+            {cookedText(data)}
+            {data.is_archived && ' · Archived'}
+          </p>
+          <h1 className="text-heading">
+            <Title text={version.title} />
+          </h1>
+        </div>
+
+        {versions.length > 1 && (
+          <div
+            role="radiogroup"
+            aria-label="Version"
+            className="flex gap-1.5 self-start rounded-full bg-surface p-[5px]"
+          >
+            {versions.map((v) => (
+              <button
+                key={v.id}
+                role="radio"
+                aria-checked={v.id === version.id}
+                onClick={() => choose(v.id)}
+                className={cn(
+                  'min-h-11 rounded-full px-[18px] text-[14px] font-medium',
+                  v.id === version.id ? 'bg-ink text-surface' : 'text-muted',
+                )}
+              >
+                {versionLabel(v)}
+              </button>
+            ))}
+          </div>
+        )}
+
+        <div className="flex flex-wrap items-center gap-2.5">
+          <div className="flex items-center gap-1 rounded-[22px] bg-card-sage py-1 pr-1 pl-4 text-[14px] font-medium">
+            <span className="mr-1">Servings</span>
+            <button
+              aria-label="Fewer servings"
+              disabled={servings <= 1}
+              onClick={() => step(-1)}
+              className="grid size-12 place-items-center disabled:opacity-40"
+            >
+              <span className="grid size-8 place-items-center rounded-full bg-surface">
+                <Minus className="size-4" />
+              </span>
+            </button>
+            <span aria-live="polite" className="w-5 text-center text-[16px] font-bold tabular-nums">
+              {servings}
+            </span>
+            <button
+              aria-label="More servings"
+              onClick={() => step(1)}
+              className="grid size-12 place-items-center"
+            >
+              <span className="grid size-8 place-items-center rounded-full bg-surface">
+                <Plus className="size-4" />
+              </span>
+            </button>
+          </div>
+          {minutes > 0 && (
+            <div className="flex items-center gap-1.5 rounded-[22px] bg-surface px-4 py-3 text-[14px] font-medium">
+              <Clock className="size-4" />
+              {minutes} min
+            </div>
+          )}
+        </div>
+        {version.servings ? (
+          servings !== version.servings && (
+            <p className="-mt-3 text-[12px] text-muted">Recipe makes {version.servings}</p>
+          )
+        ) : (
+          <p className="-mt-3 text-[12px] text-muted">Yield unknown, amounts as written</p>
+        )}
+
+        <Tags tags={data.tags} />
+
+        {ingredients.isPending ? (
+          <Skeleton className="h-48" />
+        ) : ingredients.data?.length ? (
+          <Ingredients rows={ingredients.data} multiplier={multiplier} />
+        ) : null}
+
+        <Steps steps={version.instructions ?? []} />
+
+        {version.notes && (
+          <section className="flex flex-col gap-2 rounded-card bg-surface p-5">
+            <h2 className="text-card-title">Notes</h2>
+            <p className="text-row whitespace-pre-line">{version.notes}</p>
+          </section>
+        )}
+
+        <Button onClick={add} disabled={addToWeek.isPending || !defaults.data}>
+          {addToWeek.isPending ? 'Adding…' : 'Add to this week'}
+        </Button>
+      </div>
+    </>
+  );
+}

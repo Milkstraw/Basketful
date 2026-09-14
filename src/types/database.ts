@@ -747,6 +747,15 @@ export type Database = {
       [_ in never]: never;
     };
     Functions: {
+      add_recipe_to_week: {
+        Args: {
+          p_recipe_id: string;
+          p_servings_multiplier: number;
+          p_version_id: string;
+          p_week_start: string;
+        };
+        Returns: string;
+      };
       is_household_member: { Args: { household_id: string }; Returns: boolean };
       plan_visible: { Args: { plan_id: string }; Returns: boolean };
       recipe_visible: { Args: { recipe_id: string }; Returns: boolean };

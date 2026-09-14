@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest';
-import { convert, formatNumber, formatQuantity, isMeasured, sameKind } from './units';
+import { convert, formatAmount, formatNumber, formatQuantity, isMeasured, sameKind } from './units';
 
 describe('convert', () => {
   test('within a family', () => {
@@ -89,5 +89,20 @@ describe('formatQuantity', () => {
 
   test('an unknown unit is shown as written', () => {
     expect(formatQuantity(2, 'handful', 'us')).toBe('2 handful');
+  });
+});
+
+describe('formatAmount', () => {
+  test.each([
+    [1.5, null, 'cup', 1, '1 ½ cups'],
+    [1, null, 'cup', 1, '1 cup'],
+    [1, null, 'onion', 0.5, '½ onion'],
+    [2, 3, null, 1, '2–3'],
+    [1, 2, 'clove', 2, '2–4 cloves'],
+    [250, null, 'g', 1.5, '375 g'],
+    [null, null, 'pinch', 1, 'pinch'],
+    [null, null, null, 1, ''],
+  ])('%s–%s %s x%s -> %s', (q, max, unit, m, expected) => {
+    expect(formatAmount(q, max, unit, m)).toBe(expected);
   });
 });
