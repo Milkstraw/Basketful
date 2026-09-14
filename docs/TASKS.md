@@ -174,8 +174,16 @@ completes it. Spec references are to `PLAN.md`.
 - [ ] **P3-07** Dark mode values derived per §12 and contrast-checked.
 - [ ] **P3-08** Empty, loading, error, and offline states audited on every
       list screen per §12.
+- [ ] **P3-09** Curated Basketful recipes (§8 Phase 3): migration allowing
+      `recipes.household_id` null for global rows, with a read-only RLS
+      policy for any authenticated user; seed migration with the curated
+      set; a "Basketful" filter in the library; "Add to our library" copies
+      the recipe into the household through `save_recipe_version`. Done when
+      a household member can add a curated recipe, edit their copy, and the
+      global row is unchanged; DB test proves nobody can write global rows.
 
 ## Later (do not build)
 
 Bookmarklet import, second meal slot per day, photo-to-text, nutrition,
-per-user variant UI, a third store, Costco default seed list.
+per-user variant UI, a third store, Costco default seed list, a shared or
+community recipe library across households.
