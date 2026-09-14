@@ -25,7 +25,7 @@ completes it. Spec references are to `PLAN.md`.
       Tabs, Checkbox (28 px circle), Badge, Input, DropdownMenu, Dialog,
       Toast, Skeleton. Done when each renders on the `/_tokens` route
       matching §12.
-- [ ] **P0-05** App shell: floating pill nav (4 tabs), top bar with logo
+- [x] **P0-05** App shell: floating pill nav (4 tabs), top bar with logo
       mark and circle buttons, page container (24 px gutters, 720 px max on
       desktop, left rail on desktop). Done when all four tab routes render
       empty states.

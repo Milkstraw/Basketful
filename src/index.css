@@ -94,6 +94,10 @@
   [role='button']:not(:disabled) {
     cursor: pointer;
   }
+  /* Spec 12: Lucide icons at 1.8 px stroke. */
+  .lucide {
+    stroke-width: 1.8;
+  }
 }
 
 /* shadcn/ui semantic names mapped onto the section 12 tokens above, so the

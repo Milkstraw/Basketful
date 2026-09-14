@@ -1,7 +1,9 @@
 import { lazy, Suspense } from 'react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { BrowserRouter, Route, Routes } from 'react-router';
+import { BrowserRouter, Navigate, Route, Routes } from 'react-router';
 import { Toaster } from '@/components/ui/sonner';
+import { AppShell } from './app/AppShell';
+import { PlanPage, RecipesPage, SettingsPage, ShopPage } from './app/pages';
 
 export const APP_NAME = 'Basketful';
 
@@ -15,7 +17,13 @@ export function App() {
         <Suspense>
           <Routes>
             {import.meta.env.DEV && <Route path="/_tokens" element={<TokensPage />} />}
-            <Route path="*" element={<h1>{APP_NAME}</h1>} />
+            <Route element={<AppShell />}>
+              <Route path="/recipes" element={<RecipesPage />} />
+              <Route path="/plan" element={<PlanPage />} />
+              <Route path="/shop" element={<ShopPage />} />
+              <Route path="/settings" element={<SettingsPage />} />
+            </Route>
+            <Route path="*" element={<Navigate to="/recipes" replace />} />
           </Routes>
         </Suspense>
         <Toaster />
