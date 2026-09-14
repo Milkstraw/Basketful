@@ -13,6 +13,7 @@ const mutations = vi.hoisted(() => ({
   update: vi.fn(),
   rate: vi.fn(),
   move: vi.fn(),
+  generate: vi.fn(),
 }));
 const state = vi.hoisted(() => ({ plan: null as unknown, status: null as string | null }));
 
@@ -27,6 +28,9 @@ vi.mock('./api', () => ({
   useUpdatePlanRecipe: () => ({ mutate: mutations.update, isPending: false }),
   useSetRating: () => ({ mutate: mutations.rate }),
   useMovePlanRecipe: () => ({ mutate: mutations.move }),
+}));
+vi.mock('./listApi', () => ({
+  useGenerateList: () => ({ mutate: mutations.generate, isPending: false }),
 }));
 vi.mock('@/features/recipes/detailApi', () => ({
   usePlanDefaults: () => ({ data: { defaultServings: 4, weekStartDow: 0 }, isPending: false }),
@@ -165,7 +169,7 @@ test('changing servings from the card stores the derived multiplier', () => {
   fireEvent.click(screen.getByRole('button', { name: 'More servings' })); // 7 of a recipe making 4
   fireEvent.click(screen.getByRole('button', { name: 'Save' }));
   expect(mutations.update).toHaveBeenCalledWith(
-    { id: 'pr1', multiplier: 1.75, versionId: undefined },
+    { id: 'pr1', planId: 'p1', multiplier: 1.75, versionId: undefined },
     expect.anything(),
   );
 });
@@ -200,4 +204,21 @@ test('every card has a drag handle that does not scroll the page on touch', () =
   renderAt('/plan/2026-09-13');
   const handle = screen.getAllByRole('button', { name: 'Drag Weeknight Chili' })[0]!;
   expect(handle.className).toContain('touch-none');
+});
+
+test('Generate list, then Regenerate with a warning once a used version changed', () => {
+  renderAt('/plan/2026-09-13');
+  fireEvent.click(screen.getByRole('button', { name: 'Generate list' }));
+  expect(mutations.generate).toHaveBeenCalledWith('p1', expect.anything());
+  cleanup();
+
+  (state.plan as Plan).generated_at = '2026-09-02T00:00:00Z';
+  renderAt('/plan/2026-09-13');
+  expect(screen.getByRole('button', { name: 'Regenerate list' })).toBeTruthy();
+  expect(screen.queryByText('List is out of date')).toBeNull();
+  cleanup();
+
+  (state.plan as Plan).generated_at = '2026-08-31T00:00:00Z';
+  renderAt('/plan/2026-09-13');
+  expect(screen.getByText('List is out of date')).toBeTruthy();
 });

@@ -2,6 +2,7 @@
 // the viewed version's ingredients, the user's view preference, and the
 // detail screen's writes.
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { regenerateIfGenerated } from '@/features/plans/listApi';
 import { detectTags, reconcileTags, type TagDef } from '@/features/tagging/detect';
 import { structuredFromSnapshot } from '@/features/tagging/snapshot';
 import type { Step } from '@/lib/instructions';
@@ -244,6 +245,8 @@ export function useAddToWeek() {
         ...(args.day != null ? { p_day: args.day } : {}),
       });
       if (error) throw error;
+      const added = await supabase.from('plan_recipes').select('plan_id').eq('id', data).single();
+      if (added.data) await regenerateIfGenerated(added.data.plan_id);
       return data;
     },
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ['plans'] }),

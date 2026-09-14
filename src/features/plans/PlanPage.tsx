@@ -34,10 +34,12 @@ import {
   Moon,
   MoreHorizontal,
   Plus,
+  ShoppingBasket,
   SlidersHorizontal,
   ThumbsDown,
   ThumbsUp,
   Trash2,
+  TriangleAlert,
 } from 'lucide-react';
 import { Link, Navigate, useNavigate, useParams } from 'react-router';
 import { toast } from 'sonner';
@@ -78,8 +80,17 @@ import {
   useUpdatePlanRecipe,
   WEEK_NOT_EMPTY,
 } from './api';
+import { useGenerateList } from './listApi';
 import { END } from './move';
-import { cardMeta, cardServings, cardVersion, planCounts, planRows, type PlanRecipe } from './plan';
+import {
+  listOutOfDate,
+  cardMeta,
+  cardServings,
+  cardVersion,
+  planCounts,
+  planRows,
+  type PlanRecipe,
+} from './plan';
 import {
   activeWeekStart,
   addDays,
@@ -291,11 +302,19 @@ function RecipeCard({
 }
 
 /** Servings and version for one card (4.5: "the version and servings can be changed from the card"). */
-function CardSheet({ recipe, onClose }: { recipe: PlanRecipe | null; onClose: () => void }) {
+function CardSheet({
+  recipe,
+  planId,
+  onClose,
+}: {
+  recipe: PlanRecipe | null;
+  planId: string | undefined;
+  onClose: () => void;
+}) {
   const update = useUpdatePlanRecipe();
   const [wanted, setWanted] = useState<number | null>(null);
   const [versionId, setVersionId] = useState<string | null>(null);
-  if (!recipe) return null;
+  if (!recipe || !planId) return null;
   const current = cardVersion(recipe);
   const chosen = recipe.recipe.versions.find((v) => v.id === versionId) ?? current;
   const servings = wanted ?? cardServings(recipe) ?? 4;
@@ -307,6 +326,7 @@ function CardSheet({ recipe, onClose }: { recipe: PlanRecipe | null; onClose: ()
     update.mutate(
       {
         id: recipe.id,
+        planId,
         multiplier: chosen?.servings ? servingsMultiplier(servings, chosen.servings) : undefined,
         versionId: chosen && chosen.id !== recipe.version_id ? chosen.id : undefined,
       },
@@ -495,6 +515,7 @@ export function PlanPage() {
   const [noteDay, setNoteDay] = useState<number | null>(null);
   const [moving, setMoving] = useState<PlanRecipe | null>(null);
   const move = useMovePlanRecipe(householdId, week);
+  const generateList = useGenerateList();
   // 4.5: touch drags start after a 250 ms hold so a swipe still scrolls.
   const sensors = useSensors(
     useSensor(MouseSensor, { activationConstraint: { distance: 4 } }),
@@ -510,6 +531,7 @@ export function PlanPage() {
   const rows = planRows(plan.data ?? null);
   const { dinners, daysOff } = planCounts(plan.data ?? null);
   const empty = !plan.data?.recipes.length;
+  const outOfDate = listOutOfDate(plan.data ?? null);
 
   const fail = (action: string, message: string) => (error: Error) => {
     reportError(error, { action });
@@ -528,21 +550,30 @@ export function PlanPage() {
     );
 
   const removeCard = (recipe: PlanRecipe) =>
-    remove.mutate(recipe.id, {
-      onSuccess: () =>
-        // Spec 12 "Undo": removing a recipe from the plan offers Undo, no confirm.
-        toast(`Removed ${cardVersion(recipe)?.title ?? 'recipe'}`, {
-          duration: 5000,
-          action: {
-            label: 'Undo',
-            onClick: () =>
-              restore.mutate(
-                { planId: plan.data!.id, recipe },
-                { onError: fail('restore plan recipe', 'Could not undo. Add it again.') },
-              ),
-          },
-        }),
-      onError: fail('remove plan recipe', 'Could not remove the recipe. Try again.'),
+    remove.mutate(
+      { id: recipe.id, planId: plan.data!.id },
+      {
+        onSuccess: () =>
+          // Spec 12 "Undo": removing a recipe from the plan offers Undo, no confirm.
+          toast(`Removed ${cardVersion(recipe)?.title ?? 'recipe'}`, {
+            duration: 5000,
+            action: {
+              label: 'Undo',
+              onClick: () =>
+                restore.mutate(
+                  { planId: plan.data!.id, recipe },
+                  { onError: fail('restore plan recipe', 'Could not undo. Add it again.') },
+                ),
+            },
+          }),
+        onError: fail('remove plan recipe', 'Could not remove the recipe. Try again.'),
+      },
+    );
+
+  const generate = () =>
+    generateList.mutate(plan.data!.id, {
+      onSuccess: () => toast.success('List is ready'),
+      onError: fail('generate list', 'Could not build the list. Try again.'),
     });
 
   const copyLastWeek = () =>
@@ -640,6 +671,27 @@ export function PlanPage() {
         <h1 className="text-heading">
           {dinners} {dinners === 1 ? 'dinner' : 'dinners'} <b className="font-bold">planned</b>
         </h1>
+        {(plan.data?.recipes.length || plan.data?.generated_at) && (
+          <div className="mt-2 flex flex-wrap items-center gap-3">
+            <Button
+              onClick={generate}
+              disabled={generateList.isPending}
+              className={cn(outOfDate && 'bg-warn hover:bg-warn/90')}
+            >
+              {outOfDate ? <TriangleAlert /> : <ShoppingBasket />}
+              {generateList.isPending
+                ? 'Building…'
+                : plan.data.generated_at
+                  ? 'Regenerate list'
+                  : 'Generate list'}
+            </Button>
+            {outOfDate && (
+              <p role="status" className="text-[13px] text-warn">
+                List is out of date
+              </p>
+            )}
+          </div>
+        )}
         {plan.data?.status === 'done' && (
           <p className="text-[13px] text-muted">This week is done.</p>
         )}
@@ -738,7 +790,12 @@ export function PlanPage() {
         }}
       />
 
-      <CardSheet key={editing?.id} recipe={editing} onClose={() => setEditing(null)} />
+      <CardSheet
+        key={editing?.id}
+        recipe={editing}
+        planId={plan.data?.id}
+        onClose={() => setEditing(null)}
+      />
       <NoteSheet
         key={noteDay ?? 'closed'}
         day={noteDay}

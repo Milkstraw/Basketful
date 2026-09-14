@@ -132,10 +132,10 @@ completes it. Spec references are to `PLAN.md`.
       (library in picker mode), with the servings stepper.
 - [x] **P2-04** Copy last week; active-plan rule for quick-add; "How was
       it?" thumbs on past days.
-- [ ] **P2-05** `lib/ingredients/merge.ts`: scaling, staples flagged,
+- [x] **P2-05** `lib/ingredients/merge.ts`: scaling, staples flagged,
       optional flag, store assignment, unit merging, purchase hints,
       sources array. §10 merge tests pass.
-- [ ] **P2-06** RPC `generate_plan_items` implementing the regeneration
+- [x] **P2-06** RPC `generate_plan_items` implementing the regeneration
       rules (preserve checks and manual rows). §10 regeneration tests pass.
       Auto-runs on plan changes; "list out of date" banner.
 - [ ] **P2-07** Shopping screen (§4.8): store tabs with remaining counts,
