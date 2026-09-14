@@ -1,7 +1,7 @@
 // @vitest-environment node
 import { describe, expect, test, vi } from 'vitest';
-import { createHandler, decodeBody, type Deps } from './import-recipe.mts';
-import { FetchError, type SafeFetchResult } from './lib/safe-fetch';
+import { createHandler, decodeBody, type Deps } from '../functions/import-recipe.mts';
+import { FetchError, type SafeFetchResult } from '../functions/lib/safe-fetch';
 
 const page = (body: string, contentType = 'text/html; charset=utf-8'): SafeFetchResult => ({
   url: 'https://example.com/soup',
