@@ -79,7 +79,7 @@ completes it. Spec references are to `PLAN.md`.
 - [x] **P1-05** RPC `save_recipe_version` (create recipe + original, or
       upsert variant; replace ingredients atomically; run nothing else).
       DB test passes.
-- [ ] **P1-06** Manual entry form (§4.3) with live parsed preview and tag
+- [x] **P1-06** Manual entry form (§4.3) with live parsed preview and tag
       chip pickers; creates recipe, original version, ingredients, tags.
 - [ ] **P1-07** `extract/jsonld.ts`: `@graph`, `@type` arrays, instruction
       shapes, yield shapes, image shapes, header lines. Fixtures saved under

@@ -758,6 +758,7 @@ export type Database = {
           p_kind: string;
           p_recipe?: Json;
           p_recipe_id?: string;
+          p_tags?: Json;
           p_version: Json;
         };
         Returns: {
