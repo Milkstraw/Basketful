@@ -82,10 +82,13 @@ export function parseInstructions(value: unknown, section?: string): Step[] {
 
 function ingredientLines(node: Node): string[] {
   const raw = node.recipeIngredient ?? node.ingredients;
-  return (Array.isArray(raw) ? raw : raw == null ? [] : [raw])
-    .flatMap((line) => cleanText(line).split('\n'))
-    .map((line) => line.trim())
-    .filter(Boolean);
+  return (
+    (Array.isArray(raw) ? raw : raw == null ? [] : [raw])
+      .flatMap((line) => cleanText(line).split('\n'))
+      // WordPress Recipe Maker wraps notes that are already parenthesized: "water ((or oil))".
+      .map((line) => line.replace(/\(\(([^()]*)\)\)/g, '($1)').trim())
+      .filter(Boolean)
+  );
 }
 
 function toRecipe(node: Node, pageUrl: string): ExtractedRecipe {

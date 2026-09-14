@@ -120,6 +120,22 @@ describe('spec section 10', () => {
     expect(
       pickImage(['https://cdn.example.com/first.jpg', 'https://cdn.example.com/second.jpg'], PAGE),
     ).toBe('https://cdn.example.com/first.jpg');
+    expect(
+      pickImage(
+        [
+          'https://cdn.example.com/p.jpg?fit=225%2C225',
+          'https://cdn.example.com/p-1200x800.jpg',
+          'https://cdn.example.com/p.jpg',
+        ],
+        PAGE,
+      ),
+    ).toBe('https://cdn.example.com/p.jpg');
+    expect(
+      pickImage(
+        ['https://cdn.example.com/p-300x200.jpg', 'https://cdn.example.com/p-1200x800.jpg'],
+        PAGE,
+      ),
+    ).toBe('https://cdn.example.com/p-1200x800.jpg');
     expect(pickImage(undefined, PAGE)).toBeNull();
     expect(pickImage('javascript:alert(1)', PAGE)).toBeNull();
   });

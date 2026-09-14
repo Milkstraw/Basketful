@@ -14,7 +14,7 @@ export function cleanText(value: unknown): string {
     .join('\n');
 }
 
-/** A string, an array of strings, or a comma-separated string, as a list. */
+/** A string, an array of strings, or a comma- or semicolon-separated string, as a list. */
 export function toList(value: unknown, splitCommas = true): string[] {
   const items = Array.isArray(value) ? value : value == null ? [] : [value];
   return items
@@ -22,7 +22,7 @@ export function toList(value: unknown, splitCommas = true): string[] {
       const text = cleanText(
         typeof item === 'object' && item ? (item as { name?: unknown }).name : item,
       );
-      return splitCommas ? text.split(',') : [text];
+      return splitCommas ? text.split(/[,;]/) : [text];
     })
     .map((s) => s.trim())
     .filter(Boolean);
@@ -61,15 +61,25 @@ export function parseYield(value: unknown): { servings: number | null; yieldText
   return { servings: servings && servings > 0 ? servings : null, yieldText: wordy ?? null };
 }
 
+// Size hints CDNs put in image URLs: ?fit=225,225, -300x200.jpg, w_600,h_400.
+function urlArea(url: string): number | null {
+  const hint =
+    /[?&](?:fit|resize)=(\d+)(?:%2C|,|x)(\d+)/i.exec(url) ??
+    /[-_](\d{2,5})x(\d{2,5})\.(?:jpe?g|png|webp|avif)/i.exec(url) ??
+    /w_(\d+),h_(\d+)/i.exec(url);
+  return hint ? Number(hint[1]) * Number(hint[2]) : null;
+}
+
 /**
  * image as a URL string, an ImageObject ({url} or {contentUrl}), or an array of
- * either. The largest by width x height wins when sizes are given, otherwise
- * the first. Relative URLs resolve against the page.
+ * either. The largest wins, by width x height or by a size hint in the URL; a
+ * bare URL next to size-hinted ones is the original, so it counts as largest.
+ * Ties keep the first. Relative URLs resolve against the page.
  */
 export function pickImage(value: unknown, pageUrl: string): string | null {
   const candidates = (Array.isArray(value) ? value : value == null ? [] : [value])
     .map((item) => {
-      if (typeof item === 'string') return { url: item, area: 0 };
+      if (typeof item === 'string') return { url: item, area: urlArea(item) ?? Infinity };
       if (item && typeof item === 'object') {
         const o = item as Record<string, unknown>;
         const url =
@@ -78,7 +88,7 @@ export function pickImage(value: unknown, pageUrl: string): string | null {
             : typeof o.contentUrl === 'string'
               ? o.contentUrl
               : null;
-        return url ? { url, area: Number(o.width) * Number(o.height) || 0 } : null;
+        return url ? { url, area: Number(o.width) * Number(o.height) || urlArea(url) || 0 } : null;
       }
       return null;
     })

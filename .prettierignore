@@ -6,3 +6,4 @@ package-lock.json
 dist
 playwright-report
 test-results
+netlify/functions/lib/extract/__fixtures__
