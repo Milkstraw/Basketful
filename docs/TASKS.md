@@ -73,7 +73,7 @@ completes it. Spec references are to `PLAN.md`.
 - [x] **P1-03** `lib/units.ts`: families, conversions, largest-whole-unit
       display, mixed-number formatting with eighth/third snapping so
       3 × ⅓ renders "1". §10 unit tests pass.
-- [ ] **P1-04** `features/tagging/dictionaries.ts` and `detect.ts`
+- [x] **P1-04** `features/tagging/dictionaries.ts` and `detect.ts`
       (structured data, title synonyms, ingredient rules, absence-derived
       diets, suppression). §10 tagging tests pass.
 - [ ] **P1-05** RPC `save_recipe_version` (create recipe + original, or
