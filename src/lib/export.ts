@@ -70,7 +70,11 @@ export function buildExport(tables: ExportTables, exportedAt: Date): ExportFile 
       tag_is_global: tag ? tag.household_id == null : null,
     };
   });
-  const recipes = tables.recipes.map(({ search_text: _searchText, ...rest }) => rest);
+  const recipes = tables.recipes.map((recipe) => {
+    const copy = { ...recipe };
+    delete copy.search_text;
+    return copy;
+  });
 
   const file = {
     household: tables.household,
