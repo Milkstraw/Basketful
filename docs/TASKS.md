@@ -5,7 +5,7 @@ completes it. Spec references are to `PLAN.md`.
 
 ## P0 — Foundations
 
-- [ ] **P0-00 (owner)** Create the Supabase project, the Netlify site linked
+- [x] **P0-00 (owner)** Create the Supabase project, the Netlify site linked
       to this repo, the Google OAuth client (spec §8 phase 0 checklist), and
       optionally a Sentry project. Put `VITE_SUPABASE_URL`,
       `VITE_SUPABASE_ANON_KEY` in Netlify build env; `SUPABASE_URL`,
