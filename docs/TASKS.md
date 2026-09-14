@@ -70,7 +70,7 @@ completes it. Spec references are to `PLAN.md`.
       Done when every §10 parse test passes.
 - [x] **P1-02** `lib/ingredients/normalize.ts` (singularize, strip prep,
       alias lookup). §10 tests pass.
-- [ ] **P1-03** `lib/units.ts`: families, conversions, largest-whole-unit
+- [x] **P1-03** `lib/units.ts`: families, conversions, largest-whole-unit
       display, mixed-number formatting with eighth/third snapping so
       3 × ⅓ renders "1". §10 unit tests pass.
 - [ ] **P1-04** `features/tagging/dictionaries.ts` and `detect.ts`
