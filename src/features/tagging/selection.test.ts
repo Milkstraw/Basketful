@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest';
-import { chipState, tagRows, toggleTag } from './selection';
+import { chipState, overridesFrom, tagRows, toggleTag } from './selection';
 
 describe('tagRows', () => {
   test('detected tags are auto rows', () => {
@@ -51,4 +51,15 @@ describe('toggleTag', () => {
     expect(tagRows([], o)).toEqual([]);
     expect(tagRows(['soup'], o)).toEqual([{ tag_id: 'soup', source: 'auto', is_suppressed: true }]);
   });
+});
+
+test('overridesFrom round-trips through tagRows for the same detection', () => {
+  const saved = [
+    { tag_id: 'mexican', source: 'auto' as const, is_suppressed: false },
+    { tag_id: 'grill', source: 'auto' as const, is_suppressed: true },
+    { tag_id: 'soup', source: 'user' as const, is_suppressed: false },
+  ];
+  const overrides = overridesFrom(saved);
+  expect(overrides).toEqual({ grill: 'removed', soup: 'user' });
+  expect(tagRows(['mexican', 'grill'], overrides)).toEqual(saved);
 });

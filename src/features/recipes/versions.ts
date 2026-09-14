@@ -44,3 +44,28 @@ export function versionLabel(version: VersionRef): string {
   if (version.kind === 'original') return 'Original';
   return version.scope === 'user' ? 'My version' : 'Our version';
 }
+
+export type SaveKind = 'original' | 'variant';
+
+/**
+ * The save buttons edit offers for the version being edited (spec 4.6):
+ * "Update original" only for an unlocked original written by this user,
+ * and always "Save as our version".
+ */
+export function saveKinds(
+  version: VersionRef & { is_locked: boolean; created_by: string | null },
+  userId: string | null | undefined,
+): SaveKind[] {
+  const ownManualOriginal =
+    version.kind === 'original' && !version.is_locked && !!userId && version.created_by === userId;
+  return ownManualOriginal ? ['original', 'variant'] : ['variant'];
+}
+
+/**
+ * The variant a "Save as our version" writes over, if one exists: the
+ * household variant in v1 (the RPC picks the scope from edit_scope). Its
+ * updated_at is the stale-save guard.
+ */
+export function existingVariant<V extends VersionRef>(versions: V[]): V | undefined {
+  return versions.find((v) => v.kind === 'variant' && v.scope === 'household');
+}

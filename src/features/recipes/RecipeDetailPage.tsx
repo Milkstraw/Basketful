@@ -10,16 +10,26 @@ import {
   ImageOff,
   Minus,
   MoreHorizontal,
+  Pencil,
   Plus,
   Sparkles,
+  Trash2,
 } from 'lucide-react';
 import { useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
-import { useParams, useSearchParams } from 'react-router';
+import { Link, useParams, useSearchParams } from 'react-router';
 import { toast } from 'sonner';
 import { TopBar } from '@/app/AppShell';
 import { EmptyState } from '@/components/EmptyState';
 import { Button } from '@/components/ui/button';
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from '@/components/ui/dialog';
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -37,6 +47,7 @@ import { cn } from '@/lib/utils';
 import { useTagVocabulary, type IngredientRow } from './api';
 import {
   useAddToWeek,
+  useDeleteVariant,
   useIngredients,
   usePlanDefaults,
   useRecipe,
@@ -226,7 +237,9 @@ export function RecipeDetailPage() {
   const setArchived = useSetArchived(id);
   const redetect = useRedetectTags(recipe.data);
   const addToWeek = useAddToWeek();
+  const deleteVariant = useDeleteVariant(id);
   const [wanted, setWanted] = useState<number | null>(null);
+  const [confirmDelete, setConfirmDelete] = useState(false);
 
   const data = recipe.data;
   const versions = [...(data?.versions ?? [])].sort((a, b) =>
@@ -322,6 +335,22 @@ export function RecipeDetailPage() {
     );
   };
 
+  const removeVariant = () =>
+    deleteVariant.mutate(version.id, {
+      onSuccess: () => {
+        setConfirmDelete(false);
+        if (search.has('version')) {
+          search.delete('version');
+          setSearch(search, { replace: true });
+        }
+        toast.success('Showing the original again');
+      },
+      onError: (error) => {
+        reportError(error, { action: 'delete variant' });
+        toast.error('Could not delete this version. Try again.');
+      },
+    });
+
   const add = () => {
     addToWeek.mutate(
       {
@@ -376,11 +405,41 @@ export function RecipeDetailPage() {
                   {data.is_archived ? <ArchiveRestore /> : <Archive />}
                   {data.is_archived ? 'Unarchive' : 'Archive'}
                 </DropdownMenuItem>
+                {version.kind === 'variant' && (
+                  <DropdownMenuItem variant="destructive" onSelect={() => setConfirmDelete(true)}>
+                    <Trash2 /> Delete {versionLabel(version).toLowerCase()}
+                  </DropdownMenuItem>
+                )}
               </DropdownMenuContent>
             </DropdownMenu>
           </>
         }
       />
+
+      {/* Spec 12: "Delete our version" is one of the two actions that confirm with a dialog. */}
+      <Dialog open={confirmDelete} onOpenChange={setConfirmDelete}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Delete {versionLabel(version).toLowerCase()}?</DialogTitle>
+            <DialogDescription>
+              Your changes to {version.title} are removed and the original is shown again. Plans
+              that use this version switch to the original.
+            </DialogDescription>
+          </DialogHeader>
+          <DialogFooter>
+            <Button variant="surface" onClick={() => setConfirmDelete(false)}>
+              Keep it
+            </Button>
+            <Button
+              variant="destructive"
+              onClick={removeVariant}
+              disabled={deleteVariant.isPending}
+            >
+              {deleteVariant.isPending ? 'Deleting…' : 'Delete'}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
 
       <div className="mt-5 flex flex-col gap-5 pb-6">
         <Hero recipe={data} />
@@ -476,9 +535,21 @@ export function RecipeDetailPage() {
           </section>
         )}
 
-        <Button onClick={add} disabled={addToWeek.isPending || !defaults.data}>
-          {addToWeek.isPending ? 'Adding…' : 'Add to this week'}
-        </Button>
+        <div className="flex gap-2.5">
+          <Button className="grow" onClick={add} disabled={addToWeek.isPending || !defaults.data}>
+            {addToWeek.isPending ? 'Adding…' : 'Add to this week'}
+          </Button>
+          <Button
+            variant="olive"
+            size="icon"
+            aria-label={`Edit ${versionLabel(version).toLowerCase()}`}
+            asChild
+          >
+            <Link to={`/recipes/${data.id}/edit?version=${version.id}`}>
+              <Pencil />
+            </Link>
+          </Button>
+        </div>
       </div>
     </>
   );

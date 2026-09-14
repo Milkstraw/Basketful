@@ -52,3 +52,13 @@ export function toggleTag(
   else delete next[id];
   return next;
 }
+
+/** Saved tag rows as picker overrides, for edit: user tags on, suppressed tags off. */
+export function overridesFrom(rows: TagRow[]): Record<string, Override> {
+  const overrides: Record<string, Override> = {};
+  for (const row of rows) {
+    if (row.is_suppressed) overrides[row.tag_id] = 'removed';
+    else if (row.source === 'user') overrides[row.tag_id] = 'user';
+  }
+  return overrides;
+}

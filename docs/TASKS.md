@@ -106,7 +106,7 @@ completes it. Spec references are to `PLAN.md`.
       (default 4), tags, ingredients by section, steps, source link icon
       opening a new tab, cooked stats, Add to this week, Archive, Re-detect
       tags. Signed-URL image loading with a week's cache.
-- [ ] **P1-13** Recipe edit (§4.6): edit opens from the viewed version;
+- [x] **P1-13** Recipe edit (§4.6): edit opens from the viewed version;
       "Update original" only for unlocked manual originals by the author;
       "Save as our version" upserts the household variant; delete variant
       with confirm.
