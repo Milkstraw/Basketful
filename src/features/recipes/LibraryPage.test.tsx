@@ -136,6 +136,16 @@ test('a quick tag chip filters and lands in the URL; its chip removes it', () =>
   expect(cardTitles()).toHaveLength(2);
 });
 
+test('picker mode: says which day, keeps the pick through filters, and cards carry it', () => {
+  renderPage('/recipes?pick=2026-09-13&day=4');
+  expect(screen.getByText('Pick a recipe for THU 17 · 2')).toBeTruthy();
+  fireEvent.click(screen.getByRole('button', { name: 'Mexican' }));
+  expect(search()).toBe('?cuisine=mexican&pick=2026-09-13&day=4');
+  expect(screen.getByRole('link', { name: /Grilled Chicken Tacos/ }).getAttribute('href')).toBe(
+    '/recipes/tacos?pick=2026-09-13&day=4',
+  );
+});
+
 test('state comes from the URL', () => {
   renderPage('/recipes?cuisine=mexican,american&sort=title');
   expect(cardTitles()).toEqual(['Grilled Chicken Tacos', 'Weeknight Chili']);

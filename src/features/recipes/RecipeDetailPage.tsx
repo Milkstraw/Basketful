@@ -9,11 +9,9 @@ import {
   Clock,
   ExternalLink,
   ImageOff,
-  Minus,
   MoreHorizontal,
   Palette,
   Pencil,
-  Plus,
   Sparkles,
   Star,
   StarOff,
@@ -21,10 +19,11 @@ import {
 } from 'lucide-react';
 import { useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
-import { Link, useParams, useSearchParams } from 'react-router';
+import { Link, useNavigate, useParams, useSearchParams } from 'react-router';
 import { toast } from 'sonner';
 import { TopBar } from '@/app/AppShell';
 import { EmptyState } from '@/components/EmptyState';
+import { ServingsStepper } from '@/components/ServingsStepper';
 import { Button } from '@/components/ui/button';
 import {
   Dialog,
@@ -49,10 +48,12 @@ import {
 } from '@/components/ui/sheet';
 import { Skeleton } from '@/components/ui/skeleton';
 import { useHousehold, useSession } from '@/features/auth/AuthProvider';
+import { AddToWeekSheet } from '@/features/plans/AddToWeekSheet';
+import { dayLabel, isDateString } from '@/features/plans/weeks';
 import type { TagDef } from '@/features/tagging/detect';
 import type { Step } from '@/lib/instructions';
 import { reportError } from '@/lib/report';
-import { servingsMultiplier, weekStart } from '@/lib/servings';
+import { servingsMultiplier } from '@/lib/servings';
 import { formatAmount } from '@/lib/units';
 import { cn } from '@/lib/utils';
 import { useTagVocabulary, type IngredientRow } from './api';
@@ -257,6 +258,13 @@ export function RecipeDetailPage() {
   const [colorOpen, setColorOpen] = useState(false);
   const [wanted, setWanted] = useState<number | null>(null);
   const [confirmDelete, setConfirmDelete] = useState(false);
+  const [addOpen, setAddOpen] = useState(false);
+  const navigate = useNavigate();
+  // Picker mode (P2-03): the plan's "+" sends ?pick=<week start>&day=<n|u>.
+  const pickWeek = search.get('pick') ?? undefined;
+  const pickDayParam = search.get('day') ?? '';
+  const picking = isDateString(pickWeek) && /^([0-6]|u)$/.test(pickDayParam);
+  const pickDay = pickDayParam === 'u' ? null : Number(pickDayParam);
 
   const data = recipe.data;
   const versions = [...(data?.versions ?? [])].sort((a, b) =>
@@ -368,19 +376,25 @@ export function RecipeDetailPage() {
       },
     });
 
-  const add = () => {
+  const add = (week: string, day: number | null) => {
+    const where = day === null ? 'Unscheduled' : Object.values(dayLabel(week, day)).join(' ');
     addToWeek.mutate(
       {
         recipeId: data.id,
         versionId: version.id,
-        weekStart: weekStart(new Date(), defaults.data?.weekStartDow ?? 0),
+        weekStart: week,
         multiplier: servingsMultiplier(servings, version.servings),
+        day,
       },
       {
-        onSuccess: () => toast.success(`Added to this week, ${servings} servings`),
+        onSuccess: () => {
+          setAddOpen(false);
+          toast.success(`Added to ${where}, ${servings} servings`);
+          if (picking) navigate(`/plan/${week}`);
+        },
         onError: (error) => {
           reportError(error, { action: 'add to week' });
-          toast.error('Could not add to this week. Try again.');
+          toast.error('Could not add to the plan. Try again.');
         },
       },
     );
@@ -518,6 +532,16 @@ export function RecipeDetailPage() {
         </DialogContent>
       </Dialog>
 
+      <AddToWeekSheet
+        open={addOpen}
+        onOpenChange={setAddOpen}
+        householdId={data.household_id}
+        weekStartDow={defaults.data?.weekStartDow ?? 0}
+        servings={servings}
+        pending={addToWeek.isPending}
+        onPick={add}
+      />
+
       <div className="mt-5 flex flex-col gap-5 pb-6">
         <Hero recipe={data} />
 
@@ -556,31 +580,7 @@ export function RecipeDetailPage() {
         )}
 
         <div className="flex flex-wrap items-center gap-2.5">
-          <div className="flex items-center gap-1 rounded-[22px] bg-card-sage py-1 pr-1 pl-4 text-[14px] font-medium">
-            <span className="mr-1">Servings</span>
-            <button
-              aria-label="Fewer servings"
-              disabled={servings <= 1}
-              onClick={() => step(-1)}
-              className="grid size-12 place-items-center disabled:opacity-40"
-            >
-              <span className="grid size-8 place-items-center rounded-full bg-surface">
-                <Minus className="size-4" />
-              </span>
-            </button>
-            <span aria-live="polite" className="w-5 text-center text-[16px] font-bold tabular-nums">
-              {servings}
-            </span>
-            <button
-              aria-label="More servings"
-              onClick={() => step(1)}
-              className="grid size-12 place-items-center"
-            >
-              <span className="grid size-8 place-items-center rounded-full bg-surface">
-                <Plus className="size-4" />
-              </span>
-            </button>
-          </div>
+          <ServingsStepper value={servings} onStep={step} />
           {minutes > 0 && (
             <div className="flex items-center gap-1.5 rounded-[22px] bg-surface px-4 py-3 text-[14px] font-medium">
               <Clock className="size-4" />
@@ -614,8 +614,16 @@ export function RecipeDetailPage() {
         )}
 
         <div className="flex gap-2.5">
-          <Button className="grow" onClick={add} disabled={addToWeek.isPending || !defaults.data}>
-            {addToWeek.isPending ? 'Adding…' : 'Add to this week'}
+          <Button
+            className="grow"
+            onClick={() => (picking ? add(pickWeek!, pickDay) : setAddOpen(true))}
+            disabled={addToWeek.isPending || !defaults.data}
+          >
+            {addToWeek.isPending
+              ? 'Adding…'
+              : picking
+                ? `Add to ${pickDay === null ? 'Unscheduled' : Object.values(dayLabel(pickWeek!, pickDay)).join(' ')}`
+                : 'Add to this week'}
           </Button>
           <Button
             variant="olive"

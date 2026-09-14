@@ -34,6 +34,9 @@ vi.mock('./detailApi', () => ({
   useSetTint: () => ({ mutate: mutations.setTint, isPending: false }),
 }));
 vi.mock('./api', () => ({ useTagVocabulary: () => ({ data: [] }) }));
+vi.mock('@/features/plans/api', () => ({
+  usePlan: () => ({ data: null, isPending: false }),
+}));
 vi.mock('./images', () => ({
   useSignedImageUrl: (path: string | null) => ({
     data: path ? `https://signed/${path}` : undefined,
@@ -194,14 +197,24 @@ test('servings default to the household default and scale the amounts', () => {
   expect(screen.queryByText('Recipe makes 2')).toBeNull();
 });
 
-test('Add to this week sends this week, the viewed version, and the derived multiplier', () => {
+test('Add to this week picks a day in the sheet and sends the derived multiplier', () => {
   vi.useFakeTimers({ now: new Date(2026, 8, 16, 12), toFake: ['Date'] });
   renderPage();
   fireEvent.click(screen.getByRole('button', { name: 'More servings' })); // 5 of a recipe making 2
   fireEvent.click(screen.getByRole('button', { name: 'Add to this week' }));
+  fireEvent.click(screen.getByRole('button', { name: /^THU 17/ }));
   vi.useRealTimers();
   expect(mutations.addToWeek).toHaveBeenCalledWith(
-    { recipeId: 'r1', versionId: 'v-original', weekStart: '2026-09-13', multiplier: 2.5 },
+    { recipeId: 'r1', versionId: 'v-original', weekStart: '2026-09-13', multiplier: 2.5, day: 4 },
+    expect.anything(),
+  );
+});
+
+test('picker mode adds straight to the day the plan asked for', () => {
+  renderPage('/recipes/r1?pick=2026-09-20&day=u');
+  fireEvent.click(screen.getByRole('button', { name: 'Add to Unscheduled' }));
+  expect(mutations.addToWeek).toHaveBeenCalledWith(
+    { recipeId: 'r1', versionId: 'v-original', weekStart: '2026-09-20', multiplier: 2, day: null },
     expect.anything(),
   );
 });

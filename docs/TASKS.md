@@ -121,16 +121,16 @@ completes it. Spec references are to `PLAN.md`.
 
 ## P2 — Plan and list
 
-- [ ] **P2-01** Plan screen (§4.5): seven day rows from the user's week
+- [x] **P2-01** Plan screen (§4.5): seven day rows from the user's week
       start (dates as `YYYY-MM-DD` strings, local time, never
       `toISOString`), `plan_days` toggles with notes, Unscheduled bucket, recipe
       cards with servings and version, header counts.
 - [ ] **P2-02** `features/plans/move.ts` + RPC `move_plan_recipe`; dnd-kit
       drag with 250 ms hold; "Move to…" and up/down menu fallback. §10 move
       tests pass; works on a phone without scrolling the page.
-- [ ] **P2-03** Add-to-week flow from library and from a day row's "+"
+- [x] **P2-03** Add-to-week flow from library and from a day row's "+"
       (library in picker mode), with the servings stepper.
-- [ ] **P2-04** Copy last week; active-plan rule for quick-add; "How was
+- [x] **P2-04** Copy last week; active-plan rule for quick-add; "How was
       it?" thumbs on past days.
 - [ ] **P2-05** `lib/ingredients/merge.ts`: scaling, staples flagged,
       optional flag, store assignment, unit merging, purchase hints,

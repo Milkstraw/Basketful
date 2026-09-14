@@ -1,0 +1,168 @@
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
+import { MemoryRouter, Route, Routes, useLocation } from 'react-router';
+import { afterEach, beforeEach, expect, test, vi } from 'vitest';
+import type { Plan, PlanRecipe } from './plan';
+import { PlanPage, PlanRedirect } from './PlanPage';
+
+const mutations = vi.hoisted(() => ({
+  setDay: vi.fn(),
+  copy: vi.fn(),
+  remove: vi.fn(),
+  restore: vi.fn(),
+  update: vi.fn(),
+  rate: vi.fn(),
+}));
+const state = vi.hoisted(() => ({ plan: null as unknown, status: null as string | null }));
+
+vi.mock('./api', () => ({
+  WEEK_NOT_EMPTY: 'BF409',
+  usePlan: () => ({ data: state.plan, isPending: false, isError: false }),
+  usePlanStatus: () => ({ data: state.status, isPending: false, isError: false }),
+  useSetPlanDay: () => ({ mutate: mutations.setDay, isPending: false }),
+  useCopyLastWeek: () => ({ mutate: mutations.copy, isPending: false }),
+  useRemovePlanRecipe: () => ({ mutate: mutations.remove }),
+  useRestorePlanRecipe: () => ({ mutate: mutations.restore }),
+  useUpdatePlanRecipe: () => ({ mutate: mutations.update, isPending: false }),
+  useSetRating: () => ({ mutate: mutations.rate }),
+}));
+vi.mock('@/features/recipes/detailApi', () => ({
+  usePlanDefaults: () => ({ data: { defaultServings: 4, weekStartDow: 0 }, isPending: false }),
+}));
+vi.mock('@/features/auth/AuthProvider', () => ({
+  useHousehold: () => ({ data: { household_id: 'h1', role: 'owner' }, isPending: false }),
+}));
+
+const version = {
+  id: 'v-o',
+  kind: 'original' as const,
+  scope: 'household' as const,
+  scope_user_id: null,
+  title: 'Weeknight Chili',
+  servings: 4,
+  updated_at: '2026-09-01T00:00:00Z',
+};
+const card = (over: Partial<PlanRecipe>): PlanRecipe => ({
+  id: 'pr1',
+  recipe_id: 'r1',
+  version_id: 'v-o',
+  servings_multiplier: 1.5,
+  day: 2,
+  position: 0,
+  recipe: { id: 'r1', tint: 1, rating: null, versions: [version] },
+  ...over,
+});
+
+function Where() {
+  return <p data-testid="where">{useLocation().pathname + useLocation().search}</p>;
+}
+
+function renderAt(path: string) {
+  render(
+    <MemoryRouter initialEntries={[path]}>
+      <Routes>
+        <Route path="/plan" element={<PlanRedirect />} />
+        <Route path="/plan/:weekStart" element={<PlanPage />} />
+        <Route path="*" element={<Where />} />
+      </Routes>
+      <Where />
+    </MemoryRouter>,
+  );
+}
+
+beforeEach(() => {
+  vi.useFakeTimers({ now: new Date(2026, 8, 16, 12), toFake: ['Date'] }); // Wed Sep 16
+  Object.values(mutations).forEach((m) => m.mockReset());
+  state.status = null;
+  state.plan = {
+    id: 'p1',
+    week_start: '2026-09-13',
+    status: 'planning',
+    generated_at: null,
+    days: Array.from({ length: 7 }, (_, day) => ({
+      day,
+      has_meal: day !== 5,
+      note: day === 5 ? 'Eating out' : null,
+    })),
+    recipes: [card({}), card({ id: 'pr2', recipe_id: 'r2', day: null, position: 0 })],
+  } satisfies Plan;
+});
+afterEach(() => {
+  vi.useRealTimers();
+  cleanup();
+});
+
+test('/plan opens this week, or next week once this week is done', () => {
+  renderAt('/plan');
+  expect(screen.getAllByTestId('where').at(-1)!.textContent).toBe('/plan/2026-09-13');
+  cleanup();
+  state.status = 'done';
+  renderAt('/plan');
+  expect(screen.getAllByTestId('where').at(-1)!.textContent).toBe('/plan/2026-09-20');
+});
+
+test('seven day rows from the week start with header counts, off day note, and Unscheduled', () => {
+  renderAt('/plan/2026-09-13');
+  expect(screen.getByText('This week · Sep 13 – 19 · 1 night off')).toBeTruthy();
+  expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('1 dinner planned');
+  const days = within(screen.getByRole('list', { name: 'Days' })).getAllByRole('listitem');
+  expect(days.map((d) => d.getAttribute('aria-label'))).toEqual([
+    'SUN 13',
+    'MON 14',
+    'TUE 15',
+    'WED 16',
+    'THU 17',
+    'FRI 18',
+    'SAT 19',
+  ]);
+  expect(within(days[2]!).getByText('Weeknight Chili')).toBeTruthy();
+  expect(within(days[2]!).getByText('6 servings')).toBeTruthy();
+  expect(within(days[5]!).getByText('Eating out')).toBeTruthy();
+  expect(within(days[5]!).getByRole('switch').getAttribute('aria-checked')).toBe('false');
+  expect(
+    within(screen.getByRole('region', { name: 'Unscheduled' })).getByText('Weeknight Chili'),
+  ).toBeTruthy();
+});
+
+test('toggling a day off sends the day; a passed day asks how it was', () => {
+  renderAt('/plan/2026-09-13');
+  const tuesday = screen.getByRole('listitem', { name: 'TUE 15' });
+  fireEvent.click(within(tuesday).getByRole('switch'));
+  expect(mutations.setDay).toHaveBeenCalledWith(
+    { day: 2, hasMeal: false, note: null },
+    expect.anything(),
+  );
+  fireEvent.click(within(tuesday).getByRole('button', { name: 'Would make again' }));
+  expect(mutations.rate).toHaveBeenCalledWith({ recipeId: 'r1', rating: 'up' }, expect.anything());
+  // Today and Unscheduled cards have no thumbs.
+  expect(
+    within(screen.getByRole('region', { name: 'Unscheduled' })).queryByText('How was it?'),
+  ).toBeNull();
+});
+
+test('a day "+" opens the library in picker mode for that day', () => {
+  renderAt('/plan/2026-09-13');
+  fireEvent.click(screen.getByRole('button', { name: 'Add a recipe to THU 17' }));
+  expect(screen.getAllByTestId('where').at(-1)!.textContent).toBe('/recipes?pick=2026-09-13&day=4');
+});
+
+test('an empty week offers Copy last week', () => {
+  (state.plan as Plan).recipes = [];
+  renderAt('/plan/2026-09-13');
+  fireEvent.click(screen.getByRole('button', { name: 'Copy last week' }));
+  expect(mutations.copy).toHaveBeenCalled();
+});
+
+test('changing servings from the card stores the derived multiplier', () => {
+  renderAt('/plan/2026-09-13');
+  fireEvent.pointerDown(screen.getAllByRole('button', { name: 'Weeknight Chili actions' })[0]!, {
+    button: 0,
+    ctrlKey: false,
+  });
+  fireEvent.click(screen.getByRole('menuitem', { name: 'Servings and version' }));
+  fireEvent.click(screen.getByRole('button', { name: 'More servings' })); // 7 of a recipe making 4
+  fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+  expect(mutations.update).toHaveBeenCalledWith(
+    { id: 'pr1', multiplier: 1.75, versionId: undefined },
+    expect.anything(),
+  );
+});

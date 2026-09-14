@@ -17,6 +17,7 @@ import {
 import { useMemo, useState } from 'react';
 import { Link, useSearchParams } from 'react-router';
 import { TopBar } from '@/app/AppShell';
+import { dayLabel, isDateString } from '@/features/plans/weeks';
 import { EmptyState } from '@/components/EmptyState';
 import { Button } from '@/components/ui/button';
 import {
@@ -88,11 +89,19 @@ function Chip({
   );
 }
 
-function RecipeCard({ recipe, thumb }: { recipe: LibraryRecipe; thumb?: string }) {
+function RecipeCard({
+  recipe,
+  thumb,
+  pick,
+}: {
+  recipe: LibraryRecipe;
+  thumb?: string;
+  pick: string;
+}) {
   const { card, circle } = tint(recipe.tint);
   return (
     <Link
-      to={`/recipes/${recipe.id}`}
+      to={`/recipes/${recipe.id}${pick}`}
       className={cn('flex h-[196px] flex-col justify-between rounded-card p-[18px] pb-4', card)}
     >
       <div className="flex flex-col items-start gap-1.5">
@@ -248,9 +257,19 @@ export function LibraryPage() {
   const [searchOpen, setSearchOpen] = useState(!!state.q);
   const [filtersOpen, setFiltersOpen] = useState(false);
 
+  // Picker mode (P2-03): the plan's "+" opens the library with ?pick=<week>&day=<n|u>;
+  // a card then opens the recipe with the same params so its Add goes to that day.
+  const pickWeek = params.get('pick');
+  const pickDay = params.get('day');
+  const picking = isDateString(pickWeek ?? undefined) && /^([0-6]|u)$/.test(pickDay ?? '');
+  const pickParams = picking ? { pick: pickWeek!, day: pickDay! } : null;
+
   // Filter changes push history so Back undoes them; typing replaces.
-  const update = (patch: Partial<LibraryState>, replace = false) =>
-    setParams(libraryParams({ ...state, ...patch }), { replace });
+  const update = (patch: Partial<LibraryState>, replace = false) => {
+    const next = libraryParams({ ...state, ...patch });
+    if (pickParams) for (const [k, v] of Object.entries(pickParams)) next.set(k, v);
+    setParams(next, { replace });
+  };
 
   const recipes = useMemo(() => library.data ?? [], [library.data]);
   const searchIds = state.q.trim() && search.data ? search.data : null;
@@ -374,7 +393,11 @@ export function LibraryPage() {
 
       <div className="my-5 flex flex-col gap-2">
         <p className="text-eyebrow text-muted">
-          {state.archived ? 'Archived' : 'Recipes'}
+          {picking
+            ? `Pick a recipe for ${pickDay === 'u' ? 'Unscheduled' : Object.values(dayLabel(pickWeek!, Number(pickDay))).join(' ')}`
+            : state.archived
+              ? 'Archived'
+              : 'Recipes'}
           {library.isSuccess && ` · ${shown.length}`}
         </p>
         <h1 className="text-heading">
@@ -496,6 +519,7 @@ export function LibraryPage() {
               <RecipeCard
                 recipe={recipe}
                 thumb={(recipe.imagePath && thumbs.data?.get(recipe.imagePath)) || undefined}
+                pick={pickParams ? `?${new URLSearchParams(pickParams)}` : ''}
               />
             </li>
           ))}

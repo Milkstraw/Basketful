@@ -1,0 +1,157 @@
+// Plan screen data (spec 4.5): one week's plan with its days and recipe
+// cards, and the screen's writes. Multi-table writes are RPCs (0012).
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { supabase } from '@/lib/supabase';
+import type { Plan, PlanRecipe } from './plan';
+
+export const planKey = (householdId: string | undefined, weekStart: string) =>
+  ['plans', householdId, weekStart] as const;
+
+export function usePlan(householdId: string | undefined, weekStart: string) {
+  return useQuery({
+    queryKey: planKey(householdId, weekStart),
+    enabled: !!householdId,
+    queryFn: async (): Promise<Plan | null> => {
+      const { data, error } = await supabase
+        .from('plans')
+        .select(
+          `id, week_start, status, generated_at,
+           days:plan_days(day, has_meal, note),
+           recipes:plan_recipes(id, recipe_id, version_id, servings_multiplier, day, position,
+             recipe:recipes(id, tint, rating,
+               versions:recipe_versions(id, kind, scope, scope_user_id, title, servings, updated_at)))`,
+        )
+        .eq('household_id', householdId!)
+        .eq('week_start', weekStart)
+        .maybeSingle();
+      if (error) throw error;
+      return data as unknown as Plan | null;
+    },
+  });
+}
+
+/** This week's plan status alone, for the active-plan rule. */
+export function usePlanStatus(householdId: string | undefined, weekStart: string) {
+  return useQuery({
+    queryKey: ['plans', householdId, weekStart, 'status'],
+    enabled: !!householdId,
+    queryFn: async () => {
+      const { data, error } = await supabase
+        .from('plans')
+        .select('status')
+        .eq('household_id', householdId!)
+        .eq('week_start', weekStart)
+        .maybeSingle();
+      if (error) throw error;
+      return data?.status ?? null;
+    },
+  });
+}
+
+function useInvalidatePlans() {
+  const queryClient = useQueryClient();
+  return () => queryClient.invalidateQueries({ queryKey: ['plans'] });
+}
+
+export function useSetPlanDay(householdId: string | undefined, weekStart: string) {
+  const invalidate = useInvalidatePlans();
+  return useMutation({
+    mutationFn: async (args: { day: number; hasMeal: boolean; note: string | null }) => {
+      const { error } = await supabase.rpc('set_plan_day', {
+        p_household_id: householdId!,
+        p_week_start: weekStart,
+        p_day: args.day,
+        p_has_meal: args.hasMeal,
+        p_note: args.note ?? '',
+      });
+      if (error) throw error;
+    },
+    onSettled: invalidate,
+  });
+}
+
+/** Error code copy_last_week raises when the week already has recipes or items. */
+export const WEEK_NOT_EMPTY = 'BF409';
+
+export function useCopyLastWeek(householdId: string | undefined, weekStart: string) {
+  const invalidate = useInvalidatePlans();
+  return useMutation({
+    mutationFn: async () => {
+      const { error } = await supabase.rpc('copy_last_week', {
+        p_household_id: householdId!,
+        p_week_start: weekStart,
+      });
+      if (error) throw error;
+    },
+    onSettled: invalidate,
+  });
+}
+
+export function useUpdatePlanRecipe() {
+  const invalidate = useInvalidatePlans();
+  return useMutation({
+    mutationFn: async (args: { id: string; multiplier?: number; versionId?: string }) => {
+      const { error } = await supabase
+        .from('plan_recipes')
+        .update({
+          ...(args.multiplier !== undefined ? { servings_multiplier: args.multiplier } : {}),
+          ...(args.versionId !== undefined ? { version_id: args.versionId } : {}),
+        })
+        .eq('id', args.id);
+      if (error) throw error;
+    },
+    onSettled: invalidate,
+  });
+}
+
+export function useRemovePlanRecipe() {
+  const invalidate = useInvalidatePlans();
+  return useMutation({
+    mutationFn: async (id: string) => {
+      const { error } = await supabase.from('plan_recipes').delete().eq('id', id);
+      if (error) throw error;
+    },
+    onSettled: invalidate,
+  });
+}
+
+/** Undo for a removal: the same row back, same id, day, and position. */
+export function useRestorePlanRecipe() {
+  const invalidate = useInvalidatePlans();
+  return useMutation({
+    mutationFn: async ({ planId, recipe }: { planId: string; recipe: PlanRecipe }) => {
+      const { error } = await supabase.from('plan_recipes').insert({
+        id: recipe.id,
+        plan_id: planId,
+        recipe_id: recipe.recipe_id,
+        version_id: recipe.version_id,
+        servings_multiplier: recipe.servings_multiplier,
+        day: recipe.day,
+        position: recipe.position,
+      });
+      if (error) throw error;
+    },
+    onSettled: invalidate,
+  });
+}
+
+/** "How was it?" (4.5): household-level rating on the recipe; tapping the same thumb clears it. */
+export function useSetRating() {
+  const invalidate = useInvalidatePlans();
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async ({
+      recipeId,
+      rating,
+    }: {
+      recipeId: string;
+      rating: 'up' | 'down' | null;
+    }) => {
+      const { error } = await supabase.from('recipes').update({ rating }).eq('id', recipeId);
+      if (error) throw error;
+    },
+    onSettled: async () => {
+      await Promise.all([invalidate(), queryClient.invalidateQueries({ queryKey: ['recipes'] })]);
+    },
+  });
+}
