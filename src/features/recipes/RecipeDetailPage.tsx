@@ -5,11 +5,13 @@
 import {
   Archive,
   ArchiveRestore,
+  Check,
   Clock,
   ExternalLink,
   ImageOff,
   Minus,
   MoreHorizontal,
+  Palette,
   Pencil,
   Plus,
   Sparkles,
@@ -38,6 +40,13 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
+import {
+  Sheet,
+  SheetContent,
+  SheetDescription,
+  SheetHeader,
+  SheetTitle,
+} from '@/components/ui/sheet';
 import { Skeleton } from '@/components/ui/skeleton';
 import { useHousehold, useSession } from '@/features/auth/AuthProvider';
 import type { TagDef } from '@/features/tagging/detect';
@@ -55,6 +64,7 @@ import {
   useRecipe,
   useRedetectTags,
   useSetArchived,
+  useSetTint,
   useSetViewPref,
   useViewPref,
   recipeKey,
@@ -63,6 +73,7 @@ import {
 } from './detailApi';
 import { copyRecipeImage, useSignedImageUrl } from './images';
 import { useSetFavorite } from './libraryApi';
+import { TINTS } from './tints';
 import { pickVersion, versionLabel } from './versions';
 
 const TAG_TINT: Record<TagDef['family'], string> = {
@@ -242,6 +253,8 @@ export function RecipeDetailPage() {
   const addToWeek = useAddToWeek();
   const deleteVariant = useDeleteVariant(id);
   const setFavorite = useSetFavorite(id);
+  const setTint = useSetTint(id);
+  const [colorOpen, setColorOpen] = useState(false);
   const [wanted, setWanted] = useState<number | null>(null);
   const [confirmDelete, setConfirmDelete] = useState(false);
 
@@ -418,6 +431,9 @@ export function RecipeDetailPage() {
                   {data.is_favorite ? <StarOff /> : <Star />}
                   {data.is_favorite ? 'Remove from favorites' : 'Add to favorites'}
                 </DropdownMenuItem>
+                <DropdownMenuItem onSelect={() => setColorOpen(true)}>
+                  <Palette /> Card color
+                </DropdownMenuItem>
                 <DropdownMenuItem onSelect={() => archive(!data.is_archived)}>
                   {data.is_archived ? <ArchiveRestore /> : <Archive />}
                   {data.is_archived ? 'Unarchive' : 'Archive'}
@@ -432,6 +448,50 @@ export function RecipeDetailPage() {
           </>
         }
       />
+
+      <Sheet open={colorOpen} onOpenChange={setColorOpen}>
+        <SheetContent>
+          <SheetHeader className="p-0">
+            <SheetTitle>Card color</SheetTitle>
+            <SheetDescription>The color of this recipe's card in the library.</SheetDescription>
+          </SheetHeader>
+          <div role="radiogroup" aria-label="Card color" className="grid grid-cols-3 gap-3">
+            {TINTS.map((t, index) => {
+              const selected = data.tint === index;
+              return (
+                <button
+                  key={t.name}
+                  type="button"
+                  role="radio"
+                  aria-checked={selected}
+                  disabled={setTint.isPending}
+                  onClick={() =>
+                    setTint.mutate(index, {
+                      onSuccess: () => setColorOpen(false),
+                      onError: (error) => {
+                        reportError(error, { action: 'set card color' });
+                        toast.error('Could not change the color. Try again.');
+                      },
+                    })
+                  }
+                  className={cn(
+                    'flex h-20 flex-col items-start justify-between rounded-[18px] p-3 text-left text-[14px] font-medium',
+                    t.card,
+                    selected && 'ring-3 ring-ink',
+                  )}
+                >
+                  {t.name}
+                  <span
+                    className={cn('grid size-7 place-items-center self-end rounded-full', t.circle)}
+                  >
+                    {selected && <Check className="size-4" />}
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+        </SheetContent>
+      </Sheet>
 
       {/* Spec 12: "Delete our version" is one of the two actions that confirm with a dialog. */}
       <Dialog open={confirmDelete} onOpenChange={setConfirmDelete}>

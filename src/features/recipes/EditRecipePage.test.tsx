@@ -80,6 +80,7 @@ function recipe(versions: DetailVersion[], over: Partial<RecipeDetail> = {}): Re
     import_snapshot: null,
     is_archived: false,
     is_favorite: false,
+    tint: 0,
     cooked_count: 0,
     last_cooked_at: null,
     versions,

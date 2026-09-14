@@ -211,7 +211,7 @@ builder never edits the schema through the dashboard.
 |---|---|---|
 | Cuisine | American, Southern, Cajun, BBQ, Mexican, Italian, Mediterranean, Chinese, Japanese, Thai, Korean, Vietnamese, Indian, Middle Eastern, Other | OR within family |
 | Dish type | Burger, Tacos, Pizza, Grill, Soup, Salad, Pasta, Sandwich, Bowl, Sheet pan, Casserole, Stir-fry, Slow cooker, Instant Pot, Breakfast, Dessert, Side, Snack | OR within family |
-| Protein | Beef, Chicken, Pork, Seafood, Turkey, Lamb, Vegetarian | OR within family |
+| Protein | Beef, Chicken, Pork, Seafood, Turkey, Lamb | OR within family |
 | Diet | Dairy-free, Gluten-free, Vegan, Vegetarian, Nut-free, Low-carb | AND within family (each is a constraint) |
 | Ingredient | free text, e.g. "chicken thigh" | "contains" or "excludes"; matches normalized ingredient names of the active version |
 | Flags | Favorites only, Never cooked, Archived | AND |
@@ -320,7 +320,8 @@ re-adds a tag the user removed (that is what `is_suppressed` records).
      "ground beef", "steak", "chuck", "brisket", "short rib"; pork: "pork",
      "bacon", "ham", "sausage", "prosciutto"; seafood: "shrimp", "salmon",
      "cod", "tuna", "crab", ...). Multiple proteins → multiple tags.
-     "Vegetarian" protein tag is applied only when no protein dictionary hits.
+     Vegetarian (one tag, in Diet; merged from a Protein duplicate in
+     migration 0011) is applied only when no protein dictionary hits.
    - Diet tags are derived by **absence**: dairy-free when no ingredient hits
      the dairy dictionary (milk, butter, cheese, cream, yogurt, ghee, whey,
      half-and-half, sour cream, plus cheese names: parmesan, cheddar,

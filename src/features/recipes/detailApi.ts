@@ -39,6 +39,7 @@ export interface RecipeDetail {
   import_snapshot: Json | null;
   is_archived: boolean;
   is_favorite: boolean;
+  tint: number;
   cooked_count: number;
   last_cooked_at: string | null;
   versions: DetailVersion[];
@@ -55,7 +56,7 @@ export function useRecipe(id: string) {
         .from('recipes')
         .select(
           `id, household_id, source_url, source_domain, image_path, image_source_url,
-           import_snapshot, is_archived, is_favorite, cooked_count, last_cooked_at,
+           import_snapshot, is_archived, is_favorite, tint, cooked_count, last_cooked_at,
            versions:recipe_versions(id, kind, scope, scope_user_id, title, servings,
              prep_minutes, cook_minutes, instructions, notes, is_locked, created_by, updated_at),
            tags:recipe_tags(tag_id, source, is_suppressed, tag:tags(id, family, slug, label))`,
@@ -140,6 +141,18 @@ export function useSetViewPref(recipeId: string) {
       queryClient.setQueryData(['recipe_view_prefs', recipeId], versionId);
     },
     onSettled: () => queryClient.invalidateQueries({ queryKey: ['recipe_view_prefs', recipeId] }),
+  });
+}
+
+/** Card colour (spec 12: assigned on create, editable). */
+export function useSetTint(recipeId: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (tint: number) => {
+      const { error } = await supabase.from('recipes').update({ tint }).eq('id', recipeId);
+      if (error) throw error;
+    },
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['recipes'] }),
   });
 }
 

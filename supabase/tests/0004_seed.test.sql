@@ -20,7 +20,7 @@ select is(
 );
 select results_eq(
   $$ select family, count(*) from public.tags where household_id is null group by family order by family $$,
-  $$ values ('cuisine', 15::bigint), ('diet', 6::bigint), ('dish_type', 18::bigint), ('protein', 7::bigint) $$,
+  $$ values ('cuisine', 15::bigint), ('diet', 6::bigint), ('dish_type', 18::bigint), ('protein', 6::bigint) $$,
   'global tag vocabulary has every family from spec 4.1'
 );
 select ok(

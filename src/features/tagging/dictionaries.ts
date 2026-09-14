@@ -256,5 +256,5 @@ export const NUTS: Dictionary = {
 export const SCHEMA_DIETS: Record<string, string> = {
   GlutenFreeDiet: 'gluten-free',
   VeganDiet: 'vegan',
-  VegetarianDiet: 'vegetarian-diet',
+  VegetarianDiet: 'vegetarian',
 };

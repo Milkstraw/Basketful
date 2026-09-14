@@ -12,6 +12,7 @@ const mutations = vi.hoisted(() => ({
   redetect: vi.fn(),
   addToWeek: vi.fn(),
   deleteVariant: vi.fn(),
+  setTint: vi.fn(),
 }));
 const state = vi.hoisted(() => ({
   recipe: null as unknown,
@@ -30,6 +31,7 @@ vi.mock('./detailApi', () => ({
   useRedetectTags: () => ({ mutate: mutations.redetect, isPending: false }),
   useAddToWeek: () => ({ mutate: mutations.addToWeek, isPending: false }),
   useDeleteVariant: () => ({ mutate: mutations.deleteVariant, isPending: false }),
+  useSetTint: () => ({ mutate: mutations.setTint, isPending: false }),
 }));
 vi.mock('./api', () => ({ useTagVocabulary: () => ({ data: [] }) }));
 vi.mock('./images', () => ({
@@ -86,6 +88,7 @@ beforeEach(() => {
     import_snapshot: null,
     is_archived: false,
     is_favorite: false,
+    tint: 0,
     cooked_count: 6,
     last_cooked_at: '2026-08-30T18:00:00Z',
     versions: [version({})],
@@ -298,4 +301,29 @@ test('Delete our version asks first, and only exists on a variant', async () => 
     within(await screen.findByRole('dialog')).getByRole('button', { name: 'Delete' }),
   );
   expect(mutations.deleteVariant).toHaveBeenCalledWith('v-ours', expect.anything());
+});
+
+test('Card color: the sheet shows the six colors with the current one checked, and saves a tap', async () => {
+  (state.recipe as RecipeDetail).tint = 2;
+  renderPage();
+  fireEvent.pointerDown(screen.getByRole('button', { name: 'More actions' }), {
+    button: 0,
+    ctrlKey: false,
+  });
+  fireEvent.click(await screen.findByRole('menuitem', { name: 'Card color' }));
+  const group = await screen.findByRole('radiogroup', { name: 'Card color' });
+  const swatches = within(group).getAllByRole('radio');
+  expect(swatches.map((s) => s.textContent)).toEqual([
+    'Lavender',
+    'Yellow',
+    'Sage',
+    'Blush',
+    'Lilac',
+    'Coral',
+  ]);
+  expect(within(group).getByRole('radio', { name: 'Sage' }).getAttribute('aria-checked')).toBe(
+    'true',
+  );
+  fireEvent.click(within(group).getByRole('radio', { name: 'Coral' }));
+  expect(mutations.setTint).toHaveBeenCalledWith(5, expect.anything());
 });

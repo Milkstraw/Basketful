@@ -52,16 +52,7 @@ import {
   type TagFamily,
 } from './library';
 import { useLibrary, useSearchIds, useSignedImageUrls } from './libraryApi';
-
-// Spec 12: recipe card tints and their darker arrow circles, in palette order.
-const TINTS = [
-  ['bg-card-lavender', 'bg-card-lavender-circle'],
-  ['bg-card-yellow', 'bg-card-yellow-circle'],
-  ['bg-card-sage', 'bg-card-sage-circle'],
-  ['bg-card-blush', 'bg-card-blush-circle'],
-  ['bg-card-lilac', 'bg-card-lilac-circle'],
-  ['bg-card-coral', 'bg-card-coral-circle'],
-] as const;
+import { tint } from './tints';
 
 const FAMILY_LABEL: Record<TagFamily, string> = {
   cuisine: 'Cuisine',
@@ -98,11 +89,11 @@ function Chip({
 }
 
 function RecipeCard({ recipe, thumb }: { recipe: LibraryRecipe; thumb?: string }) {
-  const [tint, circle] = TINTS[recipe.tint % TINTS.length]!;
+  const { card, circle } = tint(recipe.tint);
   return (
     <Link
       to={`/recipes/${recipe.id}`}
-      className={cn('flex h-[196px] flex-col justify-between rounded-card p-[18px] pb-4', tint)}
+      className={cn('flex h-[196px] flex-col justify-between rounded-card p-[18px] pb-4', card)}
     >
       <div className="flex flex-col items-start gap-1.5">
         <h2 className="line-clamp-3 text-[16px] leading-[1.2] font-semibold">{recipe.title}</h2>
