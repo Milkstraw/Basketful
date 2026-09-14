@@ -951,9 +951,19 @@ Mobile first at 390 px wide; the layout must also be usable at desktop width
 - Photo upload from the phone for manual recipes and to replace an imported
   image.
 - Cook mode (screen 9), "How was it?" ratings, "Would make again" filter.
+- Curated Basketful recipes: global `recipes` rows (`household_id` null,
+  like global seed tags), readable by every signed-in user and writable by
+  no one, loaded by a seed migration. They show in the library under a
+  "Basketful" filter. "Add to our library" copies one into the household as
+  a normal recipe via `save_recipe_version`; the copy is not linked back, so
+  versions and RLS stay household-only. Curated content is written for
+  Basketful or links to its source; imported recipes from other sites are
+  never redistributed.
 
 **LATER**: bookmarklet import, more than one meal slot per day,
-photo-to-text, nutrition, per-user variants UI, a third store.
+photo-to-text, nutrition, per-user variants UI, a third store, a shared or
+community recipe library across households (needs public sign-up, per-user
+variants, and moderation first).
 
 ---
 
