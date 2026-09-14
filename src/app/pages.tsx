@@ -1,7 +1,5 @@
 // P0-05 placeholder pages: each tab renders its top bar and empty state.
 // Real screens replace these in phases 1 through 4.
-import { ShoppingBasket } from 'lucide-react';
-import { EmptyState } from '@/components/EmptyState';
 import { ExportSection } from '@/features/settings/ExportSection';
 import { TopBar } from './AppShell';
 
@@ -11,20 +9,6 @@ function Heading({ eyebrow, children }: { eyebrow: string; children: React.React
       <p className="text-eyebrow text-muted">{eyebrow}</p>
       <h1 className="text-heading">{children}</h1>
     </div>
-  );
-}
-
-export function ShopPage() {
-  return (
-    <>
-      <TopBar />
-      <Heading eyebrow="Shopping">
-        Your <b className="font-bold">list</b>
-      </Heading>
-      <EmptyState icon={<ShoppingBasket />}>
-        Nothing to buy yet. Add recipes to the plan and the list fills itself.
-      </EmptyState>
-    </>
   );
 }
 

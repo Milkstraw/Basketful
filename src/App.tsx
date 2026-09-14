@@ -11,8 +11,10 @@ import { LibraryPage } from '@/features/recipes/LibraryPage';
 import { RecipeDetailPage } from '@/features/recipes/RecipeDetailPage';
 import { AppShell } from './app/AppShell';
 import { ErrorBoundary } from './app/ErrorBoundary';
+import { ItemSourcesPage } from '@/features/plans/ItemSourcesPage';
 import { PlanPage, PlanRedirect } from '@/features/plans/PlanPage';
-import { SettingsPage, ShopPage } from './app/pages';
+import { ShopRedirect, ShoppingPage } from '@/features/plans/ShoppingPage';
+import { SettingsPage } from './app/pages';
 import { reportError } from './lib/report';
 
 // Every failed query and mutation in the app reports from here, so a feature
@@ -47,7 +49,12 @@ export function App() {
                     <Route path="/recipes/:id/edit" element={<EditRecipePage />} />
                     <Route path="/plan" element={<PlanRedirect />} />
                     <Route path="/plan/:weekStart" element={<PlanPage />} />
-                    <Route path="/shop" element={<ShopPage />} />
+                    <Route path="/plan/:weekStart/shop" element={<ShoppingPage />} />
+                    <Route
+                      path="/plan/:weekStart/shop/item/:itemId"
+                      element={<ItemSourcesPage />}
+                    />
+                    <Route path="/shop" element={<ShopRedirect />} />
                     <Route path="/settings" element={<SettingsPage />} />
                   </Route>
                 </Route>

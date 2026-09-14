@@ -3,7 +3,6 @@ import { MemoryRouter, Route, Routes } from 'react-router';
 import { expect, test } from 'vitest';
 import { App } from './App';
 import { AppShell } from './app/AppShell';
-import { ShopPage } from './app/pages';
 
 test('signed out, the app shows only the Google sign-in', async () => {
   render(<App />);
@@ -16,7 +15,7 @@ test('the shell renders the four tabs with the current one marked', () => {
     <MemoryRouter initialEntries={['/shop']}>
       <Routes>
         <Route element={<AppShell />}>
-          <Route path="/shop" element={<ShopPage />} />
+          <Route path="/shop" element={<h1>Your list</h1>} />
         </Route>
       </Routes>
     </MemoryRouter>,

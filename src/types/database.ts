@@ -797,6 +797,10 @@ export type Database = {
           version_updated_at: string;
         }[];
       };
+      set_item_placement: {
+        Args: { p_category: string; p_item_id: string; p_store_id: string };
+        Returns: undefined;
+      };
       set_plan_day: {
         Args: {
           p_day: number;
