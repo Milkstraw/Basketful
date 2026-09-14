@@ -66,7 +66,7 @@ function urlArea(url: string): number | null {
   const hint =
     /[?&](?:fit|resize)=(\d+)(?:%2C|,|x)(\d+)/i.exec(url) ??
     /[-_](\d{2,5})x(\d{2,5})\.(?:jpe?g|png|webp|avif)/i.exec(url) ??
-    /w_(\d+),h_(\d+)/i.exec(url);
+    /\bw_(\d+),h_(\d+)/i.exec(url);
   return hint ? Number(hint[1]) * Number(hint[2]) : null;
 }
 

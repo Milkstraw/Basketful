@@ -136,6 +136,15 @@ describe('spec section 10', () => {
         PAGE,
       ),
     ).toBe('https://cdn.example.com/p-1200x800.jpg');
+    expect(
+      pickImage(
+        [
+          'https://cdn.example.com/upload/w_300,h_200/p.jpg',
+          'https://cdn.example.com/upload/w_1600,h_900/p.jpg',
+        ],
+        PAGE,
+      ),
+    ).toBe('https://cdn.example.com/upload/w_1600,h_900/p.jpg');
     expect(pickImage(undefined, PAGE)).toBeNull();
     expect(pickImage('javascript:alert(1)', PAGE)).toBeNull();
   });
