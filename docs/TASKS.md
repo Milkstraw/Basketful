@@ -100,7 +100,7 @@ completes it. Spec references are to `PLAN.md`.
       `lib/images/resize.ts` (canvas resize to 1600 px, JPEG 0.82) and the
       client upload that sets `image_path`. No `sharp`. Non-fatal failure
       path. §10 tests pass.
-- [ ] **P1-11** Import preview screen: URL box, fetch, editable preview,
+- [x] **P1-11** Import preview screen: URL box, fetch, editable preview,
       image swap, dedupe flow ("open existing" / "re-import"), save.
 - [ ] **P1-12** Recipe detail (§4.3): version switcher, servings stepper
       (default 4), tags, ingredients by section, steps, source link icon

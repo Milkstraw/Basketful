@@ -58,6 +58,29 @@ export interface NewRecipe {
   notes: string | null;
   ingredients: IngredientRow[];
   tags: TagRow[];
+  /** Set for an imported recipe: source_url, snapshot, and the rest (spec 3). */
+  importFields?: ImportFields;
+}
+
+export interface ImportFields {
+  source_url: string;
+  source_url_normalized: string | null;
+  source_domain: string | null;
+  image_source_url: string | null;
+  import_snapshot: Json;
+  imported_at: string;
+}
+
+/** save_recipe_version's p_version from form values. */
+export function versionPayload(recipe: Omit<NewRecipe, 'householdId' | 'importFields'>) {
+  return {
+    title: recipe.title,
+    servings: recipe.servings,
+    prep_minutes: recipe.prepMinutes,
+    cook_minutes: recipe.cookMinutes,
+    instructions: recipe.instructions as unknown as Json,
+    notes: recipe.notes,
+  };
 }
 
 // One RPC call: recipe, original version, ingredients, and tags together.
@@ -68,14 +91,8 @@ export function useCreateRecipe() {
       const { data, error } = await supabase.rpc('save_recipe_version', {
         p_kind: 'original',
         p_household_id: recipe.householdId,
-        p_version: {
-          title: recipe.title,
-          servings: recipe.servings,
-          prep_minutes: recipe.prepMinutes,
-          cook_minutes: recipe.cookMinutes,
-          instructions: recipe.instructions as unknown as Json,
-          notes: recipe.notes,
-        },
+        p_version: versionPayload(recipe),
+        ...(recipe.importFields ? { p_recipe: recipe.importFields as unknown as Json } : {}),
         p_ingredients: recipe.ingredients as unknown as Json,
         p_tags: recipe.tags as unknown as Json,
       });

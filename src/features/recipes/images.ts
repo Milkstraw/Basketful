@@ -4,6 +4,7 @@
 import { resizeToJpeg } from '@/lib/images/resize';
 import { reportError } from '@/lib/report';
 import { supabase } from '@/lib/supabase';
+import { postFunction } from './importApi';
 
 export const RECIPE_IMAGES_BUCKET = 'recipe-images';
 
@@ -25,22 +26,7 @@ export async function copyRecipeImage({
   imageUrl,
 }: CopyImageInput): Promise<string | null> {
   try {
-    const { data } = await supabase.auth.getSession();
-    const token = data.session?.access_token;
-    if (!token) throw new Error('Not signed in');
-
-    const res = await fetch('/.netlify/functions/fetch-image', {
-      method: 'POST',
-      headers: { authorization: `Bearer ${token}`, 'content-type': 'application/json' },
-      body: JSON.stringify({ url: imageUrl }),
-    });
-    if (!res.ok) {
-      const detail = (await res.json().catch(() => ({}))) as { error?: string; status?: number };
-      throw new Error(
-        `fetch-image ${res.status} ${detail.error ?? ''}${detail.status ? ` (site ${detail.status})` : ''}`.trim(),
-      );
-    }
-
+    const res = await postFunction('fetch-image', { url: imageUrl });
     const jpeg = await resizeToJpeg(await res.blob());
     const path = recipeImagePath(householdId, recipeId);
     // upsert: Re-import and Retry overwrite the same object.
