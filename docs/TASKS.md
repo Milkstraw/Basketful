@@ -114,7 +114,7 @@ completes it. Spec references are to `PLAN.md`.
       `search_text`, six filter families with URL-backed state, sort menu,
       chips row, favorites, archived toggle.
 - [x] **P1-15** Custom tags in the "Other" family from the edit screen.
-- [ ] **P1-16** Export everything as JSON (images come in P3).
+- [x] **P1-16** Export everything as JSON (images come in P3).
 - [ ] **P1-17** Playwright smoke: sign in → import URL → save → appears in
       library with tags; edit → save as our version → switcher shows both →
       filter finds it.
