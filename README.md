@@ -35,6 +35,7 @@ the Supabase project awake. Nothing in the plan costs money.
    | `VITE_SUPABASE_ANON_KEY` | Builds |
    | `SUPABASE_URL` | Functions |
    | `SUPABASE_SERVICE_ROLE_KEY` | Functions, secret |
+   | `VITE_SENTRY_DSN` | Builds, optional |
 
 4. Apply the migrations to the hosted project:
 
@@ -47,14 +48,17 @@ the Supabase project awake. Nothing in the plan costs money.
    Copy their user ids from Authentication → Users into
    `supabase/migrations/0005_household_members.sql` and push again.
    Until then a signed-in user sees "You're not part of a household yet".
-6. Optional: a Sentry project. Without one, errors go to the browser
-   console and Netlify function logs, tagged with the commit SHA.
+6. Optional: a Sentry project. Copy its DSN into `VITE_SENTRY_DSN` and the
+   browser starts grouping errors into issues, tagged with the commit SHA.
+   Without one, errors go to the browser console and Netlify function logs
+   as one JSON line each, carrying the same release tag. Functions log to
+   Netlify either way; secrets are stripped before anything is written.
 
 ## Develop
 
 ```
 npm install
-cp .env.example .env      # fill in the four Supabase values
+cp .env.example .env      # fill in the four Supabase values; the DSN is optional
 npm run dev               # Vite on http://localhost:5173
 ```
 

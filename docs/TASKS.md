@@ -61,6 +61,11 @@ completes it. Spec references are to `PLAN.md`.
       shows in the function log.
 - [x] **P0-12** Sentry (or console fallback) wired into the app and both
       functions, release tagged by commit SHA.
+- [x] **P0-12a** Error reporting hardened: one structured JSON line per
+      error with secrets redacted, `@sentry/react` loaded lazily when
+      `VITE_SENTRY_DSN` is set, and reporting wired into the TanStack Query
+      and mutation caches, the auth calls, and keepalive. Done when a thrown
+      error produces one redacted JSON line carrying the release tag.
 - [x] **P0-13** `README.md` setup steps verified by a fresh clone.
 
 ## P1 — Recipes

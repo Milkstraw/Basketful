@@ -1,5 +1,5 @@
 import { lazy, Suspense } from 'react';
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { MutationCache, QueryCache, QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router';
 import { Toaster } from '@/components/ui/sonner';
 import { AuthGate } from '@/features/auth/AuthGate';
@@ -7,8 +7,20 @@ import { AuthProvider } from '@/features/auth/AuthProvider';
 import { AppShell } from './app/AppShell';
 import { ErrorBoundary } from './app/ErrorBoundary';
 import { PlanPage, RecipesPage, SettingsPage, ShopPage } from './app/pages';
+import { reportError } from './lib/report';
 
-const queryClient = new QueryClient();
+// Every failed query and mutation in the app reports from here, so a feature
+// never has to remember to log. TanStack still hands the error to the caller
+// for whatever the UI shows (spec 12: inline banner with retry).
+const queryClient = new QueryClient({
+  queryCache: new QueryCache({
+    onError: (error, query) => reportError(error, { scope: 'query', queryKey: query.queryKey }),
+  }),
+  mutationCache: new MutationCache({
+    onError: (error, _variables, _context, mutation) =>
+      reportError(error, { scope: 'mutation', mutationKey: mutation.options.mutationKey }),
+  }),
+});
 const TokensPage = import.meta.env.DEV ? lazy(() => import('./app/TokensPage')) : () => null;
 
 export function App() {

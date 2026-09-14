@@ -2,6 +2,7 @@ import { createContext, useContext, useEffect, useState, type ReactNode } from '
 import { useQuery } from '@tanstack/react-query';
 import type { Session } from '@supabase/supabase-js';
 import { supabase } from '@/lib/supabase';
+import { reportError } from '@/lib/report';
 
 // undefined = still reading storage; null = signed out.
 const SessionContext = createContext<Session | null | undefined>(undefined);
@@ -9,7 +10,18 @@ const SessionContext = createContext<Session | null | undefined>(undefined);
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [session, setSession] = useState<Session | null | undefined>(undefined);
   useEffect(() => {
-    supabase.auth.getSession().then(({ data }) => setSession(data.session));
+    supabase.auth
+      .getSession()
+      .then(({ data, error }) => {
+        // A read failure is signed-out as far as the UI goes, but it is not the
+        // same thing, so it has to reach the log rather than look like a sign-out.
+        if (error) reportError(error, { scope: 'auth.getSession' });
+        setSession(data.session);
+      })
+      .catch((error: unknown) => {
+        reportError(error, { scope: 'auth.getSession' });
+        setSession(null);
+      });
     const { data } = supabase.auth.onAuthStateChange((_event, next) => setSession(next));
     return () => data.subscription.unsubscribe();
   }, []);
@@ -39,13 +51,17 @@ export function useHousehold() {
   });
 }
 
-export function signInWithGoogle() {
-  return supabase.auth.signInWithOAuth({
+export async function signInWithGoogle() {
+  const { data, error } = await supabase.auth.signInWithOAuth({
     provider: 'google',
     options: { redirectTo: window.location.origin },
   });
+  if (error) reportError(error, { scope: 'auth.signInWithGoogle' });
+  return { data, error };
 }
 
-export function signOut() {
-  return supabase.auth.signOut();
+export async function signOut() {
+  const { error } = await supabase.auth.signOut();
+  if (error) reportError(error, { scope: 'auth.signOut' });
+  return { error };
 }
