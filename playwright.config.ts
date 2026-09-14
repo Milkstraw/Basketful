@@ -1,6 +1,7 @@
 import { defineConfig, devices } from '@playwright/test';
 
-// Runs against BASE_URL (a deploy preview) or a local dev server.
+// Runs against BASE_URL, or the dev server on the local Supabase stack
+// (`npx supabase start` first), which has the test sign-in.
 const baseURL = process.env.BASE_URL ?? 'http://localhost:5173';
 
 export default defineConfig({
@@ -9,5 +10,5 @@ export default defineConfig({
   projects: [{ name: 'mobile', use: { ...devices['iPhone 13'] } }],
   webServer: process.env.BASE_URL
     ? undefined
-    : { command: 'npm run dev', url: baseURL, reuseExistingServer: true },
+    : { command: 'npm run dev:local', url: baseURL, reuseExistingServer: true },
 });
