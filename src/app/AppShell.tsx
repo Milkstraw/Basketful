@@ -7,6 +7,7 @@ import { ArrowLeft, BookOpen, CalendarDays, Settings, ShoppingBasket } from 'luc
 import { NavLink, Outlet, useNavigate } from 'react-router';
 import { Button } from '@/components/ui/button';
 import { LogoMark } from '@/components/LogoMark';
+import { OfflineBanner } from '@/components/OfflineBanner';
 
 const tabs = [
   { to: '/recipes', label: 'Recipes', Icon: BookOpen },
@@ -56,6 +57,7 @@ export function AppShell() {
     <>
       <div className="md:pl-[104px]">
         <main className="mx-auto max-w-[720px] px-6 pt-4 pb-[calc(112px+env(safe-area-inset-bottom))] md:px-8 md:pb-8">
+          <OfflineBanner />
           <Outlet />
         </main>
       </div>

@@ -156,7 +156,7 @@ completes it. Spec references are to `PLAN.md`.
 
 ## P3 — Polish
 
-- [ ] **P3-01** PWA manifest with the basket icon at 512 and 192 px,
+- [x] **P3-01** PWA manifest with the basket icon at 512 and 192 px,
       service worker for the app shell, install prompt copy. The manifest
       itself, its `scope`, and the iOS meta tags landed early, because
       without them iOS opened non-entry routes in a browser view; the
@@ -171,8 +171,8 @@ completes it. Spec references are to `PLAN.md`.
 - [ ] **P3-05** "What's different" side-by-side for variants.
 - [ ] **P3-06** Export includes images as a zip; import restores into an
       empty household.
-- [ ] **P3-07** Dark mode values derived per §12 and contrast-checked.
-- [ ] **P3-08** Empty, loading, error, and offline states audited on every
+- [x] **P3-07** Dark mode values derived per §12 and contrast-checked.
+- [x] **P3-08** Empty, loading, error, and offline states audited on every
       list screen per §12.
 - [ ] **P3-09** Curated Basketful recipes (§8 Phase 3): migration allowing
       `recipes.household_id` null for global rows, with a read-only RLS
