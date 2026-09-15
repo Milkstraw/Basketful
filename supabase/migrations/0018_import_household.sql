@@ -116,8 +116,9 @@ begin
   end if;
   v_counts := v_counts || jsonb_build_object('stores', jsonb_array_length(p_data -> 'stores'));
 
+  -- Household tags live in 'other' (tags_insert policy); the file does not get to say otherwise.
   insert into public.tags (id, household_id, family, slug, label, synonyms, created_at, updated_at)
-  select (v_tag_map ->> (x ->> 'id'))::uuid, p_household_id, coalesce(x ->> 'family', 'other'),
+  select (v_tag_map ->> (x ->> 'id'))::uuid, p_household_id, 'other',
     x ->> 'slug', x ->> 'label', array(select jsonb_array_elements_text(coalesce(x -> 'synonyms', '[]'))),
     coalesce((x ->> 'created_at')::timestamptz, now()), coalesce((x ->> 'updated_at')::timestamptz, now())
   from jsonb_array_elements(p_data -> 'tags') x;
