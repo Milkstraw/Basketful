@@ -1,10 +1,13 @@
 // Spec 4.3 / screen 4: recipe detail at /recipes/:id?version=. Image, title
 // with the source link, version switcher, servings stepper that scales the
 // ingredients, times, tags, ingredients and steps by section, notes, cooked
-// stats, Add to this week, Re-detect tags, Archive.
+// stats, Add to this week, Re-detect tags, Archive. A curated Basketful
+// recipe (household_id null, P3-09) is read-only here: its one action is
+// "Add to our library", which copies it into the household and opens the copy.
 import {
   Archive,
   ArchiveRestore,
+  BookPlus,
   Check,
   ChefHat,
   Clock,
@@ -59,6 +62,7 @@ import { formatAmount } from '@/lib/units';
 import { cn } from '@/lib/utils';
 import { useTagVocabulary, type IngredientRow } from './api';
 import {
+  useAddCuratedRecipe,
   useAddToWeek,
   useDeleteVariant,
   useIngredients,
@@ -153,11 +157,12 @@ function Hero({ recipe }: { recipe: RecipeDetail }) {
     );
   }
   // Spec 4.4a: an import whose image copy failed shows a placeholder and a retry.
-  if (!recipe.image_source_url) return null;
+  const householdId = recipe.household_id;
+  if (!recipe.image_source_url || !householdId) return null;
   const retry = async () => {
     setRetrying(true);
     const path = await copyRecipeImage({
-      householdId: recipe.household_id,
+      householdId,
       recipeId: recipe.id,
       imageUrl: recipe.image_source_url!,
     });
@@ -269,6 +274,7 @@ export function RecipeDetailPage() {
   const setArchived = useSetArchived(id);
   const redetect = useRedetectTags(recipe.data);
   const addToWeek = useAddToWeek();
+  const addCurated = useAddCuratedRecipe();
   const deleteVariant = useDeleteVariant(id);
   const setFavorite = useSetFavorite(id);
   const setTint = useSetTint(id);
@@ -337,6 +343,7 @@ export function RecipeDetailPage() {
     );
   }
 
+  const curated = data.household_id === null;
   const servings = wanted ?? defaults.data?.defaultServings ?? 4;
   // Functional update: two quick taps must count twice.
   const step = (delta: number) =>
@@ -407,6 +414,28 @@ export function RecipeDetailPage() {
       },
     });
 
+  const addToLibrary = () => {
+    const householdId = household.data?.household_id;
+    if (!householdId) return;
+    addCurated.mutate(
+      { recipeId: data.id, householdId },
+      {
+        onSuccess: (copyId) => {
+          toast.success('Added to your library');
+          // Picking for a plan day carries on from the copy.
+          const pick = picking
+            ? `?${new URLSearchParams({ pick: pickWeek!, day: pickDayParam })}`
+            : '';
+          navigate(`/recipes/${copyId}${pick}`, { replace: true });
+        },
+        onError: (error) => {
+          reportError(error, { action: 'add curated recipe' });
+          toast.error('Could not add the recipe. Try again.');
+        },
+      },
+    );
+  };
+
   const add = (week: string, day: number | null) => {
     const where = day === null ? 'Unscheduled' : Object.values(dayLabel(week, day)).join(' ');
     addToWeek.mutate(
@@ -450,46 +479,48 @@ export function RecipeDetailPage() {
                 </span>
               </a>
             )}
-            <DropdownMenu>
-              <DropdownMenuTrigger asChild>
-                <Button variant="surface" size="circle" aria-label="More actions">
-                  <MoreHorizontal />
-                </Button>
-              </DropdownMenuTrigger>
-              <DropdownMenuContent align="end">
-                <DropdownMenuItem
-                  onSelect={runRedetect}
-                  disabled={!vocabulary.data || !ingredients.data || redetect.isPending}
-                >
-                  <Sparkles /> Re-detect tags
-                </DropdownMenuItem>
-                <DropdownMenuItem
-                  onSelect={() =>
-                    setFavorite.mutate(!data.is_favorite, {
-                      onError: (error) => {
-                        reportError(error, { action: 'favorite recipe' });
-                        toast.error('Could not update the recipe. Try again.');
-                      },
-                    })
-                  }
-                >
-                  {data.is_favorite ? <StarOff /> : <Star />}
-                  {data.is_favorite ? 'Remove from favorites' : 'Add to favorites'}
-                </DropdownMenuItem>
-                <DropdownMenuItem onSelect={() => setColorOpen(true)}>
-                  <Palette /> Card color
-                </DropdownMenuItem>
-                <DropdownMenuItem onSelect={() => archive(!data.is_archived)}>
-                  {data.is_archived ? <ArchiveRestore /> : <Archive />}
-                  {data.is_archived ? 'Unarchive' : 'Archive'}
-                </DropdownMenuItem>
-                {version.kind === 'variant' && (
-                  <DropdownMenuItem variant="destructive" onSelect={() => setConfirmDelete(true)}>
-                    <Trash2 /> Delete {versionLabel(version).toLowerCase()}
+            {!curated && (
+              <DropdownMenu>
+                <DropdownMenuTrigger asChild>
+                  <Button variant="surface" size="circle" aria-label="More actions">
+                    <MoreHorizontal />
+                  </Button>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="end">
+                  <DropdownMenuItem
+                    onSelect={runRedetect}
+                    disabled={!vocabulary.data || !ingredients.data || redetect.isPending}
+                  >
+                    <Sparkles /> Re-detect tags
                   </DropdownMenuItem>
-                )}
-              </DropdownMenuContent>
-            </DropdownMenu>
+                  <DropdownMenuItem
+                    onSelect={() =>
+                      setFavorite.mutate(!data.is_favorite, {
+                        onError: (error) => {
+                          reportError(error, { action: 'favorite recipe' });
+                          toast.error('Could not update the recipe. Try again.');
+                        },
+                      })
+                    }
+                  >
+                    {data.is_favorite ? <StarOff /> : <Star />}
+                    {data.is_favorite ? 'Remove from favorites' : 'Add to favorites'}
+                  </DropdownMenuItem>
+                  <DropdownMenuItem onSelect={() => setColorOpen(true)}>
+                    <Palette /> Card color
+                  </DropdownMenuItem>
+                  <DropdownMenuItem onSelect={() => archive(!data.is_archived)}>
+                    {data.is_archived ? <ArchiveRestore /> : <Archive />}
+                    {data.is_archived ? 'Unarchive' : 'Archive'}
+                  </DropdownMenuItem>
+                  {version.kind === 'variant' && (
+                    <DropdownMenuItem variant="destructive" onSelect={() => setConfirmDelete(true)}>
+                      <Trash2 /> Delete {versionLabel(version).toLowerCase()}
+                    </DropdownMenuItem>
+                  )}
+                </DropdownMenuContent>
+              </DropdownMenu>
+            )}
           </>
         }
       />
@@ -563,24 +594,32 @@ export function RecipeDetailPage() {
         </DialogContent>
       </Dialog>
 
-      <AddToWeekSheet
-        open={addOpen}
-        onOpenChange={setAddOpen}
-        householdId={data.household_id}
-        weekStartDow={defaults.data?.weekStartDow ?? 0}
-        servings={servings}
-        pending={addToWeek.isPending}
-        onPick={add}
-      />
+      {data.household_id && (
+        <AddToWeekSheet
+          open={addOpen}
+          onOpenChange={setAddOpen}
+          householdId={data.household_id}
+          weekStartDow={defaults.data?.weekStartDow ?? 0}
+          servings={servings}
+          pending={addToWeek.isPending}
+          onPick={add}
+        />
+      )}
 
       <div className="mt-5 flex flex-col gap-5 pb-6">
         <Hero recipe={data} />
 
         <div className="flex flex-col gap-2">
           <p className="text-eyebrow text-muted">
-            {cookedText(data)}
-            {data.is_favorite && ' · Favorite'}
-            {data.is_archived && ' · Archived'}
+            {curated ? (
+              'Basketful recipe'
+            ) : (
+              <>
+                {cookedText(data)}
+                {data.is_favorite && ' · Favorite'}
+                {data.is_archived && ' · Archived'}
+              </>
+            )}
           </p>
           <h1 className="text-heading">
             <Title text={version.title} />
@@ -654,34 +693,52 @@ export function RecipeDetailPage() {
           </section>
         )}
 
-        <div className="flex gap-2.5">
-          <Button
-            className="grow"
-            onClick={() => (picking ? add(pickWeek!, pickDay) : setAddOpen(true))}
-            disabled={addToWeek.isPending || !defaults.data}
-          >
-            {addToWeek.isPending
-              ? 'Adding…'
-              : picking
-                ? `Add to ${pickDay === null ? 'Unscheduled' : Object.values(dayLabel(pickWeek!, pickDay)).join(' ')}`
-                : 'Add to this week'}
-          </Button>
-          <Button variant="surface" size="icon" aria-label="Cook mode" asChild>
-            <Link to={`/recipes/${data.id}/cook?version=${version.id}&servings=${servings}`}>
-              <ChefHat />
-            </Link>
-          </Button>
-          <Button
-            variant="olive"
-            size="icon"
-            aria-label={`Edit ${versionLabel(version).toLowerCase()}`}
-            asChild
-          >
-            <Link to={`/recipes/${data.id}/edit?version=${version.id}`}>
-              <Pencil />
-            </Link>
-          </Button>
-        </div>
+        {curated ? (
+          <div className="flex gap-2.5">
+            <Button
+              className="grow"
+              onClick={addToLibrary}
+              disabled={addCurated.isPending || !household.data}
+            >
+              <BookPlus />
+              {addCurated.isPending ? 'Adding…' : 'Add to our library'}
+            </Button>
+            <Button variant="surface" size="icon" aria-label="Cook mode" asChild>
+              <Link to={`/recipes/${data.id}/cook?version=${version.id}&servings=${servings}`}>
+                <ChefHat />
+              </Link>
+            </Button>
+          </div>
+        ) : (
+          <div className="flex gap-2.5">
+            <Button
+              className="grow"
+              onClick={() => (picking ? add(pickWeek!, pickDay) : setAddOpen(true))}
+              disabled={addToWeek.isPending || !defaults.data}
+            >
+              {addToWeek.isPending
+                ? 'Adding…'
+                : picking
+                  ? `Add to ${pickDay === null ? 'Unscheduled' : Object.values(dayLabel(pickWeek!, pickDay)).join(' ')}`
+                  : 'Add to this week'}
+            </Button>
+            <Button variant="surface" size="icon" aria-label="Cook mode" asChild>
+              <Link to={`/recipes/${data.id}/cook?version=${version.id}&servings=${servings}`}>
+                <ChefHat />
+              </Link>
+            </Button>
+            <Button
+              variant="olive"
+              size="icon"
+              aria-label={`Edit ${versionLabel(version).toLowerCase()}`}
+              asChild
+            >
+              <Link to={`/recipes/${data.id}/edit?version=${version.id}`}>
+                <Pencil />
+              </Link>
+            </Button>
+          </div>
+        )}
       </div>
 
       {diff && (

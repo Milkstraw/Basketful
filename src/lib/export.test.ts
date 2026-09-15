@@ -75,6 +75,17 @@ test('the file is self-describing, with counts', () => {
   });
 });
 
+test('curated Basketful recipes and their versions, ingredients, and tags are left out', () => {
+  const t = tables();
+  t.recipes.push({ id: 'g1', household_id: null, created_at: '2026-01-01' });
+  t.recipe_versions.push({ id: 'gv1', recipe_id: 'g1', kind: 'original', title: 'Curated' });
+  t.recipe_ingredients.push({ version_id: 'gv1', position: 0, name: 'lentils' });
+  t.recipe_tags.push({ recipe_id: 'g1', tag_id: 'g-mex', source: 'user', is_suppressed: false });
+  const file = buildExport(t, new Date(0));
+  expect(file).toEqual(buildExport(tables(), new Date(0)));
+  expect(JSON.stringify(file)).not.toContain('g1');
+});
+
 test('global tags are referenced by family and slug; only household tags are exported as rows', () => {
   const file = buildExport(tables(), new Date());
   expect(file.tags.map((t) => t.slug)).toEqual(['date-night']);

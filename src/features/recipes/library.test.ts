@@ -31,6 +31,7 @@ function recipe(over: Partial<LibraryRecipe>): LibraryRecipe {
     totalMinutes: null,
     favorite: false,
     archived: false,
+    global: false,
     cookedCount: 0,
     lastCookedAt: null,
     createdAt: '2026-01-01',
@@ -104,6 +105,7 @@ describe('URL state', () => {
       favorites: true,
       neverCooked: true,
       archived: true,
+      basketful: true,
       sort: 'title',
       desc: false,
     });
@@ -111,7 +113,7 @@ describe('URL state', () => {
   });
 
   test('defaults: recently added, newest first, clean URL', () => {
-    expect(state()).toMatchObject({ sort: 'added', desc: true, archived: false });
+    expect(state()).toMatchObject({ sort: 'added', desc: true, archived: false, basketful: false });
     expect(libraryParams(state()).toString()).toBe('');
     expect(parseLibraryParams(new URLSearchParams('sort=bogus'))).toMatchObject({
       sort: 'added',
@@ -121,6 +123,18 @@ describe('URL state', () => {
 });
 
 describe('filterRecipes (spec 4.1)', () => {
+  test('Basketful recipes only show under the Basketful filter (?basketful=1)', () => {
+    const curated = recipe({ id: 'curated', title: 'Red Lentil Soup', global: true });
+    const withCurated = [...all, curated];
+    expect(ids(filterRecipes(withCurated, state(), null))).toEqual(['tacos', 'burger', 'soup']);
+    const basketful = parseLibraryParams(new URLSearchParams('basketful=1'));
+    expect(basketful.basketful).toBe(true);
+    expect(libraryParams(basketful).toString()).toBe('basketful=1');
+    expect(ids(filterRecipes(withCurated, basketful, null))).toEqual(['curated']);
+    // Other filters and search still apply inside the view.
+    expect(ids(filterRecipes(withCurated, basketful, new Set(['tacos'])))).toEqual([]);
+  });
+
   test('archived recipes only show in the archived view', () => {
     expect(ids(filterRecipes(all, state(), null))).toEqual(['tacos', 'burger', 'soup']);
     expect(ids(filterRecipes(all, state({ archived: true }), null))).toEqual(['old']);
@@ -214,6 +228,7 @@ test('toTsQuery builds prefix terms and drops punctuation', () => {
 test('toLibraryRecipe resolves the active version and drops suppressed tags', () => {
   const row: LibraryRow = {
     id: 'r1',
+    household_id: 'h',
     tint: 3,
     image_path: 'h/r1.jpg',
     is_favorite: false,
@@ -259,5 +274,7 @@ test('toLibraryRecipe resolves the active version and drops suppressed tags', ()
   expect(toLibraryRecipe(row, new Map([['r1', 'o']]), 'me')).toMatchObject({
     title: 'Tacos',
     totalMinutes: 30,
+    global: false,
   });
+  expect(toLibraryRecipe({ ...row, household_id: null }, new Map(), 'me')?.global).toBe(true);
 });

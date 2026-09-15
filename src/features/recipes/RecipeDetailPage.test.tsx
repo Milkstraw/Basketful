@@ -13,6 +13,7 @@ const mutations = vi.hoisted(() => ({
   addToWeek: vi.fn(),
   deleteVariant: vi.fn(),
   setTint: vi.fn(),
+  addCurated: vi.fn(),
 }));
 const state = vi.hoisted(() => ({
   recipe: null as unknown,
@@ -32,6 +33,7 @@ vi.mock('./detailApi', () => ({
   useAddToWeek: () => ({ mutate: mutations.addToWeek, isPending: false }),
   useDeleteVariant: () => ({ mutate: mutations.deleteVariant, isPending: false }),
   useSetTint: () => ({ mutate: mutations.setTint, isPending: false }),
+  useAddCuratedRecipe: () => ({ mutate: mutations.addCurated, isPending: false }),
 }));
 vi.mock('./api', () => ({ useTagVocabulary: () => ({ data: [] }) }));
 vi.mock('@/features/plans/api', () => ({
@@ -241,6 +243,42 @@ test('?version= overrides the saved preference without writing it', () => {
   renderPage('/recipes/r1?version=v-original');
   expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Grilled Chicken Tacos');
   expect(mutations.setPref).not.toHaveBeenCalled();
+});
+
+test('a Basketful recipe is read-only and offers Add to our library, which opens the copy', () => {
+  state.recipe = {
+    ...(state.recipe as RecipeDetail),
+    household_id: null,
+    source_url: null,
+    source_domain: null,
+    image_path: null,
+    image_source_url: null,
+    cooked_count: 0,
+    last_cooked_at: null,
+  };
+  render(
+    <QueryClientProvider client={new QueryClient()}>
+      <MemoryRouter initialEntries={['/recipes/r1']}>
+        <Routes>
+          <Route path="/recipes/:id" element={<RecipeDetailPage />} />
+          <Route path="/recipes/copy-1" element={<p>the copy</p>} />
+        </Routes>
+      </MemoryRouter>
+    </QueryClientProvider>,
+  );
+  expect(screen.getByText('Basketful recipe')).toBeTruthy();
+  expect(screen.queryByRole('button', { name: 'Add to this week' })).toBeNull();
+  expect(screen.queryByRole('link', { name: /^Edit/ })).toBeNull();
+  expect(screen.queryByRole('button', { name: 'More actions' })).toBeNull();
+  expect(screen.getByRole('link', { name: 'Cook mode' })).toBeTruthy();
+
+  fireEvent.click(screen.getByRole('button', { name: 'Add to our library' }));
+  expect(mutations.addCurated).toHaveBeenCalledWith(
+    { recipeId: 'r1', householdId: 'h1' },
+    expect.anything(),
+  );
+  act(() => mutations.addCurated.mock.calls[0]![1].onSuccess('copy-1'));
+  expect(screen.getByText('the copy')).toBeTruthy();
 });
 
 test('a recipe that is not visible says so', () => {

@@ -17,6 +17,8 @@ export interface LibraryState {
   favorites: boolean;
   neverCooked: boolean;
   archived: boolean;
+  /** Curated Basketful recipes instead of the household's own (P3-09). */
+  basketful: boolean;
   sort: SortKey;
   desc: boolean;
 }
@@ -39,6 +41,8 @@ export interface LibraryRecipe {
   totalMinutes: number | null;
   favorite: boolean;
   archived: boolean;
+  /** A curated Basketful recipe (household_id null), not the household's. */
+  global: boolean;
   cookedCount: number;
   lastCookedAt: string | null;
   createdAt: string;
@@ -75,6 +79,7 @@ export function parseLibraryParams(params: URLSearchParams): LibraryState {
     favorites: params.get('fav') === '1',
     neverCooked: params.get('never') === '1',
     archived: params.get('archived') === '1',
+    basketful: params.get('basketful') === '1',
     sort: sorted ? key : DEFAULT_SORT.sort,
     desc: sorted ? rawSort.startsWith('-') : DEFAULT_SORT.desc,
   };
@@ -91,6 +96,7 @@ export function libraryParams(state: LibraryState): URLSearchParams {
   if (state.favorites) params.set('fav', '1');
   if (state.neverCooked) params.set('never', '1');
   if (state.archived) params.set('archived', '1');
+  if (state.basketful) params.set('basketful', '1');
   if (state.sort !== DEFAULT_SORT.sort || state.desc !== DEFAULT_SORT.desc) {
     params.set('sort', `${state.desc ? '-' : ''}${state.sort}`);
   }
@@ -102,6 +108,8 @@ export function libraryParams(state: LibraryState): URLSearchParams {
  * protein are OR within the family; diet is AND (each value is a
  * constraint). Ingredients match by substring of the active version's
  * normalized names. Archived is a view: it shows only archived recipes.
+ * Basketful is a view too: curated recipes only, and never in the default
+ * library, which stays the household's own.
  * `searchIds` is the server's match set for `q`, or null when not searching.
  */
 export function filterRecipes(
@@ -112,6 +120,7 @@ export function filterRecipes(
   const lower = (s: string) => s.toLowerCase();
   return recipes.filter((r) => {
     if (r.archived !== state.archived) return false;
+    if (r.global !== state.basketful) return false;
     if (searchIds && !searchIds.has(r.id)) return false;
     if (state.favorites && !r.favorite) return false;
     if (state.neverCooked && r.cookedCount > 0) return false;
@@ -201,6 +210,7 @@ export function toTsQuery(q: string): string | null {
 
 export interface LibraryRow {
   id: string;
+  household_id: string | null;
   tint: number;
   image_path: string | null;
   is_favorite: boolean;
@@ -238,6 +248,7 @@ export function toLibraryRecipe(
     totalMinutes: minutes || null,
     favorite: row.is_favorite,
     archived: row.is_archived,
+    global: row.household_id === null,
     cookedCount: row.cooked_count,
     lastCookedAt: row.last_cooked_at,
     createdAt: row.created_at,

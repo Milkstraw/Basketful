@@ -47,7 +47,9 @@ insert into public.tags (household_id, family, slug, label) values
 select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-0000000000b1","role":"authenticated"}', true);
 set local role authenticated;
 select results_eq(
-  $$ select title from public.recipe_versions $$,
+  -- Curated global recipes (P3-09) are readable by everyone; this is about households.
+  $$ select v.title from public.recipe_versions v
+     join public.recipes r on r.id = v.recipe_id where r.household_id is not null $$,
   $$ values ('B soup') $$,
   'B sees only their own recipe versions'
 );

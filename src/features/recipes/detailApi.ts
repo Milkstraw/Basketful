@@ -33,7 +33,8 @@ export interface DetailTag {
 
 export interface RecipeDetail {
   id: string;
-  household_id: string;
+  /** null for a curated Basketful recipe: read-only, copied with useAddCuratedRecipe. */
+  household_id: string | null;
   source_url: string | null;
   source_domain: string | null;
   image_path: string | null;
@@ -252,6 +253,25 @@ export function useAddToWeek() {
       return data;
     },
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ['plans'] }),
+  });
+}
+
+/**
+ * "Add to our library" (P3-09): copies a curated Basketful recipe, with its
+ * ingredients and tags, into the household in one RPC. Returns the copy's id.
+ */
+export function useAddCuratedRecipe() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (args: { recipeId: string; householdId: string }) => {
+      const { data, error } = await supabase.rpc('add_curated_recipe', {
+        p_recipe_id: args.recipeId,
+        p_household_id: args.householdId,
+      });
+      if (error) throw error;
+      return data;
+    },
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['recipes'] }),
   });
 }
 

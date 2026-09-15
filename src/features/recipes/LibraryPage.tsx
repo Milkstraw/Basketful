@@ -1,6 +1,8 @@
 // Spec 4.1 / screen 2: the recipe library at /recipes. Tinted cards in two
 // columns, a search box backed by search_text, filters in a sheet, a sort
-// menu, and a chips row. Every filter and the sort live in the URL.
+// menu, and a chips row. Every filter and the sort live in the URL. Curated
+// Basketful recipes (P3-09) show only under the Basketful filter, so the
+// default library stays the household's own.
 import {
   ArrowDownWideNarrow,
   ArrowRight,
@@ -152,10 +154,14 @@ function FilterSheet({
     update({ [key]: [...state[key], term] });
     setIngredient('');
   };
-  const flags: [keyof LibraryState & ('favorites' | 'neverCooked' | 'archived'), string][] = [
+  const flags: [
+    keyof LibraryState & ('favorites' | 'neverCooked' | 'archived' | 'basketful'),
+    string,
+  ][] = [
     ['favorites', 'Favorites only'],
     ['neverCooked', 'Never cooked'],
     ['archived', 'Archived'],
+    ['basketful', 'Basketful recipes'],
   ];
 
   return (
@@ -312,13 +318,16 @@ export function LibraryPage() {
     ...(state.archived
       ? [{ key: 'archived', label: 'Archived', remove: () => update({ archived: false }) }]
       : []),
+    ...(state.basketful
+      ? [{ key: 'basketful', label: 'Basketful', remove: () => update({ basketful: false }) }]
+      : []),
   ];
 
   // With nothing selected, offer the household's most-used tags as one-tap filters.
   const quickTags = useMemo(() => {
     const counts = new Map<string, { family: TagFamily; slug: string; label: string; n: number }>();
     for (const r of recipes) {
-      if (r.archived) continue;
+      if (r.archived || r.global) continue;
       for (const t of r.tags) {
         if (!TAG_FAMILIES.includes(t.family as TagFamily)) continue;
         const key = `${t.family}:${t.slug}`;
@@ -346,10 +355,15 @@ export function LibraryPage() {
       favorites: false,
       neverCooked: false,
       archived: false,
+      basketful: false,
     });
 
   const activeCount = chips.length;
-  const libraryEmpty = library.isSuccess && !recipes.some((r) => !r.archived) && !state.archived;
+  const libraryEmpty =
+    library.isSuccess &&
+    !recipes.some((r) => !r.archived && !r.global) &&
+    !state.archived &&
+    !state.basketful;
 
   return (
     <>
@@ -397,7 +411,9 @@ export function LibraryPage() {
             ? `Pick a recipe for ${pickDay === 'u' ? 'Unscheduled' : Object.values(dayLabel(pickWeek!, Number(pickDay))).join(' ')}`
             : state.archived
               ? 'Archived'
-              : 'Recipes'}
+              : state.basketful
+                ? 'Basketful'
+                : 'Recipes'}
           {library.isSuccess && ` · ${shown.length}`}
         </p>
         <h1 className="text-heading">
@@ -468,6 +484,7 @@ export function LibraryPage() {
             <Chip active onClick={() => {}}>
               All
             </Chip>
+            <Chip onClick={() => update({ basketful: true })}>Basketful</Chip>
             {quickTags.map((t) => (
               <Chip
                 key={`${t.family}:${t.slug}`}
@@ -506,6 +523,9 @@ export function LibraryPage() {
               </Button>
               <Button variant="surface" asChild>
                 <Link to="/recipes/new">Add by hand</Link>
+              </Button>
+              <Button variant="surface" onClick={() => update({ basketful: true })}>
+                Browse Basketful recipes
               </Button>
             </div>
           }

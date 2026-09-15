@@ -27,7 +27,7 @@ export function CookModePage() {
   useWakeLock();
 
   const data = recipe.data;
-  const defaults = usePlanDefaults(data?.household_id);
+  const defaults = usePlanDefaults(data?.household_id ?? undefined);
   const version = data
     ? pickVersion(data.versions, {
         queryVersionId: search.get('version'),

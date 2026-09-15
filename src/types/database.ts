@@ -567,7 +567,7 @@ export type Database = {
           cooked_count: number;
           created_at: string;
           created_by: string | null;
-          household_id: string;
+          household_id: string | null;
           id: string;
           image_path: string | null;
           image_source_url: string | null;
@@ -588,7 +588,7 @@ export type Database = {
           cooked_count?: number;
           created_at?: string;
           created_by?: string | null;
-          household_id: string;
+          household_id?: string | null;
           id?: string;
           image_path?: string | null;
           image_source_url?: string | null;
@@ -609,7 +609,7 @@ export type Database = {
           cooked_count?: number;
           created_at?: string;
           created_by?: string | null;
-          household_id?: string;
+          household_id?: string | null;
           id?: string;
           image_path?: string | null;
           image_source_url?: string | null;
@@ -750,6 +750,10 @@ export type Database = {
       [_ in never]: never;
     };
     Functions: {
+      add_curated_recipe: {
+        Args: { p_household_id: string; p_recipe_id: string };
+        Returns: string;
+      };
       add_recipe_to_week: {
         Args: {
           p_day?: number;
@@ -791,6 +795,7 @@ export type Database = {
         Returns: undefined;
       };
       plan_visible: { Args: { plan_id: string }; Returns: boolean };
+      recipe_is_global: { Args: { recipe_id: string }; Returns: boolean };
       recipe_search_text: { Args: { p_recipe_id: string }; Returns: unknown };
       recipe_visible: { Args: { recipe_id: string }; Returns: boolean };
       save_recipe_version: {

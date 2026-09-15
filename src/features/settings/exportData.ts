@@ -1,5 +1,6 @@
 // Reads everything spec 4.10 exports. RLS limits every table to the caller's
-// household (and global tags), so "select all" is the household's data.
+// household plus the global tags and curated Basketful recipes; buildExport
+// drops the global rows, so the file is the household's data.
 import { RECIPE_IMAGES_BUCKET } from '@/features/recipes/images';
 import {
   buildExport,

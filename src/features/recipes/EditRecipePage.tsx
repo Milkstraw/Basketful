@@ -54,7 +54,8 @@ export function EditRecipePage() {
       </>
     );
   }
-  if (recipe.isError || ingredients.isError || !data || !version) {
+  // A curated Basketful recipe is read-only; its copy is the one to edit.
+  if (recipe.isError || ingredients.isError || !data || !version || !data.household_id) {
     return (
       <>
         <TopBar back />

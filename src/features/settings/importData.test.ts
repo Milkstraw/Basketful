@@ -20,9 +20,9 @@ const archive = (): ExportArchive => {
       stores: [],
       tags: [],
       recipes: [
-        { id: 'r1', image_path: 'h1/ok.jpg' },
-        { id: 'r2', image_path: 'h1/fails.jpg' },
-        { id: 'r3', image_path: 'h1/already.jpg' },
+        { id: 'r1', household_id: 'h1', image_path: 'h1/ok.jpg' },
+        { id: 'r2', household_id: 'h1', image_path: 'h1/fails.jpg' },
+        { id: 'r3', household_id: 'h1', image_path: 'h1/already.jpg' },
       ],
       recipe_versions: [],
       recipe_ingredients: [],

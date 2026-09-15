@@ -43,6 +43,7 @@ function recipe(over: Partial<LibraryRecipe>): LibraryRecipe {
     totalMinutes: null,
     favorite: false,
     archived: false,
+    global: false,
     cookedCount: 0,
     lastCookedAt: null,
     createdAt: '2026-01-01',
@@ -80,6 +81,13 @@ beforeEach(() => {
       createdAt: '2026-05-01',
     }),
     recipe({ id: 'old', title: 'Old Stew', archived: true, createdAt: '2026-06-01' }),
+    recipe({
+      id: 'lentil',
+      title: 'Red Lentil Soup',
+      global: true,
+      tags: [{ family: 'cuisine', slug: 'middle-eastern', label: 'Middle Eastern' }],
+      createdAt: '2026-07-01',
+    }),
   ];
 });
 
@@ -210,4 +218,25 @@ test('an empty library says so', () => {
   expect(
     screen.getByText('No recipes yet. Import one from a link or add it by hand.'),
   ).toBeTruthy();
+});
+
+test('Basketful recipes: hidden from the library, shown under the Basketful chip', () => {
+  renderPage();
+  expect(cardTitles()).not.toContain('Red Lentil Soup');
+  expect(screen.queryByRole('button', { name: 'Middle Eastern' })).toBeNull();
+
+  fireEvent.click(screen.getByRole('button', { name: 'Basketful' }));
+  expect(search()).toBe('?basketful=1');
+  expect(screen.getByText('Basketful · 1')).toBeTruthy();
+  expect(cardTitles()).toEqual(['Red Lentil Soup']);
+
+  fireEvent.click(screen.getByRole('button', { name: 'Remove Basketful' }));
+  expect(cardTitles()).toEqual(['Weeknight Chili', 'Grilled Chicken Tacos']);
+});
+
+test('a library with only Basketful recipes is empty, and offers them', () => {
+  state.recipes = (state.recipes as LibraryRecipe[]).filter((r) => r.global);
+  renderPage();
+  fireEvent.click(screen.getByRole('button', { name: 'Browse Basketful recipes' }));
+  expect(cardTitles()).toEqual(['Red Lentil Soup']);
 });

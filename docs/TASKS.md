@@ -174,7 +174,7 @@ completes it. Spec references are to `PLAN.md`.
 - [x] **P3-07** Dark mode values derived per §12 and contrast-checked.
 - [x] **P3-08** Empty, loading, error, and offline states audited on every
       list screen per §12.
-- [ ] **P3-09** Curated Basketful recipes (§8 Phase 3): migration allowing
+- [x] **P3-09** Curated Basketful recipes (§8 Phase 3): migration allowing
       `recipes.household_id` null for global rows, with a read-only RLS
       policy for any authenticated user; seed migration with the curated
       set; a "Basketful" filter in the library; "Add to our library" copies
