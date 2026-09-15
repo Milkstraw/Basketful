@@ -6,6 +6,7 @@ import {
   Archive,
   ArchiveRestore,
   Check,
+  ChefHat,
   Clock,
   ExternalLink,
   ImageOff,
@@ -70,11 +71,14 @@ import {
   useViewPref,
   recipeKey,
   type DetailTag,
+  type DetailVersion,
   type RecipeDetail,
 } from './detailApi';
 import { copyRecipeImage, useSignedImageUrl } from './images';
 import { useSetFavorite } from './libraryApi';
 import { TINTS } from './tints';
+import { diffVersions, type DiffInput } from './versionDiff';
+import { VersionDiffSheet } from './VersionDiffSheet';
 import { pickVersion, versionLabel } from './versions';
 
 const TAG_TINT: Record<TagDef['family'], string> = {
@@ -117,6 +121,19 @@ function bySection<T extends { section?: string | null }>(items: T[]) {
     else groups.push({ section, items: [item] });
   }
   return groups;
+}
+
+/** DetailVersion + its ingredient rows -> the plain shape versionDiff.ts compares. */
+function diffInput(version: DetailVersion, rows: IngredientRow[]): DiffInput {
+  return {
+    title: version.title,
+    servings: version.servings,
+    prepMinutes: version.prep_minutes,
+    cookMinutes: version.cook_minutes,
+    notes: version.notes,
+    ingredients: rows,
+    instructions: version.instructions ?? [],
+  };
 }
 
 function SectionLabel({ children }: { children: React.ReactNode }) {
@@ -278,6 +295,20 @@ export function RecipeDetailPage() {
       })
     : undefined;
   const ingredients = useIngredients(version?.id);
+  const originalVersion = versions.find((v) => v.kind === 'original');
+  const viewingVariant = version?.kind === 'variant';
+  const originalIngredients = useIngredients(viewingVariant ? originalVersion?.id : undefined);
+  const [diffOpen, setDiffOpen] = useState(false);
+  // ponytail: recomputed every render rather than memoized — a recipe's
+  // ingredient/step lists are small, and the diff only ever renders behind
+  // the closed "n changes" sheet.
+  const diff =
+    viewingVariant && version && originalVersion && ingredients.data && originalIngredients.data
+      ? diffVersions(
+          diffInput(originalVersion, originalIngredients.data),
+          diffInput(version, ingredients.data),
+        )
+      : null;
 
   if (recipe.isPending || pref.isPending) {
     return (
@@ -579,6 +610,16 @@ export function RecipeDetailPage() {
           </div>
         )}
 
+        {viewingVariant && diff && (
+          <button
+            type="button"
+            onClick={() => setDiffOpen(true)}
+            className="self-start text-[13px] font-medium text-olive-ink underline underline-offset-2"
+          >
+            {diff.count} change{diff.count === 1 ? '' : 's'}
+          </button>
+        )}
+
         <div className="flex flex-wrap items-center gap-2.5">
           <ServingsStepper value={servings} onStep={step} />
           {minutes > 0 && (
@@ -625,6 +666,11 @@ export function RecipeDetailPage() {
                 ? `Add to ${pickDay === null ? 'Unscheduled' : Object.values(dayLabel(pickWeek!, pickDay)).join(' ')}`
                 : 'Add to this week'}
           </Button>
+          <Button variant="surface" size="icon" aria-label="Cook mode" asChild>
+            <Link to={`/recipes/${data.id}/cook?version=${version.id}&servings=${servings}`}>
+              <ChefHat />
+            </Link>
+          </Button>
           <Button
             variant="olive"
             size="icon"
@@ -637,6 +683,16 @@ export function RecipeDetailPage() {
           </Button>
         </div>
       </div>
+
+      {diff && (
+        <VersionDiffSheet
+          open={diffOpen}
+          onOpenChange={setDiffOpen}
+          originalLabel="Original"
+          variantLabel={versionLabel(version)}
+          diff={diff}
+        />
+      )}
     </>
   );
 }
