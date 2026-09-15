@@ -1,0 +1,78 @@
+// P3-01 service worker: caches the app shell (the built JS/CSS/HTML/icons)
+// so the installed app still opens offline. Deliberately hand-written
+// instead of vite-plugin-pwa/Workbox — the whole job is "cache same-origin
+// GET requests, never touch Supabase or the Netlify functions", which is a
+// few lines; a generated Workbox bundle would be more to audit, not less.
+//
+// Hard rule: this worker must never intercept a request to *.supabase.co,
+// the local Supabase stack (127.0.0.1:54321), or /.netlify/functions/*.
+// Data is always live (spec 12 "PWA") — only the shell is cached. Every
+// early `return` below (before respondWith) means "let the browser handle
+// this request untouched", which is what keeps that promise.
+const CACHE_NAME = 'basketful-shell-v1';
+const SHELL_ASSETS = ['/', '/index.html', '/manifest.webmanifest'];
+
+function isExcluded(url) {
+  if (url.pathname.startsWith('/.netlify/functions/')) return true;
+  if (url.hostname.endsWith('.supabase.co')) return true;
+  if (url.hostname === '127.0.0.1' && url.port === '54321') return true;
+  return false;
+}
+
+self.addEventListener('install', (event) => {
+  event.waitUntil(
+    caches
+      .open(CACHE_NAME)
+      .then((cache) => cache.addAll(SHELL_ASSETS))
+      .then(() => self.skipWaiting()),
+  );
+});
+
+self.addEventListener('activate', (event) => {
+  event.waitUntil(
+    caches
+      .keys()
+      .then((keys) =>
+        Promise.all(keys.filter((key) => key !== CACHE_NAME).map((key) => caches.delete(key))),
+      )
+      .then(() => self.clients.claim()),
+  );
+});
+
+self.addEventListener('fetch', (event) => {
+  const { request } = event;
+  if (request.method !== 'GET') return;
+
+  const url = new URL(request.url);
+  if (isExcluded(url)) return;
+  if (url.origin !== self.location.origin) return;
+
+  // Navigations (typing the URL, a fresh tab, iOS relaunching the installed
+  // app): try the network first, fall back to the cached shell when offline.
+  if (request.mode === 'navigate') {
+    event.respondWith(
+      fetch(request).catch(() =>
+        caches.match('/index.html').then((cached) => cached ?? Response.error()),
+      ),
+    );
+    return;
+  }
+
+  // Everything else same-origin (hashed build assets, icons, fonts): serve
+  // from cache immediately if we have it, and refresh the cache in the
+  // background so the next load picks up a new deploy.
+  event.respondWith(
+    caches.match(request).then((cached) => {
+      const network = fetch(request)
+        .then((response) => {
+          if (response.ok) {
+            const copy = response.clone();
+            caches.open(CACHE_NAME).then((cache) => cache.put(request, copy));
+          }
+          return response;
+        })
+        .catch(() => cached ?? Response.error());
+      return cached ?? network;
+    }),
+  );
+});
