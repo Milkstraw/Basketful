@@ -10,10 +10,29 @@ import { reportError } from '@/lib/report';
 import type { Json } from '@/types/database';
 import type { ShopItem } from './shop';
 
-/** Item ids with a write in flight, so our own realtime echo doesn't revert or flicker them (spec 4.8). */
-export const pendingMutationIds = new Set<string>();
+/**
+ * In-flight toggle writes per item id, counted so overlapping taps on one
+ * item keep it pending until the last settles (spec 4.8). While anything is
+ * pending, realtime events and settle refetches are held back: a list-wide
+ * refetch would overwrite optimistic values not yet committed. The last
+ * settle refetches once, which also picks up anything the other phone did.
+ */
+export const pendingMutations = new Map<string, number>();
 
-/** A network failure (no response reached the server) always carries status 0; a server-returned error does not. */
+export function markPending(id: string) {
+  pendingMutations.set(id, (pendingMutations.get(id) ?? 0) + 1);
+}
+
+export function releasePending(id: string) {
+  const count = (pendingMutations.get(id) ?? 0) - 1;
+  if (count > 0) pendingMutations.set(id, count);
+  else pendingMutations.delete(id);
+}
+
+/**
+ * A network failure (no response reached the server) carries status 0. postgrest-js
+ * puts status on the response, not the error, so the toggle copies it onto what it throws.
+ */
 export function isNetworkError(error: unknown): boolean {
   return !!error && typeof error === 'object' && 'status' in error && error.status === 0;
 }
@@ -42,21 +61,22 @@ export function usePlanItems(planId: string | undefined) {
 /**
  * Subscribes to `plan_items` changes for the active plan (spec 4.8) so a
  * check from the other phone shows up here without a manual refresh. Events
- * for an item with a write of ours still in flight are dropped, so our own
- * echo can't flicker or revert an optimistic toggle before it settles.
+ * that arrive while any write of ours is in flight are dropped; the last
+ * settle refetches (see pendingMutations).
  */
 export function usePlanItemsRealtime(planId: string | undefined) {
   const queryClient = useQueryClient();
   useEffect(() => {
     if (!planId) return;
+    // Unique topic per mount: supabase.channel() hands back a same-named channel
+    // that is still leaving after a quick remount, and subscribe() on it is a no-op.
     const channel = supabase
-      .channel(`plan_items:${planId}`)
+      .channel(`plan_items:${planId}:${crypto.randomUUID()}`)
       .on(
         'postgres_changes',
         { event: '*', schema: 'public', table: 'plan_items', filter: `plan_id=eq.${planId}` },
-        (payload: { new: { id?: string } | null; old: { id?: string } | null }) => {
-          const id = payload.new?.id ?? payload.old?.id;
-          if (id && pendingMutationIds.has(id)) return;
+        () => {
+          if (pendingMutations.size > 0) return;
           queryClient.invalidateQueries({ queryKey: itemsKey(planId) });
         },
       )
@@ -98,17 +118,17 @@ function useToggleField(planId: string | undefined, field: 'is_checked' | 'is_sk
   const key = itemsKey(planId);
   return useMutation({
     mutationFn: async ({ id, value }: { id: string; value: boolean }) => {
-      const { error } = await supabase
+      const { error, status } = await supabase
         .from('plan_items')
         .update(field === 'is_checked' ? { is_checked: value } : { is_skipped: value })
         .eq('id', id);
-      if (error) throw error;
+      if (error) throw Object.assign(error, { status });
     },
     // Network errors (dropped connection, not a server rejection) get up to 3 retries with backoff.
     retry: (failureCount, error) => failureCount < 3 && isNetworkError(error),
     retryDelay: (failureCount) => 500 * 2 ** failureCount,
     onMutate: async ({ id, value }) => {
-      pendingMutationIds.add(id);
+      markPending(id);
       await queryClient.cancelQueries({ queryKey: key });
       const previous = queryClient.getQueryData<ShopItem[]>(key);
       if (previous) {
@@ -124,8 +144,8 @@ function useToggleField(planId: string | undefined, field: 'is_checked' | 'is_sk
       toast.error('Could not update that item. Try again.');
     },
     onSettled: (_data, _error, { id }) => {
-      pendingMutationIds.delete(id);
-      queryClient.invalidateQueries({ queryKey: key });
+      releasePending(id);
+      if (pendingMutations.size === 0) queryClient.invalidateQueries({ queryKey: key });
     },
   });
 }

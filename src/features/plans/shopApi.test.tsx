@@ -1,13 +1,22 @@
-import { renderHook } from '@testing-library/react';
+import { act, renderHook, waitFor } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { beforeEach, expect, test, vi } from 'vitest';
-import { isNetworkError, itemsKey, pendingMutationIds, usePlanItemsRealtime } from './shopApi';
+import {
+  isNetworkError,
+  itemsKey,
+  markPending,
+  pendingMutations,
+  releasePending,
+  usePlanItemsRealtime,
+  useToggleChecked,
+} from './shopApi';
 
 const CHANNEL_HANDLE = { subscribed: true };
 const on = vi.fn();
 const subscribe = vi.fn(() => CHANNEL_HANDLE);
 const channel = vi.fn();
 const removeChannel = vi.fn();
+const update = vi.fn();
 
 vi.mock('@/lib/supabase', () => ({
   supabase: {
@@ -16,21 +25,32 @@ vi.mock('@/lib/supabase', () => ({
       return { on: (...onArgs: unknown[]) => (on(...onArgs), { subscribe }) };
     },
     removeChannel: (...args: unknown[]) => removeChannel(...args),
+    from: () => ({ update: () => ({ eq: () => update() }) }),
   },
 }));
+
+vi.mock('sonner', () => ({ toast: { error: vi.fn() } }));
 
 beforeEach(() => {
   on.mockReset();
   subscribe.mockReset();
+  subscribe.mockImplementation(() => CHANNEL_HANDLE);
   channel.mockReset();
   removeChannel.mockReset();
-  pendingMutationIds.clear();
+  update.mockReset();
+  pendingMutations.clear();
 });
 
 function wrap(queryClient: QueryClient) {
   return ({ children }: { children: React.ReactNode }) => (
     <QueryClientProvider client={queryClient}>{children}</QueryClientProvider>
   );
+}
+
+function deferred() {
+  let resolve!: (value: { error: null; status: number }) => void;
+  const promise = new Promise<{ error: null; status: number }>((r) => (resolve = r));
+  return { promise, resolve: () => resolve({ error: null, status: 204 }) };
 }
 
 test('isNetworkError is true only for the client-side status 0 shape postgrest-js uses for a dropped connection', () => {
@@ -40,11 +60,22 @@ test('isNetworkError is true only for the client-side status 0 shape postgrest-j
   expect(isNetworkError(null)).toBe(false);
 });
 
-test('subscribes to plan_items for the plan and unsubscribes on cleanup', () => {
+test('pending writes are counted per item, so the first of two overlapping taps does not clear the second', () => {
+  markPending('i1');
+  markPending('i1');
+  releasePending('i1');
+  expect(pendingMutations.has('i1')).toBe(true);
+  releasePending('i1');
+  expect(pendingMutations.size).toBe(0);
+});
+
+test('subscribes to plan_items for the plan on a unique topic and unsubscribes on cleanup', () => {
   const queryClient = new QueryClient();
   const { unmount } = renderHook(() => usePlanItemsRealtime('p1'), { wrapper: wrap(queryClient) });
+  renderHook(() => usePlanItemsRealtime('p1'), { wrapper: wrap(queryClient) });
 
-  expect(channel).toHaveBeenCalledWith('plan_items:p1');
+  expect(channel).toHaveBeenCalledWith(expect.stringMatching(/^plan_items:p1:/));
+  expect(channel.mock.calls[0]![0]).not.toBe(channel.mock.calls[1]![0]);
   expect(on).toHaveBeenCalledWith(
     'postgres_changes',
     { event: '*', schema: 'public', table: 'plan_items', filter: 'plan_id=eq.p1' },
@@ -66,17 +97,71 @@ test('an incoming event invalidates the items query so another device sees the c
   expect(invalidate).toHaveBeenCalledWith({ queryKey: itemsKey('p1') });
 });
 
-test('an event for an item with a write of ours still in flight is ignored, so a fast double tap does not flicker', () => {
+test('events are ignored while any write of ours is in flight, even for a different item', () => {
   const queryClient = new QueryClient();
   const invalidate = vi.spyOn(queryClient, 'invalidateQueries');
   renderHook(() => usePlanItemsRealtime('p1'), { wrapper: wrap(queryClient) });
   const handler = on.mock.calls[0]![2] as (payload: unknown) => void;
 
-  pendingMutationIds.add('i1');
+  markPending('i1');
   handler({ new: { id: 'i1' }, old: null });
+  handler({ new: { id: 'i2' }, old: null });
   expect(invalidate).not.toHaveBeenCalled();
 
-  pendingMutationIds.delete('i1');
-  handler({ new: { id: 'i1' }, old: null });
+  releasePending('i1');
+  handler({ new: { id: 'i2' }, old: null });
   expect(invalidate).toHaveBeenCalledWith({ queryKey: itemsKey('p1') });
+});
+
+test('a fast double tap refetches only after the last write settles', async () => {
+  const queryClient = new QueryClient();
+  const invalidate = vi.spyOn(queryClient, 'invalidateQueries');
+  const first = deferred();
+  const second = deferred();
+  update.mockReturnValueOnce(first.promise).mockReturnValueOnce(second.promise);
+  const { result } = renderHook(() => useToggleChecked('p1'), { wrapper: wrap(queryClient) });
+
+  act(() => {
+    result.current.mutate({ id: 'i1', value: true });
+    result.current.mutate({ id: 'i1', value: false });
+  });
+  await waitFor(() => expect(update).toHaveBeenCalledTimes(2));
+
+  await act(async () => first.resolve());
+  expect(pendingMutations.get('i1')).toBe(1);
+  expect(invalidate).not.toHaveBeenCalled();
+
+  await act(async () => second.resolve());
+  await waitFor(() => expect(invalidate).toHaveBeenCalledWith({ queryKey: itemsKey('p1') }));
+  expect(pendingMutations.size).toBe(0);
+});
+
+test('a toggle that fails with a dropped connection is retried', async () => {
+  const queryClient = new QueryClient();
+  update
+    .mockResolvedValueOnce({
+      error: { message: 'FetchError: offline', details: '', hint: '', code: '' },
+      status: 0,
+    })
+    .mockResolvedValueOnce({ error: null, status: 204 });
+  const { result } = renderHook(() => useToggleChecked('p1'), { wrapper: wrap(queryClient) });
+
+  act(() => result.current.mutate({ id: 'i1', value: true }));
+
+  await waitFor(() => expect(result.current.isSuccess).toBe(true), { timeout: 3000 });
+  expect(update).toHaveBeenCalledTimes(2);
+});
+
+test('a server rejection is not retried', async () => {
+  const queryClient = new QueryClient();
+  update.mockResolvedValue({
+    error: { message: 'denied', details: '', hint: '', code: '42501' },
+    status: 403,
+  });
+  const { result } = renderHook(() => useToggleChecked('p1'), { wrapper: wrap(queryClient) });
+
+  act(() => result.current.mutate({ id: 'i1', value: true }));
+
+  await waitFor(() => expect(result.current.isError).toBe(true));
+  expect(update).toHaveBeenCalledTimes(1);
 });
