@@ -8,50 +8,76 @@
 
 @custom-variant dark (&:is(.dark *));
 
+/*
+ * Dark mode (P3-07/P3-02, spec 12: "keep hue, drop lightness", "system
+ * setting with a manual override in Settings"). Every token that changes in
+ * dark mode is written once as `light-dark(light, dark)` rather than in two
+ * separate blocks, so the light and dark palettes never drift apart. Which
+ * branch `light-dark()` picks follows the `color-scheme` property, which
+ * cascades from `:root` below: `light dark` (the default) means "follow the
+ * OS", and the explicit `[data-theme]` overrides pin it either way. `olive`
+ * is the fixed brand color from the PWA icon and is deliberately left plain
+ * (no light-dark(), same in both themes).
+ *
+ * Every pairing a screen actually renders (ink at 100% on cards/aisles/
+ * backgrounds, ink at 70%/60% card and aisle meta text, muted/olive-ink/
+ * warn/danger on surface) is checked against WCAG AA 4.5:1 in
+ * src/app/darkMode.test.ts — read that file before changing a value here.
+ */
+:root {
+  color-scheme: light dark;
+}
+:root[data-theme='light'] {
+  color-scheme: light;
+}
+:root[data-theme='dark'] {
+  color-scheme: dark;
+}
+
 /* Design tokens: PLAN.md section 12. Values are copied from the spec, not the image. */
 @theme static {
   --font-sans: 'Outfit', 'Avenir Next', 'Segoe UI', system-ui, sans-serif;
 
-  --color-bg-top: #f4ede8;
-  --color-bg-bottom: #f1e8e3;
-  --color-surface: #ffffff;
-  --color-ink: #1e1b18;
-  --color-muted: #8a817a;
+  --color-bg-top: light-dark(#f4ede8, #1e1915);
+  --color-bg-bottom: light-dark(#f1e8e3, #181311);
+  --color-surface: light-dark(#ffffff, #2b2622);
+  --color-ink: light-dark(#1e1b18, #f1edea);
+  --color-muted: light-dark(#8a817a, #b7aca4);
   --color-olive: #8b9b6c;
-  --color-olive-ink: #5f6b44;
-  --color-sand: #e3d9d0;
-  --color-blush: #f2dcd1;
-  --color-warn: #b9541b;
-  --color-warn-line: #e4b79e;
-  --color-danger: #b3261e;
+  --color-olive-ink: light-dark(#5f6b44, #b9ca91);
+  --color-sand: light-dark(#e3d9d0, #3f3831);
+  --color-blush: light-dark(#f2dcd1, #3e2f28);
+  --color-warn: light-dark(#b9541b, #e28c5a);
+  --color-warn-line: light-dark(#e4b79e, #634636);
+  --color-danger: light-dark(#b3261e, #e17670);
 
   /* Recipe card tints and their darker circle shades, assigned round-robin. */
-  --color-card-lavender: #c9ccf2;
-  --color-card-lavender-circle: #b4b8ea;
-  --color-card-yellow: #f1e284;
-  --color-card-yellow-circle: #e6d66a;
-  --color-card-sage: #c6ded6;
-  --color-card-sage-circle: #afcfc4;
-  --color-card-blush: #f2dcd1;
-  --color-card-blush-circle: #eacbbc;
-  --color-card-lilac: #b7b9e8;
-  --color-card-lilac-circle: #a3a6df;
-  --color-card-coral: #e2977f;
-  --color-card-coral-circle: #d5866d;
+  --color-card-lavender: light-dark(#c9ccf2, #31345e);
+  --color-card-lavender-circle: light-dark(#b4b8ea, #3d417b);
+  --color-card-yellow: light-dark(#f1e284, #433d19);
+  --color-card-yellow-circle: light-dark(#e6d66a, #625a22);
+  --color-card-sage: light-dark(#c6ded6, #314941);
+  --color-card-sage-circle: light-dark(#afcfc4, #406457);
+  --color-card-blush: light-dark(#f2dcd1, #563c2e);
+  --color-card-blush-circle: light-dark(#eacbbc, #724d3b);
+  --color-card-lilac: light-dark(#b7b9e8, #363763);
+  --color-card-lilac-circle: light-dark(#a3a6df, #424580);
+  --color-card-coral: light-dark(#e2977f, #673f32);
+  --color-card-coral-circle: light-dark(#d5866d, #864d3c);
 
   /* Aisle tints for the shopping list. */
-  --color-aisle-produce: #d5e6cf;
-  --color-aisle-meat: #f5d4ca;
-  --color-aisle-dairy: #f8edc2;
-  --color-aisle-bakery: #eedfc4;
-  --color-aisle-deli: #f6dcc6;
-  --color-aisle-frozen: #d6def4;
-  --color-aisle-pantry: #ece3d4;
-  --color-aisle-canned: #e0ddf0;
-  --color-aisle-spices: #f0cfc0;
-  --color-aisle-beverages: #cfe5e3;
-  --color-aisle-household: #e3e4ec;
-  --color-aisle-other: #ffffff;
+  --color-aisle-produce: light-dark(#d5e6cf, #2e3d29);
+  --color-aisle-meat: light-dark(#f5d4ca, #50332b);
+  --color-aisle-dairy: light-dark(#f8edc2, #302b17);
+  --color-aisle-bakery: light-dark(#eedfc4, #332c1f);
+  --color-aisle-deli: light-dark(#f6dcc6, #3c2d20);
+  --color-aisle-frozen: light-dark(#d6def4, #2c354e);
+  --color-aisle-pantry: light-dark(#ece3d4, #423a2e);
+  --color-aisle-canned: light-dark(#e0ddf0, #393550);
+  --color-aisle-spices: light-dark(#f0cfc0, #50362b);
+  --color-aisle-beverages: light-dark(#cfe5e3, #21302f);
+  --color-aisle-household: light-dark(#e3e4ec, #363845);
+  --color-aisle-other: light-dark(#ffffff, #2b2622);
 
   --radius-card: 24px;
   --radius-pill: 26px;
@@ -81,58 +107,6 @@
   --shadow-hairline: 0 0 0 1px rgba(30, 27, 24, 0.06);
 }
 
-/* Dark mode (P3-07, spec 12: "keep hue, drop lightness"). Surface-style
-   tokens get darker at the same hue; text tokens (ink, muted, olive-ink,
-   warn, danger) flip to a lighter value so they stay legible on those new
-   dark surfaces. `olive` is the fixed brand color from the PWA icon and is
-   deliberately left unchanged. Every pairing a screen actually renders
-   (ink at 100% on cards/aisles/backgrounds, ink at 70%/60% card and aisle
-   meta text, muted/olive-ink/warn/danger on surface) is checked against
-   WCAG AA 4.5:1 in src/app/darkMode.test.ts — read that file before
-   changing a value here. Follows system preference only; the manual
-   override in Settings is P3-02. */
-@media (prefers-color-scheme: dark) {
-  :root {
-    --color-bg-top: #1e1915;
-    --color-bg-bottom: #181311;
-    --color-surface: #2b2622;
-    --color-ink: #f1edea;
-    --color-muted: #b7aca4;
-    --color-olive-ink: #b9ca91;
-    --color-sand: #3f3831;
-    --color-blush: #3e2f28;
-    --color-warn: #e28c5a;
-    --color-warn-line: #634636;
-    --color-danger: #e17670;
-
-    --color-card-lavender: #31345e;
-    --color-card-lavender-circle: #3d417b;
-    --color-card-yellow: #433d19;
-    --color-card-yellow-circle: #625a22;
-    --color-card-sage: #314941;
-    --color-card-sage-circle: #406457;
-    --color-card-blush: #563c2e;
-    --color-card-blush-circle: #724d3b;
-    --color-card-lilac: #363763;
-    --color-card-lilac-circle: #424580;
-    --color-card-coral: #673f32;
-    --color-card-coral-circle: #864d3c;
-
-    --color-aisle-produce: #2e3d29;
-    --color-aisle-meat: #50332b;
-    --color-aisle-dairy: #302b17;
-    --color-aisle-bakery: #332c1f;
-    --color-aisle-deli: #3c2d20;
-    --color-aisle-frozen: #2c354e;
-    --color-aisle-pantry: #423a2e;
-    --color-aisle-canned: #393550;
-    --color-aisle-spices: #50362b;
-    --color-aisle-beverages: #21302f;
-    --color-aisle-household: #363845;
-    --color-aisle-other: #2b2622;
-  }
-}
-
 @layer base {
   /* The canvas behind the page: what iOS paints in the status-bar strip and in
      the rubber-band overscroll area. Without it those read white, not sand. */
@@ -158,8 +132,9 @@
 }
 
 /* shadcn/ui semantic names mapped onto the section 12 tokens above, so the
-   generated components pick up the palette without per-file edits. Dark mode
-   values are derived later (spec 12: keep hue, drop lightness). */
+   generated components pick up the palette without per-file edits. Each
+   token above already carries its own dark value via light-dark(), so these
+   follow automatically. */
 @theme inline {
   --font-heading: var(--font-sans);
   --color-background: var(--color-surface);

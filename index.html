@@ -19,6 +19,23 @@
          and needs this link instead. Reuses the 192 px icon; iOS downsamples
          it, and a separate 180 px export isn't worth a third asset. -->
     <link rel="apple-touch-icon" href="/icons/icon-192.png" />
+    <!-- P3-02: applies the stored dark-mode override (Settings > Appearance)
+         before first paint. `src/main.tsx` is a module script, which the
+         browser always defers past first paint, so waiting for React to
+         mount and call src/lib/theme.ts's setTheme would flash the wrong
+         theme for a frame. This tiny duplicate of that module's read logic
+         is the tradeoff: the storage key and the 'light'/'dark' values have
+         to be kept in sync with src/lib/theme.ts by hand. -->
+    <script>
+      (function () {
+        try {
+          var theme = localStorage.getItem('basketful-theme');
+          if (theme === 'light' || theme === 'dark') {
+            document.documentElement.setAttribute('data-theme', theme);
+          }
+        } catch {}
+      })();
+    </script>
   </head>
   <body>
     <div id="root"></div>

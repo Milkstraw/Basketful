@@ -1,9 +1,27 @@
 // P0-05 placeholder pages: each tab renders its top bar and empty state.
 // Real screens replace these in phases 1 through 4.
+import { LogOut } from 'lucide-react';
+import { Button } from '@/components/ui/button';
+import { signOut } from '@/features/auth/AuthProvider';
+import { CatalogSection } from '@/features/settings/CatalogSection';
+import { DefaultServingsSection } from '@/features/settings/DefaultServingsSection';
 import { ExportSection } from '@/features/settings/ExportSection';
 import { InstallSection } from '@/features/settings/InstallSection';
+import { StoresSection } from '@/features/settings/StoresSection';
+import { ThemeSection } from '@/features/settings/ThemeSection';
 import { UnitsSection } from '@/features/settings/UnitsSection';
+import { WeekStartSection } from '@/features/settings/WeekStartSection';
 import { TopBar } from './AppShell';
+
+function SignOutSection() {
+  return (
+    <section className="flex flex-col gap-3 rounded-card bg-surface p-5">
+      <Button variant="destructive" onClick={() => void signOut()} className="self-start">
+        <LogOut /> Sign out
+      </Button>
+    </section>
+  );
+}
 
 function Heading({ eyebrow, children }: { eyebrow: string; children: React.ReactNode }) {
   return (
@@ -22,10 +40,15 @@ export function SettingsPage() {
         <b className="font-bold">Settings</b>
       </Heading>
       <div className="flex flex-col gap-5">
+        <WeekStartSection />
         <UnitsSection />
+        <DefaultServingsSection />
+        <ThemeSection />
+        <StoresSection />
+        <CatalogSection />
         <ExportSection />
         <InstallSection />
-        <p className="text-body text-muted">Week start and stores land in phase 3.</p>
+        <SignOutSection />
       </div>
     </>
   );

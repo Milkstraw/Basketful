@@ -764,6 +764,7 @@ export type Database = {
         Args: { p_household_id: string; p_week_start: string };
         Returns: string;
       };
+      delete_store: { Args: { p_store_id: string }; Returns: undefined };
       ensure_plan: {
         Args: { p_household_id: string; p_week_start: string };
         Returns: string;
@@ -779,6 +780,10 @@ export type Database = {
       is_household_member: { Args: { household_id: string }; Returns: boolean };
       move_plan_recipe: {
         Args: { p_day: number; p_index: number; p_plan_recipe_id: string };
+        Returns: undefined;
+      };
+      move_store: {
+        Args: { p_direction: string; p_store_id: string };
         Returns: undefined;
       };
       plan_visible: { Args: { plan_id: string }; Returns: boolean };
@@ -801,6 +806,7 @@ export type Database = {
           version_updated_at: string;
         }[];
       };
+      set_default_store: { Args: { p_store_id: string }; Returns: undefined };
       set_item_placement: {
         Args: { p_category: string; p_item_id: string; p_store_id: string };
         Returns: undefined;

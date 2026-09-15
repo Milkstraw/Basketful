@@ -1,0 +1,188 @@
+// P3-02: ingredient catalog + staples (spec 4.7, 7 Settings "staples list,
+// catalog editor"). One list backs both: a staple is a catalog row with
+// is_staple set, so a filter chip covers the "staples list" bullet instead
+// of a second, near-identical screen.
+import { useState } from 'react';
+import { Pencil, Trash2 } from 'lucide-react';
+import { toast } from 'sonner';
+import { Badge } from '@/components/ui/badge';
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import { Skeleton } from '@/components/ui/skeleton';
+import { useHousehold } from '@/features/auth/AuthProvider';
+import { reportError } from '@/lib/report';
+import { cn } from '@/lib/utils';
+import { CatalogItemSheet } from './CatalogItemSheet';
+import {
+  useAddCatalogItem,
+  useCatalog,
+  useDeleteCatalogItem,
+  useRestoreCatalogItem,
+  useUpdateCatalogItem,
+  type CatalogItem,
+} from './catalogApi';
+import { useStores } from './storesApi';
+
+export function CatalogSection() {
+  const household = useHousehold();
+  const householdId = household.data?.household_id;
+  const catalog = useCatalog(householdId);
+  const stores = useStores(householdId);
+  const addItem = useAddCatalogItem(householdId);
+  const updateItem = useUpdateCatalogItem(householdId);
+  const deleteItem = useDeleteCatalogItem(householdId);
+  const restoreItem = useRestoreCatalogItem(householdId);
+
+  const [name, setName] = useState('');
+  const [staplesOnly, setStaplesOnly] = useState(false);
+  const [editing, setEditing] = useState<CatalogItem | null>(null);
+
+  const fail = (message: string) => (error: unknown) => {
+    reportError(error, { action: 'edit catalog' });
+    toast.error(message);
+  };
+
+  const submitAdd = (e: React.FormEvent) => {
+    e.preventDefault();
+    const trimmed = name.trim();
+    if (!trimmed) return;
+    addItem.mutate(trimmed, {
+      onError: fail('Could not add that ingredient. Try again.'),
+      onSuccess: () => setName(''),
+    });
+  };
+
+  const remove = (item: CatalogItem) =>
+    deleteItem.mutate(item.id, {
+      onError: fail('Could not remove that ingredient. Try again.'),
+      onSuccess: () => {
+        toast(`Removed ${item.canonical_name}`, {
+          duration: 5000,
+          action: { label: 'Undo', onClick: () => restoreItem.mutate(item) },
+        });
+      },
+    });
+
+  const list = (catalog.data ?? []).filter((i) => !staplesOnly || i.is_staple);
+
+  return (
+    <section className="flex flex-col gap-3 rounded-card bg-surface p-5">
+      <h2 className="text-card-title">Ingredient catalog</h2>
+      <p className="text-row text-muted">
+        Aliases, aisle, store, and purchase unit for each ingredient. Staples always stay on the
+        list as a reminder to check the pantry.
+      </p>
+      <div
+        role="radiogroup"
+        aria-label="Filter"
+        className="flex gap-1.5 self-start rounded-full bg-bg-top p-[5px]"
+      >
+        {(
+          [
+            [false, 'All'],
+            [true, 'Staples'],
+          ] as const
+        ).map(([value, label]) => (
+          <button
+            key={label}
+            type="button"
+            role="radio"
+            aria-checked={staplesOnly === value}
+            onClick={() => setStaplesOnly(value)}
+            className={cn(
+              'min-h-12 rounded-full px-[18px] text-[14px] font-medium',
+              staplesOnly === value ? 'bg-ink text-surface' : 'text-muted',
+            )}
+          >
+            {label}
+          </button>
+        ))}
+      </div>
+
+      {catalog.isLoading ? (
+        <div className="flex flex-col gap-1.5">
+          <Skeleton className="h-12 w-full rounded-tab" />
+          <Skeleton className="h-12 w-full rounded-tab" />
+        </div>
+      ) : list.length === 0 ? (
+        <p className="text-body text-muted">
+          {staplesOnly ? 'No staples yet.' : 'No ingredients yet.'}
+        </p>
+      ) : (
+        <ul className="flex flex-col gap-1.5">
+          {list.map((item) => (
+            <li
+              key={item.id}
+              className="flex min-h-12 items-center gap-2 rounded-tab bg-bg-top pr-1 pl-4"
+            >
+              <button
+                type="button"
+                onClick={() => setEditing(item)}
+                className="flex min-h-12 grow items-center gap-2 py-1.5 text-left"
+              >
+                <span className="truncate text-row text-ink">{item.canonical_name}</span>
+                <span className="shrink-0 text-meta text-muted">{item.category}</span>
+                {item.is_staple && <Badge variant="pantry">staple</Badge>}
+              </button>
+              <Button
+                type="button"
+                variant="ghost"
+                size="circle"
+                aria-label={`Edit ${item.canonical_name}`}
+                onClick={() => setEditing(item)}
+              >
+                <Pencil className="size-4" />
+              </Button>
+              <Button
+                type="button"
+                variant="ghost"
+                size="circle"
+                aria-label={`Delete ${item.canonical_name}`}
+                onClick={() => remove(item)}
+                className="text-danger"
+              >
+                <Trash2 className="size-4" />
+              </Button>
+            </li>
+          ))}
+        </ul>
+      )}
+
+      <form onSubmit={submitAdd} className="flex items-center gap-2">
+        <Input
+          aria-label="New ingredient name"
+          placeholder="Add an ingredient…"
+          value={name}
+          onChange={(e) => setName(e.target.value)}
+          disabled={!householdId}
+        />
+        <Button
+          type="submit"
+          variant="surface"
+          size="sm"
+          disabled={!householdId || !name.trim() || addItem.isPending}
+        >
+          Add
+        </Button>
+      </form>
+
+      <CatalogItemSheet
+        key={editing?.id}
+        item={editing}
+        stores={stores.data ?? []}
+        saving={updateItem.isPending}
+        onClose={() => setEditing(null)}
+        onSave={(edits) => {
+          if (!editing) return;
+          updateItem.mutate(
+            { id: editing.id, edits },
+            {
+              onSuccess: () => setEditing(null),
+              onError: fail('Could not save that ingredient. Try again.'),
+            },
+          );
+        }}
+      />
+    </section>
+  );
+}
