@@ -108,6 +108,26 @@ export function useSetPlanDay(householdId: string | undefined, weekStart: string
   });
 }
 
+/**
+ * P2-10 "Finish shopping": done status, cooked stats, and the optional
+ * roll-over in one idempotent RPC. Resolves to next week's plan id when items
+ * were rolled over.
+ */
+export function useFinishPlan() {
+  const invalidate = useInvalidatePlans();
+  return useMutation({
+    mutationFn: async (args: { planId: string; rollOver: boolean }) => {
+      const { data, error } = await supabase.rpc('finish_plan', {
+        p_plan_id: args.planId,
+        p_roll_over: args.rollOver,
+      });
+      if (error) throw error;
+      return data;
+    },
+    onSettled: invalidate,
+  });
+}
+
 /** Error code copy_last_week raises when the week already has recipes or items. */
 export const WEEK_NOT_EMPTY = 'BF409';
 

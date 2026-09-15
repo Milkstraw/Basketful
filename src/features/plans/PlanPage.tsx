@@ -25,6 +25,7 @@ import {
   ArrowDown,
   ArrowRightLeft,
   ArrowUp,
+  CalendarCheck,
   CalendarDays,
   ChevronLeft,
   ChevronRight,
@@ -46,6 +47,14 @@ import { toast } from 'sonner';
 import { TopBar } from '@/app/AppShell';
 import { ServingsStepper } from '@/components/ServingsStepper';
 import { Button } from '@/components/ui/button';
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from '@/components/ui/dialog';
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -72,6 +81,7 @@ import {
   usePlan,
   usePlanStatus,
   useCopyLastWeek,
+  useFinishPlan,
   useMovePlanRecipe,
   useRemovePlanRecipe,
   useRestorePlanRecipe,
@@ -516,6 +526,8 @@ export function PlanPage() {
   const [moving, setMoving] = useState<PlanRecipe | null>(null);
   const move = useMovePlanRecipe(householdId, week);
   const generateList = useGenerateList();
+  const finishPlan = useFinishPlan();
+  const [finishing, setFinishing] = useState(false);
   // 4.5: touch drags start after a 250 ms hold so a swipe still scrolls.
   const sensors = useSensors(
     useSensor(MouseSensor, { activationConstraint: { distance: 4 } }),
@@ -575,6 +587,18 @@ export function PlanPage() {
       onSuccess: () => toast.success('List is ready'),
       onError: fail('generate list', 'Could not build the list. Try again.'),
     });
+
+  const finish = (rollOver: boolean) =>
+    finishPlan.mutate(
+      { planId: plan.data!.id, rollOver },
+      {
+        onSuccess: (nextPlanId) => {
+          setFinishing(false);
+          toast.success(nextPlanId ? 'Done. Unbought items moved to next week' : 'Week is done');
+        },
+        onError: fail('finish plan', 'Could not finish the week. Try again.'),
+      },
+    );
 
   const copyLastWeek = () =>
     copy.mutate(undefined, {
@@ -685,6 +709,11 @@ export function PlanPage() {
                   ? 'Regenerate list'
                   : 'Generate list'}
             </Button>
+            {plan.data.generated_at && plan.data.status !== 'done' && (
+              <Button variant="surface" onClick={() => setFinishing(true)}>
+                <CalendarCheck /> Finish shopping
+              </Button>
+            )}
             {outOfDate && (
               <p role="status" className="text-[13px] text-warn">
                 List is out of date
@@ -778,6 +807,26 @@ export function PlanPage() {
           </DropList>
         </section>
       </DndContext>
+
+      <Dialog open={finishing} onOpenChange={setFinishing}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Finish shopping?</DialogTitle>
+            <DialogDescription>
+              The week is marked done and each recipe counts as cooked. Items not checked or skipped
+              can move to next week&apos;s list, at the same store.
+            </DialogDescription>
+          </DialogHeader>
+          <DialogFooter>
+            <Button variant="surface" onClick={() => finish(false)} disabled={finishPlan.isPending}>
+              Just finish
+            </Button>
+            <Button onClick={() => finish(true)} disabled={finishPlan.isPending}>
+              Move to next week
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
 
       <MoveSheet
         recipe={moving}

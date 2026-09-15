@@ -14,6 +14,7 @@ const mutations = vi.hoisted(() => ({
   rate: vi.fn(),
   move: vi.fn(),
   generate: vi.fn(),
+  finish: vi.fn(),
 }));
 const state = vi.hoisted(() => ({ plan: null as unknown, status: null as string | null }));
 
@@ -23,6 +24,7 @@ vi.mock('./api', () => ({
   usePlanStatus: () => ({ data: state.status, isPending: false, isError: false }),
   useSetPlanDay: () => ({ mutate: mutations.setDay, isPending: false }),
   useCopyLastWeek: () => ({ mutate: mutations.copy, isPending: false }),
+  useFinishPlan: () => ({ mutate: mutations.finish, isPending: false }),
   useRemovePlanRecipe: () => ({ mutate: mutations.remove }),
   useRestorePlanRecipe: () => ({ mutate: mutations.restore }),
   useUpdatePlanRecipe: () => ({ mutate: mutations.update, isPending: false }),
@@ -204,6 +206,31 @@ test('every card has a drag handle that does not scroll the page on touch', () =
   renderAt('/plan/2026-09-13');
   const handle = screen.getAllByRole('button', { name: 'Drag Weeknight Chili' })[0]!;
   expect(handle.className).toContain('touch-none');
+});
+
+test('Finish shopping appears once a list exists and offers the roll-over', () => {
+  renderAt('/plan/2026-09-13');
+  expect(screen.queryByRole('button', { name: 'Finish shopping' })).toBeNull();
+  cleanup();
+
+  (state.plan as Plan).generated_at = '2026-09-02T00:00:00Z';
+  renderAt('/plan/2026-09-13');
+  fireEvent.click(screen.getByRole('button', { name: 'Finish shopping' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Move to next week' }));
+  expect(mutations.finish).toHaveBeenCalledWith(
+    { planId: 'p1', rollOver: true },
+    expect.anything(),
+  );
+  fireEvent.click(screen.getByRole('button', { name: 'Just finish' }));
+  expect(mutations.finish).toHaveBeenCalledWith(
+    { planId: 'p1', rollOver: false },
+    expect.anything(),
+  );
+  cleanup();
+
+  (state.plan as Plan).status = 'done';
+  renderAt('/plan/2026-09-13');
+  expect(screen.queryByRole('button', { name: 'Finish shopping' })).toBeNull();
 });
 
 test('Generate list, then Regenerate with a warning once a used version changed', () => {

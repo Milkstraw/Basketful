@@ -47,6 +47,8 @@ const item = (over: Partial<ShopItem>): ShopItem => ({
   id: `i${++n}`,
   store_id: 'winco',
   name: `item ${n}`,
+  quantity: null,
+  unit: null,
   quantity_display: null,
   purchase_display: null,
   category: 'Other',
