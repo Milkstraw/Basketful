@@ -25,6 +25,7 @@ vi.mock('./api', () => ({
 }));
 vi.mock('./shopApi', () => ({
   usePlanItems: () => ({ data: state.items, isPending: false, isError: false, refetch: vi.fn() }),
+  usePlanItemsRealtime: () => {},
   useStores: () => ({ data: state.stores, isPending: false }),
   useToggleChecked: () => ({ mutate: mutations.toggleChecked, isPending: false }),
   useToggleSkipped: () => ({ mutate: mutations.toggleSkipped, isPending: false }),
