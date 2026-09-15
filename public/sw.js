@@ -50,10 +50,18 @@ self.addEventListener('fetch', (event) => {
   // Navigations (typing the URL, a fresh tab, iOS relaunching the installed
   // app): try the network first, fall back to the cached shell when offline.
   if (request.mode === 'navigate') {
+    // A good response refreshes the cached shell, so offline opens the latest
+    // deploy rather than whichever one installed the worker.
     event.respondWith(
-      fetch(request).catch(() =>
-        caches.match('/index.html').then((cached) => cached ?? Response.error()),
-      ),
+      fetch(request)
+        .then((response) => {
+          if (response.ok) {
+            const copy = response.clone();
+            caches.open(CACHE_NAME).then((cache) => cache.put('/index.html', copy));
+          }
+          return response;
+        })
+        .catch(() => caches.match('/index.html').then((cached) => cached ?? Response.error())),
     );
     return;
   }

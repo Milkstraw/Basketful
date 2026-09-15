@@ -30,3 +30,24 @@ test('the shell renders the four tabs with the current one marked', () => {
   ]);
   expect(links[2]?.getAttribute('aria-current')).toBe('page');
 });
+
+test.each([
+  ['/plan/2026-09-13/shop', '/shop'],
+  ['/plan/2026-09-13/shop/item/i1', '/shop'],
+  ['/plan/2026-09-13', '/plan'],
+  ['/recipes/r1/edit', '/recipes'],
+])('on %s the %s tab is current', (path, tab) => {
+  render(
+    <MemoryRouter initialEntries={[path]}>
+      <Routes>
+        <Route element={<AppShell />}>
+          <Route path="*" element={<h1>Screen</h1>} />
+        </Route>
+      </Routes>
+    </MemoryRouter>,
+  );
+  const current = within(screen.getByRole('navigation', { name: 'Main' }))
+    .getAllByRole('link')
+    .filter((l) => l.getAttribute('aria-current') === 'page');
+  expect(current.map((l) => l.getAttribute('href'))).toEqual([tab]);
+});

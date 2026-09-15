@@ -5,7 +5,7 @@
 // never intercepted. Mirrors the file-reading approach in pwa.test.ts.
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
-import { describe, expect, test } from 'vitest';
+import { describe, expect, test, vi } from 'vitest';
 
 const source = readFileSync(resolve('public/sw.js'), 'utf8');
 
@@ -42,4 +42,24 @@ describe('service worker request routing (public/sw.js)', () => {
     // Guards against a naive substring check matching an attacker-controlled host.
     expect(isExcluded(new URL('https://supabase.co.evil.example/x'))).toBe(false);
   });
+});
+
+test('a successful navigation refreshes the cached shell', async () => {
+  const listeners: Record<string, (event: unknown) => void> = {};
+  const put = vi.fn();
+  const stubSelf = {
+    location: { origin: 'https://basketful.app' },
+    addEventListener: (type: string, fn: (event: unknown) => void) => (listeners[type] = fn),
+  };
+  const stubCaches = { open: async () => ({ put }), match: async () => undefined };
+  const stubFetch = async () => new Response('<html>new deploy</html>');
+  new Function('self', 'caches', 'fetch', source)(stubSelf, stubCaches, stubFetch);
+
+  let responded: Promise<Response> | undefined;
+  listeners.fetch!({
+    request: { method: 'GET', url: 'https://basketful.app/plan', mode: 'navigate' },
+    respondWith: (p: Promise<Response>) => (responded = p),
+  });
+  expect(await (await responded!).text()).toBe('<html>new deploy</html>');
+  await vi.waitFor(() => expect(put).toHaveBeenCalledWith('/index.html', expect.any(Response)));
 });

@@ -4,7 +4,7 @@
 // 32 px on desktop, 720 px max.
 import type { ReactNode } from 'react';
 import { ArrowLeft, BookOpen, CalendarDays, Settings, ShoppingBasket } from 'lucide-react';
-import { NavLink, Outlet, useNavigate } from 'react-router';
+import { Link, Outlet, useLocation, useNavigate } from 'react-router';
 import { Button } from '@/components/ui/button';
 import { LogoMark } from '@/components/LogoMark';
 import { OfflineBanner } from '@/components/OfflineBanner';
@@ -16,21 +16,30 @@ const tabs = [
   { to: '/settings', label: 'Settings', Icon: Settings },
 ];
 
+// The shopping list lives at /plan/:week/shop, under Plan's path, so the tab
+// is picked by path shape rather than NavLink's prefix match.
+function currentTab(pathname: string): string | undefined {
+  if (/^\/plan\/[^/]+\/shop(\/|$)/.test(pathname)) return '/shop';
+  return tabs.find(({ to }) => pathname === to || pathname.startsWith(`${to}/`))?.to;
+}
+
 export function NavPill() {
+  const current = currentTab(useLocation().pathname);
   return (
     <nav
       aria-label="Main"
       className="fixed bottom-[calc(22px+env(safe-area-inset-bottom))] left-1/2 z-40 flex -translate-x-1/2 gap-1 rounded-[30px] bg-surface p-1.5 shadow-nav md:top-1/2 md:bottom-auto md:left-8 md:-translate-x-0 md:-translate-y-1/2 md:flex-col"
     >
       {tabs.map(({ to, label, Icon }) => (
-        <NavLink
+        <Link
           key={to}
           to={to}
           aria-label={label}
+          aria-current={current === to ? 'page' : undefined}
           className="flex size-14 items-center justify-center rounded-tab text-ink transition-colors outline-none focus-visible:ring-3 focus-visible:ring-ring/50 aria-[current=page]:bg-ink aria-[current=page]:text-surface"
         >
           <Icon className="size-[22px]" />
-        </NavLink>
+        </Link>
       ))}
     </nav>
   );
