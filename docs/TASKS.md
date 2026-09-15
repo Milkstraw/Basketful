@@ -150,7 +150,7 @@ completes it. Spec references are to `PLAN.md`.
 - [x] **P2-10** Finish shopping: status `done`, RPC `finish_plan`
       (idempotent cooked stats), roll-over of unbought items.
 - [x] **P2-11** Metric display setting with display-time conversion.
-- [ ] **P2-12** Playwright smoke: two onion recipes → list shows 2 with link
+- [x] **P2-12** Playwright smoke: two onion recipes → list shows 2 with link
       icon → sources page → recipe detail → source icon present/absent;
       check-off survives reload; second phone sees the check within 2 s.
 
