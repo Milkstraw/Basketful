@@ -70,11 +70,11 @@ export function CookModePage() {
   return (
     <div className="mx-auto flex min-h-dvh max-w-[720px] flex-col gap-5 p-6 pb-[max(24px,env(safe-area-inset-bottom))]">
       <header className="flex items-center justify-between gap-3">
-        <Link to={`/recipes/${id}?version=${version.id}`} aria-label="Exit cook mode">
-          <Button variant="surface" size="circle">
+        <Button variant="surface" size="circle" asChild>
+          <Link to={`/recipes/${id}?version=${version.id}`} aria-label="Exit cook mode">
             <X />
-          </Button>
-        </Link>
+          </Link>
+        </Button>
         <p className="truncate text-eyebrow text-muted">{version.title}</p>
         <span className="size-11 shrink-0" aria-hidden />
       </header>
