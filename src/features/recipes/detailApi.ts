@@ -7,6 +7,7 @@ import { detectTags, reconcileTags, type TagDef } from '@/features/tagging/detec
 import { structuredFromSnapshot } from '@/features/tagging/snapshot';
 import type { Step } from '@/lib/instructions';
 import { supabase } from '@/lib/supabase';
+import type { UnitSystem } from '@/lib/units';
 import type { Json } from '@/types/database';
 import type { IngredientRow } from './api';
 import type { VersionRef } from './versions';
@@ -113,13 +114,14 @@ export function usePlanDefaults(householdId: string | undefined) {
     queryFn: async () => {
       const [household, settings] = await Promise.all([
         supabase.from('households').select('default_servings').eq('id', householdId!).single(),
-        supabase.from('user_settings').select('week_start_dow').maybeSingle(),
+        supabase.from('user_settings').select('week_start_dow, unit_system').maybeSingle(),
       ]);
       if (household.error) throw household.error;
       if (settings.error) throw settings.error;
       return {
         defaultServings: Number(household.data.default_servings) || 4,
         weekStartDow: settings.data?.week_start_dow ?? 0,
+        unitSystem: (settings.data?.unit_system ?? 'us') as UnitSystem,
       };
     },
   });

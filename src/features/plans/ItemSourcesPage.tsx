@@ -7,9 +7,10 @@ import { TopBar } from '@/app/AppShell';
 import { EmptyState } from '@/components/EmptyState';
 import { Skeleton } from '@/components/ui/skeleton';
 import { useHousehold } from '@/features/auth/AuthProvider';
+import { usePlanDefaults } from '@/features/recipes/detailApi';
 import { tint } from '@/features/recipes/tints';
 import { usePlan } from './api';
-import { groupSources, sourceQuantity } from './shop';
+import { groupSources, itemQuantity, sourceQuantity } from './shop';
 import { usePlanItem } from './shopApi';
 import { isDateString } from './weeks';
 
@@ -38,6 +39,7 @@ export function ItemSourcesPage() {
   const valid = isDateString(week) && !!params.itemId;
   const plan = usePlan(valid ? householdId : undefined, week);
   const item = usePlanItem(plan.data?.id, valid ? params.itemId : undefined);
+  const system = usePlanDefaults(householdId).data?.unitSystem ?? 'us';
 
   if (!valid) return <Navigate to="/plan" replace />;
   // item only fetches once a plan exists; a week with no plan yet is not "still loading".
@@ -75,7 +77,7 @@ export function ItemSourcesPage() {
           {[data.category, data.store?.name].filter(Boolean).join(' · ')}
         </p>
         <h1 className="text-heading">
-          {data.name} {data.quantity_display && <>— {data.quantity_display}</>}
+          {data.name} {data.quantity_display && <>— {itemQuantity(data, system)}</>}
         </h1>
         {!!groups.length && (
           <p className="text-[14px] text-muted">
@@ -109,7 +111,7 @@ export function ItemSourcesPage() {
                   {group.entries.map((entry, j) => (
                     <div key={j} className="flex items-baseline gap-2.5">
                       <span className="text-[20px] font-bold tabular-nums">
-                        {sourceQuantity(entry) ?? '—'}
+                        {sourceQuantity(entry, system) ?? '—'}
                       </span>
                       <span className="text-[13px] text-ink/70">“{entry.raw_text}”</span>
                     </div>

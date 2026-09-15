@@ -1,7 +1,7 @@
 // Shopping mode view logic (spec 4.8). Pure: the plan's items and a store's
 // aisle order in, what a store tab shows out.
 import { systemOf } from '@/lib/ingredients/merge';
-import { formatQuantity } from '@/lib/units';
+import { formatQuantity, isMeasured, type UnitSystem } from '@/lib/units';
 
 export interface ItemSource {
   recipe_id: string;
@@ -16,6 +16,9 @@ export interface ShopItem {
   id: string;
   store_id: string | null;
   name: string;
+  /** The stored total behind quantity_display; null once edited by hand or mixed ("1 cup + 200 g"). */
+  quantity: number | null;
+  unit: string | null;
   quantity_display: string | null;
   purchase_display: string | null;
   category: string;
@@ -145,7 +148,23 @@ export function groupSources(sources: ItemSource[]): SourceGroup[] {
 }
 
 /** A source line's scaled amount as the sources page shows it ("1", "3 tbsp"). */
-export function sourceQuantity(source: Pick<ItemSource, 'quantity' | 'unit'>): string | null {
+export function sourceQuantity(
+  source: Pick<ItemSource, 'quantity' | 'unit'>,
+  system: UnitSystem = systemOf(source.unit),
+): string | null {
   if (source.quantity === null) return null;
-  return formatQuantity(source.quantity, source.unit, systemOf(source.unit));
+  return formatQuantity(source.quantity, source.unit, system);
+}
+
+/**
+ * P2-11: a list row's amount in the viewer's unit system, converted at
+ * display time from the stored total (spec 4.7). Countable, mixed, and
+ * hand-edited amounts have no measured total and show as stored.
+ */
+export function itemQuantity(
+  item: Pick<ShopItem, 'quantity' | 'unit' | 'quantity_display'>,
+  system: UnitSystem,
+): string | null {
+  if (item.quantity === null || !isMeasured(item.unit)) return item.quantity_display;
+  return formatQuantity(item.quantity, item.unit, system);
 }

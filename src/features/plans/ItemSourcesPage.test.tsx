@@ -11,6 +11,9 @@ vi.mock('./api', () => ({
 vi.mock('./shopApi', () => ({
   usePlanItem: () => ({ data: state.item, isPending: false, isError: false }),
 }));
+vi.mock('@/features/recipes/detailApi', () => ({
+  usePlanDefaults: () => ({ data: { defaultServings: 4, weekStartDow: 0, unitSystem: 'us' } }),
+}));
 vi.mock('@/features/auth/AuthProvider', () => ({
   useHousehold: () => ({ data: { household_id: 'h1', role: 'owner' }, isPending: false }),
 }));
@@ -32,6 +35,8 @@ beforeEach(() => {
     store_id: 'winco',
     store: { name: 'Winco' },
     name: 'Yellow onion',
+    quantity: 2,
+    unit: null,
     quantity_display: '2',
     purchase_display: null,
     category: 'Produce',

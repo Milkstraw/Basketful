@@ -4,6 +4,7 @@ import {
   aisleTint,
   DEFAULT_AISLE_ORDER,
   groupSources,
+  itemQuantity,
   sourceQuantity,
   staples,
   storeCounts,
@@ -16,6 +17,8 @@ const item = (over: Partial<ShopItem>): ShopItem => ({
   id: `i${++n}`,
   store_id: 'winco',
   name: `item ${n}`,
+  quantity: null,
+  unit: null,
   quantity_display: null,
   purchase_display: null,
   category: 'Other',
@@ -112,5 +115,28 @@ describe('sourceQuantity', () => {
     expect(sourceQuantity({ quantity: 1, unit: null })).toBe('1');
     expect(sourceQuantity({ quantity: 3, unit: 'tbsp' })).toBe('3 tbsp');
     expect(sourceQuantity({ quantity: null, unit: null })).toBeNull();
+  });
+});
+
+describe('itemQuantity', () => {
+  const milk = { quantity: 3, unit: 'cup', quantity_display: '3 cups' };
+
+  test('a stored total converts at display time to the viewer units (spec 10)', () => {
+    expect(itemQuantity(milk, 'us')).toBe('3 cups');
+    expect(itemQuantity(milk, 'metric')).toBe('710 ml');
+    expect(itemQuantity({ quantity: 500, unit: 'g', quantity_display: '500 g' }, 'us')).toBe(
+      '1.1 lb',
+    );
+  });
+
+  test('countable, mixed, and hand-edited amounts show as stored', () => {
+    expect(itemQuantity({ quantity: 2, unit: null, quantity_display: '2' }, 'metric')).toBe('2');
+    const mixed = { quantity: null, unit: null, quantity_display: '1 cup + 200 g' };
+    expect(itemQuantity(mixed, 'metric')).toBe('1 cup + 200 g');
+    expect(itemQuantity({ quantity: null, unit: null, quantity_display: null }, 'us')).toBeNull();
+  });
+
+  test('source lines convert too', () => {
+    expect(sourceQuantity({ quantity: 1, unit: 'cup' }, 'metric')).toBe('237 ml');
   });
 });

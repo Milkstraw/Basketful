@@ -147,9 +147,9 @@ completes it. Spec references are to `PLAN.md`.
       pending local mutation.
 - [x] **P2-09** Item sources page (§4.8) with per-recipe rows linking to
       `/recipes/:id?version=`.
-- [ ] **P2-10** Finish shopping: status `done`, RPC `finish_plan`
+- [x] **P2-10** Finish shopping: status `done`, RPC `finish_plan`
       (idempotent cooked stats), roll-over of unbought items.
-- [ ] **P2-11** Metric display setting with display-time conversion.
+- [x] **P2-11** Metric display setting with display-time conversion.
 - [ ] **P2-12** Playwright smoke: two onion recipes → list shows 2 with link
       icon → sources page → recipe detail → source icon present/absent;
       check-off survives reload; second phone sees the check within 2 s.

@@ -1,6 +1,7 @@
 // P0-05 placeholder pages: each tab renders its top bar and empty state.
 // Real screens replace these in phases 1 through 4.
 import { ExportSection } from '@/features/settings/ExportSection';
+import { UnitsSection } from '@/features/settings/UnitsSection';
 import { TopBar } from './AppShell';
 
 function Heading({ eyebrow, children }: { eyebrow: string; children: React.ReactNode }) {
@@ -20,8 +21,9 @@ export function SettingsPage() {
         <b className="font-bold">Settings</b>
       </Heading>
       <div className="flex flex-col gap-5">
+        <UnitsSection />
         <ExportSection />
-        <p className="text-body text-muted">Week start, units, and stores land in phase 3.</p>
+        <p className="text-body text-muted">Week start and stores land in phase 3.</p>
       </div>
     </>
   );

@@ -32,11 +32,13 @@ import { useHousehold } from '@/features/auth/AuthProvider';
 import { usePlanDefaults } from '@/features/recipes/detailApi';
 import { reportError } from '@/lib/report';
 import { weekStart as weekStartOf } from '@/lib/servings';
+import type { UnitSystem } from '@/lib/units';
 import { cn } from '@/lib/utils';
 import { usePlan, usePlanStatus } from './api';
 import {
   DEFAULT_AISLE_ORDER,
   aisleGroups,
+  itemQuantity,
   staples as staplesOf,
   storeCounts,
   type ShopItem,
@@ -143,10 +145,12 @@ function ItemRow({
   planId,
   onOpenSheet,
   sourcesHref,
+  system,
 }: {
   item: ShopItem;
   planId: string;
   onOpenSheet: () => void;
+  system: UnitSystem;
   sourcesHref: string | null;
 }) {
   const toggleChecked = useToggleChecked(planId);
@@ -207,7 +211,7 @@ function ItemRow({
           item.is_checked && 'text-muted line-through',
         )}
       >
-        {item.quantity_display}
+        {itemQuantity(item, system)}
       </span>
       <button
         type="button"
@@ -225,11 +229,13 @@ function ItemSheet({
   item,
   stores,
   planId,
+  system,
   onClose,
 }: {
   item: ShopItem | null;
   stores: Store[];
   planId: string;
+  system: UnitSystem;
   onClose: () => void;
 }) {
   // Local overrides, null until touched; the parent remounts this (key={editing?.id})
@@ -245,7 +251,8 @@ function ItemSheet({
   const [saving, setSaving] = useState(false);
 
   if (!item) return null;
-  const quantityValue = quantity ?? item.quantity_display ?? '';
+  const shown = itemQuantity(item, system) ?? '';
+  const quantityValue = quantity ?? shown;
   const categoryValue = category ?? item.category;
   const storeIdValue = storeId ?? item.store_id ?? '';
 
@@ -258,7 +265,7 @@ function ItemSheet({
     setSaving(true);
     try {
       const tasks: Promise<unknown>[] = [];
-      if (quantity !== null && quantityValue !== (item.quantity_display ?? '')) {
+      if (quantity !== null && quantityValue !== shown) {
         tasks.push(
           updateQuantity.mutateAsync({ id: item.id, quantityDisplay: quantityValue || null }),
         );
@@ -405,6 +412,7 @@ function StaplesSummary({
   onToggle,
   onOpenSheet,
   sourcesHref,
+  system,
 }: {
   items: ShopItem[];
   storeId: string;
@@ -413,6 +421,7 @@ function StaplesSummary({
   onToggle: () => void;
   onOpenSheet: (item: ShopItem) => void;
   sourcesHref: (item: ShopItem) => string | null;
+  system: UnitSystem;
 }) {
   const list = staplesOf(items, storeId);
   if (!list.length) return null;
@@ -436,6 +445,7 @@ function StaplesSummary({
               planId={planId}
               onOpenSheet={() => onOpenSheet(item)}
               sourcesHref={sourcesHref(item)}
+              system={system}
             />
           ))}
         </div>
@@ -456,6 +466,7 @@ export function ShoppingPage() {
   const planId = plan.data?.id;
   const items = usePlanItems(planId);
   const stores = useStores(householdId);
+  const system = usePlanDefaults(householdId).data?.unitSystem ?? 'us';
   const [editing, setEditing] = useState<ShopItem | null>(null);
   const [staplesOpen, setStaplesOpen] = useState(false);
 
@@ -584,6 +595,7 @@ export function ShoppingPage() {
                 onToggle={() => setStaplesOpen((o) => !o)}
                 onOpenSheet={setEditing}
                 sourcesHref={sourcesHref}
+                system={system}
               />
               <div className="flex flex-col gap-3 pb-6">
                 {aisleGroups(allItems, selected.id, selected.aisle_order).map((group) => (
@@ -605,6 +617,7 @@ export function ShoppingPage() {
                           planId={planId!}
                           onOpenSheet={() => setEditing(item)}
                           sourcesHref={sourcesHref(item)}
+                          system={system}
                         />
                       ))}
                     </div>
@@ -621,6 +634,7 @@ export function ShoppingPage() {
         item={editing}
         stores={storeList}
         planId={planId ?? ''}
+        system={system}
         onClose={() => setEditing(null)}
       />
     </>

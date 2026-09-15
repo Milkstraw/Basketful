@@ -18,7 +18,7 @@ export function usePlanItems(planId: string | undefined) {
       const { data, error } = await supabase
         .from('plan_items')
         .select(
-          `id, store_id, name, quantity_display, purchase_display, category,
+          `id, store_id, name, quantity, unit, quantity_display, purchase_display, category,
            is_checked, is_skipped, is_manual, is_staple, is_optional, sources, position`,
         )
         .eq('plan_id', planId!)
@@ -110,14 +110,18 @@ export function useQuickAddItem(planId: string | undefined) {
   });
 }
 
-/** The quantity field of the long-press sheet: a plain text update, one table. */
+/**
+ * The quantity field of the long-press sheet: a plain text update, one table.
+ * The stored total is cleared so display-time conversion (P2-11) stops
+ * overriding the typed text.
+ */
 export function useUpdateItemQuantity(planId: string | undefined) {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: async ({ id, quantityDisplay }: { id: string; quantityDisplay: string | null }) => {
       const { error } = await supabase
         .from('plan_items')
-        .update({ quantity_display: quantityDisplay })
+        .update({ quantity_display: quantityDisplay, quantity: null, unit: null })
         .eq('id', id);
       if (error) throw error;
     },
@@ -174,6 +178,8 @@ export function useRestoreItem(planId: string | undefined) {
         plan_id: planId!,
         store_id: item.store_id,
         name: item.name,
+        quantity: item.quantity,
+        unit: item.unit,
         quantity_display: item.quantity_display,
         purchase_display: item.purchase_display,
         category: item.category,
@@ -200,7 +206,7 @@ export function usePlanItem(planId: string | undefined, itemId: string | undefin
       const { data, error } = await supabase
         .from('plan_items')
         .select(
-          `id, store_id, name, quantity_display, purchase_display, category,
+          `id, store_id, name, quantity, unit, quantity_display, purchase_display, category,
            is_checked, is_skipped, is_manual, is_staple, is_optional, sources, position,
            store:stores(name)`,
         )
