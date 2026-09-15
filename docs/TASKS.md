@@ -165,10 +165,10 @@ completes it. Spec references are to `PLAN.md`.
       rename, reorder, default, per-store aisle order), staples, catalog
       editor with purchase units, default servings, dark mode override,
       export/import, sign out.
-- [ ] **P3-03** Photo upload from the phone (canvas resize, direct upload,
+- [x] **P3-03** Photo upload from the phone (canvas resize, direct upload,
       replace, remove).
-- [ ] **P3-04** Cook mode (§7 screen 9) with wake lock.
-- [ ] **P3-05** "What's different" side-by-side for variants.
+- [x] **P3-04** Cook mode (§7 screen 9) with wake lock.
+- [x] **P3-05** "What's different" side-by-side for variants.
 - [ ] **P3-06** Export includes images as a zip; import restores into an
       empty household.
 - [x] **P3-07** Dark mode values derived per §12 and contrast-checked.

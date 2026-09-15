@@ -5,6 +5,7 @@ import { Toaster } from '@/components/ui/sonner';
 import { AuthGate } from '@/features/auth/AuthGate';
 import { AuthProvider } from '@/features/auth/AuthProvider';
 import { NewRecipePage } from '@/features/recipes/NewRecipePage';
+import { CookModePage } from '@/features/recipes/CookModePage';
 import { EditRecipePage } from '@/features/recipes/EditRecipePage';
 import { ImportRecipePage } from '@/features/recipes/ImportRecipePage';
 import { LibraryPage } from '@/features/recipes/LibraryPage';
@@ -57,6 +58,8 @@ export function App() {
                     <Route path="/shop" element={<ShopRedirect />} />
                     <Route path="/settings" element={<SettingsPage />} />
                   </Route>
+                  {/* Full screen, no nav pill (spec screen 9). */}
+                  <Route path="/recipes/:id/cook" element={<CookModePage />} />
                 </Route>
                 <Route path="*" element={<Navigate to="/recipes" replace />} />
               </Routes>
