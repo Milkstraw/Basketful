@@ -15,6 +15,10 @@
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-status-bar-style" content="default" />
     <meta name="apple-mobile-web-app-title" content="Basketful" />
+    <!-- P3-01: iOS ignores the manifest "icons" array for the home-screen icon
+         and needs this link instead. Reuses the 192 px icon; iOS downsamples
+         it, and a separate 180 px export isn't worth a third asset. -->
+    <link rel="apple-touch-icon" href="/icons/icon-192.png" />
   </head>
   <body>
     <div id="root"></div>

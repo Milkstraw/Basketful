@@ -3,13 +3,30 @@ import { MemoryRouter, Route, Routes } from 'react-router';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import { ItemSourcesPage } from './ItemSourcesPage';
 
-const state = vi.hoisted(() => ({ plan: null as unknown, item: null as unknown }));
+const state = vi.hoisted(() => ({
+  plan: null as unknown,
+  item: null as unknown,
+  planError: false,
+  itemError: false,
+  refetchPlan: () => {},
+  refetchItem: () => {},
+}));
 
 vi.mock('./api', () => ({
-  usePlan: () => ({ data: state.plan, isPending: false, isError: false }),
+  usePlan: () => ({
+    data: state.plan,
+    isPending: false,
+    isError: state.planError,
+    refetch: state.refetchPlan,
+  }),
 }));
 vi.mock('./shopApi', () => ({
-  usePlanItem: () => ({ data: state.item, isPending: false, isError: false }),
+  usePlanItem: () => ({
+    data: state.item,
+    isPending: false,
+    isError: state.itemError,
+    refetch: state.refetchItem,
+  }),
 }));
 vi.mock('@/features/recipes/detailApi', () => ({
   usePlanDefaults: () => ({ data: { defaultServings: 4, weekStartDow: 0, unitSystem: 'us' } }),
@@ -29,6 +46,8 @@ function renderAt(path: string) {
 }
 
 beforeEach(() => {
+  state.planError = false;
+  state.itemError = false;
   state.plan = { id: 'p1', week_start: '2026-09-13', status: 'shopping', generated_at: null };
   state.item = {
     id: 'onion',
@@ -105,4 +124,17 @@ test('a removed item shows "No longer on the list"', () => {
     'pathname',
     '/plan/2026-09-13/shop',
   );
+});
+
+test('a fetch error shows a retry banner, not the "No longer on the list" dead end (P3-08)', () => {
+  state.item = null;
+  state.itemError = true;
+  const refetch = vi.fn();
+  state.refetchItem = refetch;
+  renderAt('/plan/2026-09-13/shop/item/onion');
+
+  expect(screen.getByText('This item could not be loaded.')).toBeTruthy();
+  expect(screen.queryByText('No longer on the list.')).toBeNull();
+  screen.getByRole('button', { name: 'Retry' }).click();
+  expect(refetch).toHaveBeenCalled();
 });

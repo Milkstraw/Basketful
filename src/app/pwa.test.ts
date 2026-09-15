@@ -1,4 +1,4 @@
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { describe, expect, test } from 'vitest';
 import { APP_NAME } from './constants';
@@ -35,6 +35,16 @@ describe('web app manifest', () => {
   test('does not lock orientation', () => {
     expect(manifest).not.toHaveProperty('orientation');
   });
+
+  test('carries the 192 and 512 px basket icons (P3-01)', () => {
+    const icons = manifest.icons as Array<{ src: string; sizes: string; type: string }>;
+    expect(icons.map((i) => i.sizes).sort()).toEqual(['192x192', '512x512']);
+    for (const icon of icons) {
+      expect(icon.type).toBe('image/png');
+      expect(icon.src).toMatch(/^\/icons\/icon-(192|512)\.png$/);
+      expect(existsSync(resolve('public' + icon.src))).toBe(true);
+    }
+  });
 });
 
 describe('index.html', () => {
@@ -55,5 +65,10 @@ describe('index.html', () => {
 
   test('still covers the safe areas', () => {
     expect(html).toContain('viewport-fit=cover');
+  });
+
+  test('links the apple-touch-icon (P3-01)', () => {
+    expect(html).toContain('rel="apple-touch-icon"');
+    expect(html).toContain('href="/icons/icon-192.png"');
   });
 });

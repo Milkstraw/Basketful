@@ -1,6 +1,7 @@
 // P0-05 placeholder pages: each tab renders its top bar and empty state.
 // Real screens replace these in phases 1 through 4.
 import { ExportSection } from '@/features/settings/ExportSection';
+import { InstallSection } from '@/features/settings/InstallSection';
 import { UnitsSection } from '@/features/settings/UnitsSection';
 import { TopBar } from './AppShell';
 
@@ -23,6 +24,7 @@ export function SettingsPage() {
       <div className="flex flex-col gap-5">
         <UnitsSection />
         <ExportSection />
+        <InstallSection />
         <p className="text-body text-muted">Week start and stores land in phase 3.</p>
       </div>
     </>

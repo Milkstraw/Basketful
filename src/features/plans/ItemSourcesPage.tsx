@@ -5,6 +5,7 @@ import { ExternalLink, PackageSearch } from 'lucide-react';
 import { Link, Navigate, useParams } from 'react-router';
 import { TopBar } from '@/app/AppShell';
 import { EmptyState } from '@/components/EmptyState';
+import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
 import { useHousehold } from '@/features/auth/AuthProvider';
 import { usePlanDefaults } from '@/features/recipes/detailApi';
@@ -45,6 +46,30 @@ export function ItemSourcesPage() {
   // item only fetches once a plan exists; a week with no plan yet is not "still loading".
   const itemLoading = !!plan.data?.id && item.isPending;
   if (household.isPending || plan.isPending || itemLoading) return <ItemSkeleton />;
+
+  // A real fetch failure is not the same as "this item is gone" (below):
+  // that empty state links away to the list, which would hide a retryable
+  // error behind a dead end.
+  if (plan.isError || item.isError) {
+    return (
+      <>
+        <TopBar back />
+        <div
+          role="alert"
+          className="my-5 flex items-center justify-between gap-3 rounded-card bg-surface p-4 text-row"
+        >
+          This item could not be loaded.
+          <Button
+            size="sm"
+            variant="surface"
+            onClick={() => (plan.isError ? plan.refetch() : item.refetch())}
+          >
+            Retry
+          </Button>
+        </div>
+      </>
+    );
+  }
 
   if (!item.data) {
     return (
