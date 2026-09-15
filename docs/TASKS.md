@@ -142,7 +142,7 @@ completes it. Spec references are to `PLAN.md`.
       aisle cards tinted per §12, staples summary, row anatomy with link
       icon, quick-add per store, long-press sheet with category and store
       pickers writing back to the catalog.
-- [ ] **P2-08** Realtime subscription on `plan_items` with optimistic
+- [x] **P2-08** Realtime subscription on `plan_items` with optimistic
       toggles, retry, undo toasts, and echo suppression for items with a
       pending local mutation.
 - [x] **P2-09** Item sources page (§4.8) with per-recipe rows linking to

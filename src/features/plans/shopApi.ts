@@ -2,11 +2,21 @@
 // screen's writes. Category and store changes from the long-press sheet go
 // through the RPC below so the catalog write-back lands in the same
 // transaction as the item update (multi-table write, per CLAUDE.md).
+import { useEffect } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { toast } from 'sonner';
 import { supabase } from '@/lib/supabase';
 import { reportError } from '@/lib/report';
 import type { Json } from '@/types/database';
 import type { ShopItem } from './shop';
+
+/** Item ids with a write in flight, so our own realtime echo doesn't revert or flicker them (spec 4.8). */
+export const pendingMutationIds = new Set<string>();
+
+/** A network failure (no response reached the server) always carries status 0; a server-returned error does not. */
+export function isNetworkError(error: unknown): boolean {
+  return !!error && typeof error === 'object' && 'status' in error && error.status === 0;
+}
 
 export const itemsKey = (planId: string | undefined) => ['plans', 'items', planId] as const;
 
@@ -27,6 +37,34 @@ export function usePlanItems(planId: string | undefined) {
       return data as unknown as ShopItem[];
     },
   });
+}
+
+/**
+ * Subscribes to `plan_items` changes for the active plan (spec 4.8) so a
+ * check from the other phone shows up here without a manual refresh. Events
+ * for an item with a write of ours still in flight are dropped, so our own
+ * echo can't flicker or revert an optimistic toggle before it settles.
+ */
+export function usePlanItemsRealtime(planId: string | undefined) {
+  const queryClient = useQueryClient();
+  useEffect(() => {
+    if (!planId) return;
+    const channel = supabase
+      .channel(`plan_items:${planId}`)
+      .on(
+        'postgres_changes',
+        { event: '*', schema: 'public', table: 'plan_items', filter: `plan_id=eq.${planId}` },
+        (payload: { new: { id?: string } | null; old: { id?: string } | null }) => {
+          const id = payload.new?.id ?? payload.old?.id;
+          if (id && pendingMutationIds.has(id)) return;
+          queryClient.invalidateQueries({ queryKey: itemsKey(planId) });
+        },
+      )
+      .subscribe();
+    return () => {
+      supabase.removeChannel(channel);
+    };
+  }, [planId, queryClient]);
 }
 
 export interface Store {
@@ -66,7 +104,11 @@ function useToggleField(planId: string | undefined, field: 'is_checked' | 'is_sk
         .eq('id', id);
       if (error) throw error;
     },
+    // Network errors (dropped connection, not a server rejection) get up to 3 retries with backoff.
+    retry: (failureCount, error) => failureCount < 3 && isNetworkError(error),
+    retryDelay: (failureCount) => 500 * 2 ** failureCount,
     onMutate: async ({ id, value }) => {
+      pendingMutationIds.add(id);
       await queryClient.cancelQueries({ queryKey: key });
       const previous = queryClient.getQueryData<ShopItem[]>(key);
       if (previous) {
@@ -79,8 +121,12 @@ function useToggleField(planId: string | undefined, field: 'is_checked' | 'is_sk
     },
     onError: (_error, _vars, context) => {
       if (context?.previous) queryClient.setQueryData(key, context.previous);
+      toast.error('Could not update that item. Try again.');
     },
-    onSettled: () => queryClient.invalidateQueries({ queryKey: key }),
+    onSettled: (_data, _error, { id }) => {
+      pendingMutationIds.delete(id);
+      queryClient.invalidateQueries({ queryKey: key });
+    },
   });
 }
 

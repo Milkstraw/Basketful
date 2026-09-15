@@ -44,6 +44,7 @@ import {
 import {
   useDeleteItem,
   usePlanItems,
+  usePlanItemsRealtime,
   useQuickAddItem,
   useRestoreItem,
   useSetItemPlacement,
@@ -455,6 +456,7 @@ export function ShoppingPage() {
   const plan = usePlan(valid ? householdId : undefined, week);
   const planId = plan.data?.id;
   const items = usePlanItems(planId);
+  usePlanItemsRealtime(planId);
   const stores = useStores(householdId);
   const [editing, setEditing] = useState<ShopItem | null>(null);
   const [staplesOpen, setStaplesOpen] = useState(false);
