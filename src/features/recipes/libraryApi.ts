@@ -14,7 +14,7 @@ export function useLibrary() {
     queryFn: async (): Promise<LibraryRecipe[]> => {
       const [recipes, prefs] = await Promise.all([
         supabase.from('recipes').select(
-          `id, tint, image_path, is_favorite, is_archived, cooked_count, last_cooked_at,
+          `id, household_id, tint, image_path, is_favorite, is_archived, cooked_count, last_cooked_at,
            created_at, updated_at,
            versions:recipe_versions(id, kind, scope, scope_user_id, title, prep_minutes,
              cook_minutes, ingredients:recipe_ingredients(name)),

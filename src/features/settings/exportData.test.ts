@@ -9,11 +9,20 @@ const rowsFor = vi.hoisted(() => (table: string): Record<string, unknown>[] => {
   }
   if (table === 'recipes') {
     return [
-      { id: 'r1', created_at: '2026-01-01', search_text: 'x', image_path: 'h1/r1.jpg' },
-      { id: 'r2', created_at: '2026-01-02', image_path: 'h1/gone.jpg' },
-      { id: 'r3', created_at: '2026-01-03', image_path: null },
+      {
+        id: 'r1',
+        household_id: 'h1',
+        created_at: '2026-01-01',
+        search_text: 'x',
+        image_path: 'h1/r1.jpg',
+      },
+      { id: 'r2', household_id: 'h1', created_at: '2026-01-02', image_path: 'h1/gone.jpg' },
+      { id: 'r3', household_id: 'h1', created_at: '2026-01-03', image_path: null },
+      // A curated Basketful recipe: readable, but not the household's data.
+      { id: 'g1', household_id: null, created_at: '2026-01-04', image_path: null },
     ];
   }
+  if (table === 'recipe_versions') return [{ id: 'v1', recipe_id: 'r1', kind: 'original' }];
   if (table === 'plans') return [{ id: 'p1', week_start: '2026-09-13' }];
   return [];
 });
@@ -62,6 +71,8 @@ test('reads past the 1000-row page limit and builds the file', async () => {
   expect(ranges.filter(([t]) => t === 'recipes')).toHaveLength(1);
   expect(file.household).toEqual({ id: 'h1', name: 'Home' });
   expect(file.recipes[0]).not.toHaveProperty('search_text');
+  // RLS returns curated Basketful recipes too; the export keeps only the household's.
+  expect(file.recipes.map((r) => r.id)).toEqual(['r1', 'r2', 'r3']);
 });
 
 test('reads each stored image; a failed read is recorded, not fatal', async () => {

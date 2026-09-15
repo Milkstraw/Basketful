@@ -70,17 +70,26 @@ export function buildExport(
   exportedAt: Date,
   missingImages: string[] = [],
 ): ExportFile {
+  // Curated Basketful recipes (household_id null) are readable by every
+  // household but are not its data: leave them and their children out.
+  const ownRecipes = tables.recipes.filter((r) => r.household_id != null);
+  const recipeIds = new Set(ownRecipes.map((r) => r.id));
+  const ownVersions = tables.recipe_versions.filter((v) => recipeIds.has(v.recipe_id));
+  const versionIds = new Set(ownVersions.map((v) => v.id));
+
   const tagsById = new Map(tables.tags.map((t) => [t.id as string, t]));
-  const recipeTags = tables.recipe_tags.map((rt) => {
-    const tag = tagsById.get(rt.tag_id as string);
-    return {
-      ...rt,
-      tag_family: tag?.family ?? null,
-      tag_slug: tag?.slug ?? null,
-      tag_is_global: tag ? tag.household_id == null : null,
-    };
-  });
-  const recipes = tables.recipes.map((recipe) => {
+  const recipeTags = tables.recipe_tags
+    .filter((rt) => recipeIds.has(rt.recipe_id))
+    .map((rt) => {
+      const tag = tagsById.get(rt.tag_id as string);
+      return {
+        ...rt,
+        tag_family: tag?.family ?? null,
+        tag_slug: tag?.slug ?? null,
+        tag_is_global: tag ? tag.household_id == null : null,
+      };
+    });
+  const recipes = ownRecipes.map((recipe) => {
     const copy = { ...recipe };
     delete copy.search_text;
     return copy;
@@ -91,12 +100,14 @@ export function buildExport(
     stores: [...tables.stores].sort(byKeys('position', 'name')),
     tags: tables.tags.filter((t) => t.household_id != null).sort(byKeys('family', 'slug')),
     recipes: recipes.sort(byKeys('created_at', 'id')),
-    recipe_versions: [...tables.recipe_versions].sort(byKeys('recipe_id', 'kind', 'created_at')),
-    recipe_ingredients: [...tables.recipe_ingredients].sort(
-      (a, b) =>
-        String(a.version_id).localeCompare(String(b.version_id)) ||
-        Number(a.position) - Number(b.position),
-    ),
+    recipe_versions: ownVersions.sort(byKeys('recipe_id', 'kind', 'created_at')),
+    recipe_ingredients: tables.recipe_ingredients
+      .filter((i) => versionIds.has(i.version_id))
+      .sort(
+        (a, b) =>
+          String(a.version_id).localeCompare(String(b.version_id)) ||
+          Number(a.position) - Number(b.position),
+      ),
     recipe_tags: recipeTags.sort(byKeys('recipe_id', 'tag_family', 'tag_slug')),
     ingredient_catalog: [...tables.ingredient_catalog].sort(byKeys('canonical_name')),
     plans: [...tables.plans].sort(byKeys('week_start')),
