@@ -126,7 +126,7 @@ select results_eq(
   $$ values ('date-night', false), ('mexican', true) $$,
   'the global tag resolves by slug and the household tag through the file''s tag rows'
 );
-select is((select household_id from public.tags where slug = 'date-night'), '10000000-0000-0000-0000-000000000000'::uuid,
+select is((select count(*)::int from public.tags where slug = 'date-night' and household_id = '10000000-0000-0000-0000-000000000000'), 1,
   'the household tag belongs to the target household');
 select ok((select search_text @@ 'mexican'::tsquery and search_text @@ 'lime'::tsquery from public.recipes where id = (select id from a_recipe)),
   'search_text is rebuilt by the triggers');
