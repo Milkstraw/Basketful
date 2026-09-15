@@ -1,7 +1,7 @@
 -- P3-02: move_store, set_default_store, delete_store (spec 4.8, 7 Settings).
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(15);
+select plan(17);
 
 insert into auth.users (id, email) values
   ('00000000-0000-0000-0000-0000000000a1', 'a1@example.com'),
@@ -17,6 +17,12 @@ insert into public.stores (id, household_id, name, position, is_default) values
   ('60000000-0000-0000-0000-00000000000b', '10000000-0000-0000-0000-000000000000', 'Costco', 1, false),
   ('60000000-0000-0000-0000-00000000000c', '10000000-0000-0000-0000-000000000000', 'Trader Joes', 2, false),
   ('60000000-0000-0000-0000-00000000000d', '20000000-0000-0000-0000-000000000000', 'Safeway', 0, true);
+
+insert into public.plans (id, household_id, week_start) values
+  ('70000000-0000-0000-0000-00000000000a', '10000000-0000-0000-0000-000000000000', '2026-09-13');
+insert into public.plan_items (plan_id, store_id, name, is_checked, is_manual) values
+  ('70000000-0000-0000-0000-00000000000a', '60000000-0000-0000-0000-00000000000a', 'paper towels', true, true),
+  ('70000000-0000-0000-0000-00000000000a', '60000000-0000-0000-0000-00000000000c', 'dried mango', false, false);
 
 select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-0000000000a1","role":"authenticated"}', true);
 set local role authenticated;
@@ -64,6 +70,12 @@ select results_eq(
   $$ values ('Costco', 0), ('Trader Joes', 1) $$,
   'positions renumber with no gap'
 );
+select results_eq(
+  $$ select s.name, i.is_checked from public.plan_items i join public.stores s on s.id = i.store_id
+     where i.name = 'paper towels' $$,
+  $$ values ('Trader Joes', true) $$,
+  'a deleted store''s list rows move to the default, still checked'
+);
 
 -- delete_store: deleting the default reassigns it to the lowest position left.
 select lives_ok(
@@ -75,6 +87,11 @@ select results_eq(
      where household_id = '10000000-0000-0000-0000-000000000000' and is_default $$,
   $$ values ('Costco') $$,
   'the remaining store becomes the default'
+);
+select results_eq(
+  $$ select s.name from public.plan_items i join public.stores s on s.id = i.store_id order by i.name $$,
+  $$ values ('Costco'), ('Costco') $$,
+  'deleting the default moves its rows to the store that becomes default'
 );
 
 -- delete_store: the last store cannot be removed.

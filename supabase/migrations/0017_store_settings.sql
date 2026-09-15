@@ -52,8 +52,9 @@ $$;
 revoke execute on function public.move_store(uuid, text) from public, anon;
 grant execute on function public.move_store(uuid, text) to authenticated;
 
--- Exactly one default store per household (spec 3, unique index on stores):
--- flip it in one statement instead of a client-side clear-then-set.
+-- Exactly one default store per household (spec 3, unique index on stores).
+-- Clear, then set: that index is not deferrable and is checked row by row, so
+-- one UPDATE flipping both rows could collide depending on scan order.
 create or replace function public.set_default_store(p_store_id uuid)
 returns void
 language plpgsql
@@ -68,17 +69,18 @@ begin
     raise exception 'store % not found', p_store_id using errcode = 'P0002';
   end if;
 
-  update public.stores
-  set is_default = (id = p_store_id)
-  where household_id = v_household_id and is_default <> (id = p_store_id);
+  update public.stores set is_default = false
+  where household_id = v_household_id and is_default and id <> p_store_id;
+  update public.stores set is_default = true where id = p_store_id and not is_default;
 end;
 $$;
 
 revoke execute on function public.set_default_store(uuid) from public, anon;
 grant execute on function public.set_default_store(uuid) to authenticated;
 
--- Delete a store, reassigning the default if it was one, and closing the
--- position gap. A household always keeps at least one store: ingredient
+-- Delete a store, moving its list rows to the default (or the next store
+-- when the default goes), reassigning the default, and closing the position
+-- gap. A household always keeps at least one store: ingredient
 -- catalog rows and generated list items fall back to the default store, so
 -- losing the last one would leave nothing to fall back to.
 create or replace function public.delete_store(p_store_id uuid)
@@ -90,6 +92,7 @@ as $$
 declare
   v_household_id uuid;
   v_was_default boolean;
+  v_target_id uuid;
 begin
   select household_id, is_default into v_household_id, v_was_default
   from public.stores where id = p_store_id;
@@ -97,20 +100,27 @@ begin
     raise exception 'store % not found', p_store_id using errcode = 'P0002';
   end if;
 
-  if not exists (
-    select 1 from public.stores where household_id = v_household_id and id <> p_store_id
-  ) then
+  -- The store that takes over: the default, or the first other store when
+  -- the default itself is being deleted.
+  select id into v_target_id
+  from public.stores
+  where household_id = v_household_id and id <> p_store_id
+  order by (not v_was_default and is_default) desc, position
+  limit 1;
+  if v_target_id is null then
     raise exception 'cannot delete the only store' using errcode = '23514';
   end if;
+
+  -- List rows would otherwise get a null store (on delete set null) and show
+  -- under no tab, checked and hand-added rows included.
+  update public.plan_items i set store_id = v_target_id
+  from public.plans p
+  where p.id = i.plan_id and p.household_id = v_household_id and i.store_id = p_store_id;
 
   delete from public.stores where id = p_store_id;
 
   if v_was_default then
-    update public.stores set is_default = true
-    where id = (
-      select id from public.stores where household_id = v_household_id
-      order by position limit 1
-    );
+    update public.stores set is_default = true where id = v_target_id;
   end if;
 
   update public.stores s
