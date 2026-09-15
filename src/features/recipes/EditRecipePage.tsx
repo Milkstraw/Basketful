@@ -14,6 +14,7 @@ import { overridesFrom } from '@/features/tagging/selection';
 import { structuredFromSnapshot } from '@/features/tagging/snapshot';
 import { reportError } from '@/lib/report';
 import { STALE_SAVE, useIngredients, useRecipe, useSaveVersion, useViewPref } from './detailApi';
+import { PhotoField } from './PhotoField';
 import { RecipeForm, type FormAction, type RecipeFormValues } from './RecipeForm';
 import { existingVariant, pickVersion, saveKinds, versionLabel, type SaveKind } from './versions';
 
@@ -118,6 +119,13 @@ export function EditRecipePage() {
               : 'Changes become our version; the original stays as its author wrote it.'}
           </p>
         )}
+      </div>
+      <div className="mb-6">
+        <PhotoField
+          recipeId={data.id}
+          householdId={data.household_id}
+          imagePath={data.image_path}
+        />
       </div>
       <RecipeForm
         key={version.id}
