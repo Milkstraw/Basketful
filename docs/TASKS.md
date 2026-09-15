@@ -161,7 +161,7 @@ completes it. Spec references are to `PLAN.md`.
       itself, its `scope`, and the iOS meta tags landed early, because
       without them iOS opened non-entry routes in a browser view; the
       icons, service worker, and install copy are what remain.
-- [ ] **P3-02** Settings screen: week start, unit system, stores (add,
+- [x] **P3-02** Settings screen: week start, unit system, stores (add,
       rename, reorder, default, per-store aisle order), staples, catalog
       editor with purchase units, default servings, dark mode override,
       export/import, sign out.

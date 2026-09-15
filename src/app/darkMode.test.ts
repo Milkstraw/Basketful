@@ -1,8 +1,10 @@
-// P3-07: dark mode values (spec 12) must clear WCAG AA 4.5:1 for body text.
-// Reads the actual shipped tokens out of index.css (not a hand-copied
+// P3-07/P3-02: dark mode values (spec 12) must clear WCAG AA 4.5:1 for body
+// text. Reads the actual shipped tokens out of index.css (not a hand-copied
 // duplicate) so this fails the moment someone edits a dark value without
-// rechecking contrast. See the comment above the dark-mode block in
-// index.css for how each pairing here maps to real component usage.
+// rechecking contrast. See the comment above the `@theme static` block in
+// index.css for how each pairing here maps to real component usage, and for
+// why the dark value lives inline in `light-dark(light, dark)` rather than
+// in a separate block.
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { describe, expect, test } from 'vitest';
@@ -11,11 +13,13 @@ import { AA_BODY_TEXT, blendOver, contrastRatio } from '../lib/color/contrast';
 const css = readFileSync(resolve('src/index.css'), 'utf8');
 
 function darkTokens(): Record<string, string> {
-  const blockStart = css.indexOf('@media (prefers-color-scheme: dark)');
+  const blockStart = css.indexOf('@theme static');
   expect(blockStart).toBeGreaterThan(-1);
   const block = css.slice(blockStart, css.indexOf('@layer base', blockStart));
   const tokens: Record<string, string> = {};
-  for (const match of block.matchAll(/--color-([\w-]+):\s*(#[0-9a-fA-F]{6});/g)) {
+  for (const match of block.matchAll(
+    /--color-([\w-]+):\s*light-dark\(\s*#[0-9a-fA-F]{6}\s*,\s*(#[0-9a-fA-F]{6})\s*\)/g,
+  )) {
     const [, name, hex] = match;
     if (name && hex) tokens[name] = hex;
   }
