@@ -777,6 +777,10 @@ export type Database = {
         Args: { p_items: Json; p_plan_id: string };
         Returns: undefined;
       };
+      import_household: {
+        Args: { p_data: Json; p_household_id: string };
+        Returns: Json;
+      };
       is_household_member: { Args: { household_id: string }; Returns: boolean };
       move_plan_recipe: {
         Args: { p_day: number; p_index: number; p_plan_recipe_id: string };

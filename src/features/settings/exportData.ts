@@ -1,6 +1,14 @@
 // Reads everything spec 4.10 exports. RLS limits every table to the caller's
 // household (and global tags), so "select all" is the household's data.
-import { buildExport, exportFileName, type ExportFile, type ExportTables } from '@/lib/export';
+import { RECIPE_IMAGES_BUCKET } from '@/features/recipes/images';
+import {
+  buildExport,
+  exportFileName,
+  packExport,
+  type ExportFile,
+  type ExportTables,
+} from '@/lib/export';
+import { reportError } from '@/lib/report';
 import { supabase } from '@/lib/supabase';
 
 // PostgREST returns at most 1000 rows per request (supabase/config.toml
@@ -21,7 +29,37 @@ async function readAll(table: TableName, orderBy: string[]): Promise<Record<stri
   }
 }
 
-export async function loadExport(householdId: string, now = new Date()): Promise<ExportFile> {
+export interface LoadedExport {
+  file: ExportFile;
+  /** Image bytes keyed by image_path. */
+  images: Map<string, Uint8Array>;
+}
+
+/**
+ * Reads every recipe's stored image. A failed read never fails the export;
+ * its path goes into missing_images instead.
+ * ponytail: sequential; parallelize if a big library makes export slow.
+ */
+async function readImages(recipes: Record<string, unknown>[]) {
+  const images = new Map<string, Uint8Array>();
+  const missing: string[] = [];
+  const paths = new Set(
+    recipes.map((r) => r.image_path).filter((p): p is string => typeof p === 'string'),
+  );
+  for (const path of paths) {
+    try {
+      const { data, error } = await supabase.storage.from(RECIPE_IMAGES_BUCKET).download(path);
+      if (error) throw error;
+      images.set(path, new Uint8Array(await data.arrayBuffer()));
+    } catch (error) {
+      reportError(error, { event: 'export_image_download' });
+      missing.push(path);
+    }
+  }
+  return { images, missing };
+}
+
+export async function loadExport(householdId: string, now = new Date()): Promise<LoadedExport> {
   const household = await supabase.from('households').select('*').eq('id', householdId).single();
   if (household.error) throw household.error;
 
@@ -51,7 +89,8 @@ export async function loadExport(householdId: string, now = new Date()): Promise
     readAll('plan_items', ['id']),
   ]);
 
-  return buildExport(
+  const { images, missing } = await readImages(recipes);
+  const file = buildExport(
     {
       household: household.data,
       stores,
@@ -67,12 +106,16 @@ export async function loadExport(householdId: string, now = new Date()): Promise
       plan_items,
     },
     now,
+    missing,
   );
+  return { file, images };
 }
 
-/** Saves the file through the browser's download (on iOS, the share sheet). */
-export function downloadExport(file: ExportFile, now = new Date()): void {
-  const blob = new Blob([JSON.stringify(file, null, 2)], { type: 'application/json' });
+/** Saves the zip through the browser's download (on iOS, the share sheet). */
+export function downloadExport({ file, images }: LoadedExport, now = new Date()): void {
+  const blob = new Blob([packExport(file, images) as Uint8Array<ArrayBuffer>], {
+    type: 'application/zip',
+  });
   const url = URL.createObjectURL(blob);
   const link = document.createElement('a');
   link.href = url;
