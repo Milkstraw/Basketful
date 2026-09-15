@@ -169,7 +169,7 @@ completes it. Spec references are to `PLAN.md`.
       replace, remove).
 - [x] **P3-04** Cook mode (§7 screen 9) with wake lock.
 - [x] **P3-05** "What's different" side-by-side for variants.
-- [ ] **P3-06** Export includes images as a zip; import restores into an
+- [x] **P3-06** Export includes images as a zip; import restores into an
       empty household.
 - [x] **P3-07** Dark mode values derived per §12 and contrast-checked.
 - [x] **P3-08** Empty, loading, error, and offline states audited on every

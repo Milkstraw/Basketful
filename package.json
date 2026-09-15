@@ -30,6 +30,7 @@
     "cheerio": "^1.2.0",
     "class-variance-authority": "^0.7.1",
     "cn": "^0.3.0",
+    "fflate": "^0.8.3",
     "lucide-react": "^1.45.0",
     "parse-ingredient": "^3.0.0",
     "radix-ui": "^1.6.7",

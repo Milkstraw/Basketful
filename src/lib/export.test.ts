@@ -1,5 +1,19 @@
 import { expect, test } from 'vitest';
-import { buildExport, EXPORT_FORMAT, exportFileName, type ExportTables } from './export';
+import { strToU8, zipSync } from 'fflate';
+import {
+  buildExport,
+  EXPORT_FORMAT,
+  exportFileName,
+  ExportFormatError,
+  imageEntryName,
+  importCounts,
+  importImageUploads,
+  importPayload,
+  packExport,
+  parseExport,
+  readExportArchive,
+  type ExportTables,
+} from './export';
 
 const tables = (): ExportTables => ({
   household: { id: 'h1', name: 'Home', default_servings: 4 },
@@ -42,7 +56,7 @@ test('the file is self-describing, with counts', () => {
   const file = buildExport(tables(), new Date('2026-09-14T18:30:00Z'));
   expect(file).toMatchObject({
     format: EXPORT_FORMAT,
-    version: 1,
+    version: 2,
     exported_at: '2026-09-14T18:30:00.000Z',
     household: { id: 'h1', name: 'Home' },
   });
@@ -100,5 +114,111 @@ test('derived search_text is left out; order is stable for diffing two exports',
 });
 
 test('file name uses the local calendar day', () => {
-  expect(exportFileName(new Date(2026, 8, 14, 23, 59))).toBe('basketful-export-2026-09-14.json');
+  expect(exportFileName(new Date(2026, 8, 14, 23, 59))).toBe('basketful-export-2026-09-14.zip');
+});
+
+test('image entries drop the household prefix', () => {
+  expect(imageEntryName('h1/r1-abc.jpg')).toBe('images/r1-abc.jpg');
+  expect(imageEntryName('h1/nested/r1.png')).toBe('images/nested/r1.png');
+  expect(imageEntryName('r1.jpg')).toBeNull();
+  expect(imageEntryName('h1/')).toBeNull();
+});
+
+const withImages = (): ExportTables => ({
+  ...tables(),
+  recipes: [
+    { id: 'r1', household_id: 'h1', created_at: '2026-03-01', image_path: 'h1/r1.jpg' },
+    { id: 'r2', household_id: 'h1', created_at: '2026-05-01', image_path: 'h1/r2-x.png' },
+    { id: 'r3', household_id: 'h1', created_at: '2026-06-01', image_path: 'h1/gone.jpg' },
+    { id: 'r4', household_id: 'h1', created_at: '2026-07-01', image_path: null },
+  ],
+});
+
+test('round trip: export with images, zip, then import uploads and the RPC payload', () => {
+  const file = buildExport(withImages(), new Date('2026-09-14T00:00:00Z'), ['h1/gone.jpg']);
+  expect(file.missing_images).toEqual(['h1/gone.jpg']);
+  const images = new Map([
+    ['h1/r1.jpg', new Uint8Array([0xff, 0xd8, 1])],
+    ['h1/r2-x.png', new Uint8Array([0x89, 2])],
+  ]);
+
+  const archive = readExportArchive(packExport(file, images));
+  expect(archive.file).toEqual(file);
+  expect([...archive.images.keys()].sort()).toEqual(['images/r1.jpg', 'images/r2-x.png']);
+
+  const uploads = importImageUploads(archive, 'h2');
+  expect(uploads.map(({ entry, path, contentType }) => ({ entry, path, contentType }))).toEqual([
+    { entry: 'images/r1.jpg', path: 'h2/r1.jpg', contentType: 'image/jpeg' },
+    { entry: 'images/r2-x.png', path: 'h2/r2-x.png', contentType: 'image/png' },
+  ]);
+  expect(uploads[0]!.bytes).toEqual(new Uint8Array([0xff, 0xd8, 1]));
+  expect(importCounts(archive)).toEqual({
+    recipes: 4,
+    plans: 1,
+    stores: 2,
+    catalog: 2,
+    tags: 1,
+    images: 2,
+  });
+
+  // r2's upload failed and r3 was never exported: only r1 keeps image_path.
+  // Everything else goes to the RPC exactly as exported.
+  const payload = importPayload(archive.file, new Set(['images/r1.jpg']));
+  expect(payload.recipes.map((r) => [r.id, r.image_path])).toEqual([
+    ['r1', 'h1/r1.jpg'],
+    ['r2', null],
+    ['r3', null],
+    ['r4', null],
+  ]);
+  expect(payload).toEqual({ ...file, recipes: payload.recipes });
+  expect(payload.recipe_tags[0]).toMatchObject({ tag_slug: 'mexican', tag_is_global: true });
+  expect(Object.keys(payload).sort()).toEqual(
+    [
+      'format',
+      'version',
+      'exported_at',
+      'counts',
+      'household',
+      'stores',
+      'tags',
+      'recipes',
+      'recipe_versions',
+      'recipe_ingredients',
+      'recipe_tags',
+      'ingredient_catalog',
+      'plans',
+      'plan_days',
+      'plan_recipes',
+      'plan_items',
+      'missing_images',
+    ].sort(),
+  );
+  // The archive is not mutated.
+  expect(archive.file.recipes[1]!.image_path).toBe('h1/r2-x.png');
+});
+
+test('a bare v1 JSON export still reads, with no images', () => {
+  const v1 = { ...buildExport(withImages(), new Date(0)), version: 1 as const };
+  delete v1.missing_images;
+  const archive = readExportArchive(strToU8(JSON.stringify(v1)));
+  expect(archive.file.version).toBe(1);
+  expect(archive.images.size).toBe(0);
+  expect(importPayload(archive.file, new Set()).recipes.every((r) => r.image_path === null)).toBe(
+    true,
+  );
+});
+
+test('malformed files fail with a clear message', () => {
+  const good = buildExport(tables(), new Date(0));
+  expect(() => parseExport(null)).toThrow('not a Basketful export');
+  expect(() => parseExport({ ...good, format: 'other' })).toThrow('not a Basketful export');
+  expect(() => parseExport({ ...good, version: 3 })).toThrow('version 3');
+  expect(() => parseExport({ ...good, recipes: undefined, plans: {} })).toThrow(
+    'incomplete: no recipes, plans',
+  );
+  expect(() => readExportArchive(strToU8('{nope'))).toThrow(ExportFormatError);
+  expect(() => readExportArchive(new Uint8Array([0x50, 0x4b, 0, 0]))).toThrow('damaged');
+  expect(() => readExportArchive(zipSync({ 'other.json': strToU8('{}') }))).toThrow(
+    'no basketful-export.json',
+  );
 });
