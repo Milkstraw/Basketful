@@ -3,7 +3,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { supabase } from '@/lib/supabase';
 import { regenerateIfGenerated } from './listApi';
-import { moveRecipe } from './move';
+import { moveRecipe, swapRecipes } from './move';
 import type { Plan, PlanRecipe } from './plan';
 
 export const planKey = (householdId: string | undefined, weekStart: string) =>
@@ -20,7 +20,7 @@ export function usePlan(householdId: string | undefined, weekStart: string) {
           `id, week_start, status, generated_at,
            days:plan_days(day, has_meal, note),
            recipes:plan_recipes(id, recipe_id, version_id, servings_multiplier, day, position,
-             recipe:recipes(id, tint, rating,
+             recipe:recipes(id, tint, rating, image_path,
                versions:recipe_versions(id, kind, scope, scope_user_id, title, servings, updated_at)))`,
         )
         .eq('household_id', householdId!)
@@ -64,22 +64,63 @@ export function useMovePlanRecipe(householdId: string | undefined, weekStart: st
   const queryClient = useQueryClient();
   const key = planKey(householdId, weekStart);
   return useMutation({
-    mutationFn: async (args: { id: string; day: number | null; index: number }) => {
+    mutationFn: async (args: {
+      id: string;
+      day: number | null;
+      index: number;
+      /** P3-10: a night that is off turns on rather than refusing the card. */
+      turnDayOn?: boolean;
+    }) => {
       const { error } = await supabase.rpc('move_plan_recipe', {
         p_plan_recipe_id: args.id,
         // The generated type says number; null (Unscheduled) is a valid smallint argument.
         p_day: args.day as number,
         p_index: args.index,
+        p_turn_day_on: args.turnDayOn ?? false,
       });
       if (error) throw error;
     },
-    onMutate: async ({ id, day, index }) => {
+    onMutate: async ({ id, day, index, turnDayOn }) => {
       await queryClient.cancelQueries({ queryKey: key });
       const previous = queryClient.getQueryData<Plan | null>(key);
       if (previous) {
         queryClient.setQueryData(key, {
           ...previous,
+          days:
+            turnDayOn && day !== null
+              ? previous.days.map((d) => (d.day === day ? { ...d, has_meal: true, note: null } : d))
+              : previous.days,
           recipes: moveRecipe(previous.recipes, id, day, index),
+        } satisfies Plan);
+      }
+      return { previous };
+    },
+    onError: (_error, _args, context) => {
+      if (context?.previous) queryClient.setQueryData(key, context.previous);
+    },
+    onSettled: () => queryClient.invalidateQueries({ queryKey: ['plans'] }),
+  });
+}
+
+/**
+ * P3-10: two cards trade places, for a drop on a day that already has its
+ * meal. Optimistic through move.ts like a move, and rolled back the same way.
+ */
+export function useSwapPlanRecipes(householdId: string | undefined, weekStart: string) {
+  const queryClient = useQueryClient();
+  const key = planKey(householdId, weekStart);
+  return useMutation({
+    mutationFn: async (args: { a: string; b: string }) => {
+      const { error } = await supabase.rpc('swap_plan_recipes', { p_a: args.a, p_b: args.b });
+      if (error) throw error;
+    },
+    onMutate: async ({ a, b }) => {
+      await queryClient.cancelQueries({ queryKey: key });
+      const previous = queryClient.getQueryData<Plan | null>(key);
+      if (previous) {
+        queryClient.setQueryData(key, {
+          ...previous,
+          recipes: swapRecipes(previous.recipes, a, b),
         } satisfies Plan);
       }
       return { previous };

@@ -1,5 +1,6 @@
 // P2-03: "Add to this week" → pick this or next week, then a day or
-// Unscheduled (spec 4.5). Off days are shown but cannot take a recipe.
+// Unscheduled (spec 4.5). Off days, and days that already have their one
+// meal, are shown but cannot take a recipe.
 import { useState } from 'react';
 import { Moon } from 'lucide-react';
 import { cn } from '@/lib/utils';
@@ -12,7 +13,7 @@ import {
 } from '@/components/ui/sheet';
 import { weekStart as weekStartOf } from '@/lib/servings';
 import { usePlan } from './api';
-import { planRows } from './plan';
+import { cardVersion, dayTakesRecipe, planRows } from './plan';
 import { addDays, dayLabel, weekRangeLabel } from './weeks';
 
 export function AddToWeekSheet({
@@ -72,24 +73,24 @@ export function AddToWeekSheet({
         <div className="flex flex-col gap-1.5">
           {days.map((d) => {
             const { weekday, date } = dayLabel(week, d.day);
+            const taken = d.recipes.map((r) => cardVersion(r)?.title ?? 'Recipe').join(', ');
             return (
               <button
                 key={d.day}
                 type="button"
-                disabled={pending || !d.has_meal || plan.isPending}
+                aria-label={
+                  d.has_meal && taken ? `${weekday} ${date}, taken by ${taken}` : undefined
+                }
+                disabled={pending || !dayTakesRecipe(d) || plan.isPending}
                 onClick={() => onPick(week, d.day)}
                 className={cn(option, 'bg-bg-top disabled:opacity-60')}
               >
                 <span className="w-16 font-semibold">
                   {weekday} {date}
                 </span>
-                <span className="grow text-[13px] text-muted">
+                <span className="grow truncate text-[13px] text-muted">
                   {d.has_meal ? (
-                    d.recipes.length ? (
-                      `${d.recipes.length} planned`
-                    ) : (
-                      ''
-                    )
+                    taken
                   ) : (
                     <span className="inline-flex items-center gap-1.5">
                       <Moon className="size-4" /> {d.note || 'No meal'}

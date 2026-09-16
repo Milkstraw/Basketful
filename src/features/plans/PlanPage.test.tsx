@@ -1,7 +1,6 @@
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
-import { END } from './move';
 import type { Plan, PlanRecipe } from './plan';
 import { PlanPage, PlanRedirect } from './PlanPage';
 
@@ -13,6 +12,7 @@ const mutations = vi.hoisted(() => ({
   update: vi.fn(),
   rate: vi.fn(),
   move: vi.fn(),
+  swap: vi.fn(),
   generate: vi.fn(),
   finish: vi.fn(),
 }));
@@ -30,6 +30,7 @@ vi.mock('./api', () => ({
   useUpdatePlanRecipe: () => ({ mutate: mutations.update, isPending: false }),
   useSetRating: () => ({ mutate: mutations.rate }),
   useMovePlanRecipe: () => ({ mutate: mutations.move }),
+  useSwapPlanRecipes: () => ({ mutate: mutations.swap }),
 }));
 vi.mock('./listApi', () => ({
   useGenerateList: () => ({ mutate: mutations.generate, isPending: false }),
@@ -39,6 +40,11 @@ vi.mock('@/features/recipes/detailApi', () => ({
 }));
 vi.mock('@/features/auth/AuthProvider', () => ({
   useHousehold: () => ({ data: { household_id: 'h1', role: 'owner' }, isPending: false }),
+}));
+vi.mock('@/features/recipes/libraryApi', () => ({
+  useSignedImageUrls: (paths: string[]) => ({
+    data: new Map(paths.map((path) => [path, `https://signed/${path}`])),
+  }),
 }));
 
 const version = {
@@ -57,7 +63,7 @@ const card = (over: Partial<PlanRecipe>): PlanRecipe => ({
   servings_multiplier: 1.5,
   day: 2,
   position: 0,
-  recipe: { id: 'r1', tint: 1, rating: null, versions: [version] },
+  recipe: { id: 'r1', tint: 1, rating: null, image_path: null, versions: [version] },
   ...over,
 });
 
@@ -182,7 +188,7 @@ const openMenu = (name: string, nth = 0) =>
     ctrlKey: false,
   });
 
-test('menu fallback: Move to a day appends there; up is disabled at the top, down steps', () => {
+test('menu fallback: up and down step a list of more than one; Move to picks a night', () => {
   (state.plan as Plan).recipes.push(card({ id: 'pr3', recipe_id: 'r3', day: 2, position: 1 }));
   renderAt('/plan/2026-09-13');
   openMenu('Weeknight Chili actions');
@@ -190,22 +196,67 @@ test('menu fallback: Move to a day appends there; up is disabled at the top, dow
     'true',
   );
   fireEvent.click(screen.getByRole('menuitem', { name: 'Move down' }));
-  expect(mutations.move).toHaveBeenCalledWith({ id: 'pr1', day: 2, index: 1 }, expect.anything());
+  expect(mutations.move).toHaveBeenCalledWith(
+    { id: 'pr1', day: 2, index: 1, turnDayOn: false },
+    expect.anything(),
+  );
 
   openMenu('Weeknight Chili actions');
   fireEvent.click(screen.getByRole('menuitem', { name: 'Move to…' }));
-  expect((screen.getByRole('button', { name: 'FRI 18' }) as HTMLButtonElement).disabled).toBe(true);
   fireEvent.click(screen.getByRole('button', { name: 'THU 17' }));
   expect(mutations.move).toHaveBeenLastCalledWith(
-    { id: 'pr1', day: 4, index: END },
+    { id: 'pr1', day: 4, index: 0, turnDayOn: false },
     expect.anything(),
   );
 });
 
-test('every card has a drag handle that does not scroll the page on touch', () => {
+test('a single card on a day has no up or down to step through', () => {
   renderAt('/plan/2026-09-13');
-  const handle = screen.getAllByRole('button', { name: 'Drag Weeknight Chili' })[0]!;
-  expect(handle.className).toContain('touch-none');
+  openMenu('Weeknight Chili actions');
+  expect(screen.queryByRole('menuitem', { name: 'Move up' })).toBeNull();
+  expect(screen.queryByRole('menuitem', { name: 'Move down' })).toBeNull();
+});
+
+test('Move to a night that is off turns it on; a night with a meal trades places', () => {
+  renderAt('/plan/2026-09-13');
+  openMenu('Weeknight Chili actions', 1); // the Unscheduled card
+  fireEvent.click(screen.getByRole('menuitem', { name: 'Move to…' }));
+  fireEvent.click(screen.getByRole('button', { name: 'FRI 18, turns the night on' }));
+  expect(mutations.move).toHaveBeenCalledWith(
+    { id: 'pr2', day: 5, index: 0, turnDayOn: true },
+    expect.anything(),
+  );
+
+  openMenu('Weeknight Chili actions', 1);
+  fireEvent.click(screen.getByRole('menuitem', { name: 'Move to…' }));
+  fireEvent.click(screen.getByRole('button', { name: 'TUE 15, swap with Weeknight Chili' }));
+  expect(mutations.swap).toHaveBeenCalledWith({ a: 'pr2', b: 'pr1' }, expect.anything());
+});
+
+test('a card with a photo shows it inside the link to the recipe, and nothing drags', () => {
+  (state.plan as Plan).recipes = [
+    card({
+      recipe: { id: 'r1', tint: 1, rating: null, image_path: 'h1/r1.jpg', versions: [version] },
+    }),
+  ];
+  renderAt('/plan/2026-09-13');
+  const link = screen.getByRole('link', { name: /Weeknight Chili/ });
+  expect(link.querySelector('img')?.getAttribute('src')).toBe('https://signed/h1/r1.jpg');
+  expect(link.getAttribute('href')).toBe('/recipes/r1?version=v-o');
+  expect(screen.queryByRole('button', { name: /^Drag / })).toBeNull();
+});
+
+test('Rearrange opens the sheet that holds the week', () => {
+  renderAt('/plan/2026-09-13');
+  fireEvent.click(screen.getByRole('button', { name: 'Rearrange' }));
+  expect(screen.getByRole('heading', { name: 'Rearrange the week' })).toBeTruthy();
+  expect(screen.getByRole('list', { name: 'Nights' })).toBeTruthy();
+});
+
+test('one meal a day: a filled day drops its "+"', () => {
+  renderAt('/plan/2026-09-13');
+  expect(screen.queryByRole('button', { name: 'Add a recipe to TUE 15' })).toBeNull();
+  expect(screen.getByRole('button', { name: 'Add a recipe to THU 17' })).toBeTruthy();
 });
 
 test('Finish shopping appears once a list exists and offers the roll-over', () => {
