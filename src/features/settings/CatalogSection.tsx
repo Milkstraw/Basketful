@@ -110,19 +110,24 @@ export function CatalogSection() {
         </p>
       ) : (
         <ul className="flex flex-col gap-1.5">
+          {/* min-w-0 all the way down, or the row keeps its min-content width and
+              pushes the edit and delete buttons outside the pill; the metadata
+              wraps under a long name rather than truncating it to nothing. */}
           {list.map((item) => (
             <li
               key={item.id}
-              className="flex min-h-12 items-center gap-2 rounded-tab bg-bg-top pr-1 pl-4"
+              className="flex min-h-12 min-w-0 items-center gap-2 rounded-tab bg-bg-top pr-1 pl-4"
             >
               <button
                 type="button"
                 onClick={() => setEditing(item)}
-                className="flex min-h-12 grow items-center gap-2 py-1.5 text-left"
+                className="flex min-h-12 min-w-0 grow flex-wrap items-center gap-x-2 gap-y-0.5 overflow-hidden py-1.5 text-left"
               >
-                <span className="truncate text-row text-ink">{item.canonical_name}</span>
-                <span className="shrink-0 text-meta text-muted">{item.category}</span>
-                {item.is_staple && <Badge variant="pantry">staple</Badge>}
+                <span className="max-w-full truncate text-row text-ink">{item.canonical_name}</span>
+                <span className="flex max-w-full min-w-0 items-center gap-2">
+                  <span className="truncate text-meta text-muted">{item.category}</span>
+                  {item.is_staple && <Badge variant="pantry">staple</Badge>}
+                </span>
               </button>
               <Button
                 type="button"

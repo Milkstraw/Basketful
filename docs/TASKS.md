@@ -182,6 +182,22 @@ completes it. Spec references are to `PLAN.md`.
       a household member can add a curated recipe, edit their copy, and the
       global row is unchanged; DB test proves nobody can write global rows.
 
+- [x] **P3-10** Rearrange sheet (§4.5): the plan's day rows stop dragging and
+      the card becomes a link with its photo; "Rearrange" beside "Generate
+      list" opens the week as night slots with drag-and-drop and a
+      tap-to-place fallback. Migration `0022_plan_rearrange.sql` adds
+      `swap_plan_recipes` for a night that already has its meal and
+      `p_turn_day_on` for a night that is off. Done when the pure move, swap,
+      and drop rules have Vitest tests, the sheet has its own, and
+      `supabase test db` passes the new pgTAP file.
+- [x] **P3-11** Plan is current when "Add to this week" returns to it from
+      picker mode (P2-03). `useAddToWeek` and the shared plan invalidation use
+      `refetchType: 'all'`: the plan and grocery-list queries are unmounted
+      during those writes, so the default `'active'` only marked them stale and
+      the screen came back on the pre-add cache for a round trip. Done when a
+      test asserts the plan's contents at the moment picker mode returns,
+      without waiting for a refetch.
+
 ## P4 — Motion
 
 Design decisions and token values live in `docs/design/motion.md`; the
@@ -208,6 +224,8 @@ motion, so that file is the spec for this phase.
 
 ## Later (do not build)
 
-Bookmarklet import, second meal slot per day, photo-to-text, nutrition,
-per-user variant UI, a third store, Costco default seed list, a shared or
-community recipe library across households.
+Bookmarklet import, breakfast / lunch / dinner slots on a day row (today a
+day holds one meal, dinner), photo-to-text, nutrition, per-user variant UI,
+a third store, Costco default seed list, a shared or community recipe
+library across households, and any monetization (affiliate links, premium
+tier, ads; spec §13).

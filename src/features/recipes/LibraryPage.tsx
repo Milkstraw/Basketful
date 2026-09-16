@@ -104,16 +104,33 @@ function RecipeCard({
   return (
     <Link
       to={`/recipes/${recipe.id}${pick}`}
-      className={cn('flex h-[196px] flex-col justify-between rounded-card p-[18px] pb-4', card)}
+      className={cn(
+        'flex h-[196px] flex-col justify-between overflow-hidden rounded-card p-[18px] pb-4',
+        card,
+      )}
     >
-      <div className="flex flex-col items-start gap-1.5">
-        <h2 className="line-clamp-3 text-[16px] leading-[1.2] font-semibold">{recipe.title}</h2>
-        <p className="text-[12px] text-ink/70">{cardMeta(recipe)}</p>
+      {/* The card height is fixed (spec 12), so the text block is the part that
+          gives: it clips rather than pushing the thumbnail and arrow out. The
+          clamps keep title, meta, and badge within the 98 px it has to spend. */}
+      <div className="flex min-h-0 flex-1 flex-col items-start gap-1.5 overflow-hidden">
+        <h2
+          className={cn(
+            'text-[16px] leading-[1.2] font-semibold',
+            recipe.edited ? 'line-clamp-2' : 'line-clamp-3',
+          )}
+        >
+          {recipe.title}
+        </h2>
+        <p
+          className={cn('text-[12px] text-ink/70', recipe.edited ? 'line-clamp-1' : 'line-clamp-2')}
+        >
+          {cardMeta(recipe)}
+        </p>
         {recipe.edited && (
           <span className="rounded-[12px] bg-surface/70 px-2.5 py-1 text-[12px]">edited</span>
         )}
       </div>
-      <div className="flex items-end justify-between">
+      <div className="flex shrink-0 items-end justify-between">
         {thumb ? (
           <img src={thumb} alt="" className="size-16 rounded-[18px] object-cover" />
         ) : (

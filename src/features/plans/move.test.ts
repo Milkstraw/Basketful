@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest';
-import { dayOff, moveRecipe, moveStep, type Placement } from './move';
+import { dayOff, moveRecipe, moveStep, swapRecipes, type Placement } from './move';
 
 const TUE = 2;
 const THU = 4;
@@ -75,4 +75,25 @@ test('toggling a day off moves its recipes to Unscheduled, appended in order', (
   expect(list(result, TUE)).toEqual([]);
   expect(list(result, null)).toEqual(['u', 'a', 'b', 'c']);
   expect(positions(result, null)).toEqual([0, 1, 2, 3]);
+});
+
+describe('swapRecipes', () => {
+  test('two cards trade day and position', () => {
+    const result = swapRecipes(cards, 'a', 'x');
+    expect(result.find((c) => c.id === 'a')).toEqual({ id: 'a', day: THU, position: 0 });
+    expect(result.find((c) => c.id === 'x')).toEqual({ id: 'x', day: TUE, position: 0 });
+    expect(list(result, TUE)).toEqual(['x', 'b', 'c']);
+    expect(list(result, THU)).toEqual(['a', 'y']);
+  });
+
+  test('a swap with Unscheduled sends the day card to the slot the other one held', () => {
+    const result = swapRecipes(cards, 'u', 'x');
+    expect(result.find((c) => c.id === 'u')).toEqual({ id: 'u', day: THU, position: 0 });
+    expect(result.find((c) => c.id === 'x')).toEqual({ id: 'x', day: null, position: 0 });
+  });
+
+  test('a card cannot swap with itself, or with one that is not there', () => {
+    expect(swapRecipes(cards, 'a', 'a')).toBe(cards);
+    expect(swapRecipes(cards, 'a', 'nope')).toBe(cards);
+  });
 });

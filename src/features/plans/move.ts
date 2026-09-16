@@ -44,6 +44,24 @@ export function moveRecipe<T extends Placement>(
   return cards.map((c) => next.get(c.id) ?? c);
 }
 
+/**
+ * Two cards trade places (4.5 "Rearrange the week"): each takes the other's
+ * day and position, so the card leaving a day lands exactly where the other
+ * one was, Unscheduled included. Mirrors swap_plan_recipes.
+ */
+export function swapRecipes<T extends Placement>(cards: T[], aId: string, bId: string): T[] {
+  const a = cards.find((c) => c.id === aId);
+  const b = cards.find((c) => c.id === bId);
+  if (!a || !b || a.id === b.id) return cards;
+  return cards.map((c) =>
+    c.id === a.id
+      ? { ...c, day: b.day, position: b.position }
+      : c.id === b.id
+        ? { ...c, day: a.day, position: a.position }
+        : c,
+  );
+}
+
 /** "Move up / down": one step within the card's own list; a no-op at either end. */
 export function moveStep<T extends Placement>(cards: T[], id: string, delta: -1 | 1): T[] {
   const card = cards.find((c) => c.id === id);
