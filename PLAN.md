@@ -1289,3 +1289,58 @@ Provisions, Supper Club, Basketful, Menu Board, and Simmer. Domain
 availability has not been checked.
 
 Nothing is open in this section.
+
+---
+
+## 13. Future: paying for itself (LATER, do not build)
+
+Recorded so the public release can pick it up without redesign. Nothing
+here is in scope for phases 0–3, and nothing in phases 0–3 should make it
+harder.
+
+**What the numbers look like.** Banner ads pay per thousand page views.
+A utility app opened a few times a week produces few of them; assume 20
+page views per weekly user and about $3 per thousand for food-adjacent
+display inventory in the US. That is roughly $0.25 per weekly user per
+month:
+
+| Weekly users | Ad revenue / month | Meaning |
+|---|---|---|
+| 100 | ~$25 | below AdSense's $100 payout threshold |
+| 500 | ~$130 | covers Supabase Pro + Netlify Pro, which are needed by then |
+| 2,000 | ~$500 | a few hundred dollars of profit |
+| 5,000 | ~$1,300 | side income |
+| 25,000 | ~$6,500 | a modest salary |
+
+Discounts to apply: ad blockers remove a share of impressions; AdSense is
+known to reject pages behind a login, and this app has no public content
+for its crawler; a bottom banner collides with the floating pill nav
+(section 12), so one of them moves; free tiers end well before these
+numbers.
+
+**Preferred order if the app goes public**
+
+1. **Affiliate grocery links** from the shopping list (Instacart, Amazon
+   Fresh, Walmart). The list is a purchase-intent page, the best possible
+   affiliate placement, and it needs no approval process and no visual
+   change beyond a small "order these" action on the store tab. Requires a
+   `stores.affiliate_kind` column and a mapping from `plan_items` to the
+   partner's search URL; nothing else.
+2. **A cheap premium tier** ($2–3 / month via Stripe Checkout, no card
+   data touches the app). Gate things weekly planners want and casual
+   users don't: per-user recipe versions (already in the schema as
+   `scope='user'`), a third store, cook mode, photo-to-text import. At
+   1,000 weekly users a 5% conversion earns about what ads would, with no
+   banner and no ad-network dependency. Needs `households.plan`
+   (`'free'|'premium'`), a Stripe webhook function, and RLS or UI checks on
+   the gated features.
+3. **Banner ads** last, and only if the first two are in place and traffic
+   is past a few thousand weekly users. If used: a single anchor unit on
+   the library and detail pages only, never on the shopping screen (that
+   is the one place a mis-tap costs the user something), and the nav pill
+   lifts above it.
+
+**Architecture already in place for this**: household-scoped data with a
+`household_members` table (invites become a row insert), user-scoped
+recipe versions, an `edit_scope` setting, and no per-user pricing
+assumptions anywhere. The only additions are the columns named above.

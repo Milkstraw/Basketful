@@ -186,4 +186,5 @@ completes it. Spec references are to `PLAN.md`.
 
 Bookmarklet import, second meal slot per day, photo-to-text, nutrition,
 per-user variant UI, a third store, Costco default seed list, a shared or
-community recipe library across households.
+community recipe library across households, and any monetization (affiliate
+links, premium tier, ads; spec §13).
