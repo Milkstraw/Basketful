@@ -721,8 +721,11 @@ household. Not a sync mechanism.
 
 ## 5. Auth and access
 
-- Google sign-in via Supabase Auth. Session lifetime: refresh tokens enabled,
-  so you are not logging in in the store.
+- Google sign-in, or email and password, via Supabase Auth. Session
+  lifetime: refresh tokens enabled, so you are not logging in in the store.
+  The sign-in screen doubles as the sign-up screen (email, password of at
+  least 8 characters, confirm). No in-app password reset; the owner resets
+  passwords from the Supabase dashboard.
 - Leave public sign-ups **on**. Disabling them rejects a Google account
   that was not pre-created, and pre-creating one to match a Google identity
   is fiddly. Both owners sign in once with Google; a follow-up migration
@@ -730,9 +733,18 @@ household. Not a sync mechanism.
   `household_members`. The seed migration (`0004_seed.sql`) holds everything
   that does not need a user id and runs before anyone has signed in. Nobody else
   can see anything, per the next bullet.
-- An authenticated user with no household membership sees a "You're not part
-  of a household yet" screen and nothing else. RLS guarantees this even if the
-  UI is bypassed.
+- Every new account (email or Google) starts **pending** in
+  `account_approvals` (`0023_account_approvals.sql`). The owner approves one
+  by setting `approved_at` in the Supabase Table Editor; there is no in-app
+  approval yet. Existing household members were approved by the migration.
+- An authenticated user with no household membership sees nothing else but:
+  "Waiting for approval" while pending, or "Set up your household" once
+  approved. `create_household(name)` makes the household, adds the caller as
+  owner, and seeds one default store and the 0004 starter catalog; it refuses
+  pending accounts and accounts already in a household. RLS guarantees the
+  rest even if the UI is bypassed, and the Netlify functions that fetch pages
+  or images refuse a token whose user has no household. Inviting members into
+  an existing household is later work.
 
 ---
 
@@ -847,7 +859,8 @@ household. Not a sync mechanism.
 
 ## 7. Screens
 
-1. **Sign in** — Google button. Nothing else.
+1. **Sign in** — Google button, then email and password with a toggle to
+   create an account.
 2. **Library** (`/recipes`) — search box, filter button opening a sheet with
    the six families, sort menu, chips row, result list, FAB "+ Add" with
    "From URL" / "Manually".

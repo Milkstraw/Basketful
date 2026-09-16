@@ -51,6 +51,43 @@ export function useHousehold() {
   });
 }
 
+// Spec 5: every new account waits for the owner to set approved_at.
+export function useApproval() {
+  const session = useSession();
+  return useQuery({
+    queryKey: ['approval', session?.user.id],
+    enabled: !!session,
+    queryFn: async () => {
+      const { data, error } = await supabase
+        .from('account_approvals')
+        .select('approved_at')
+        .maybeSingle();
+      if (error) throw error;
+      return !!data?.approved_at;
+    },
+  });
+}
+
+export async function createHousehold(name: string) {
+  const { data, error } = await supabase.rpc('create_household', { p_name: name });
+  if (error) throw error;
+  return data;
+}
+
+// Wrong-password and taken-email are expected answers, not faults, so the
+// caller shows them and nothing is reported.
+export function signInWithPassword(email: string, password: string) {
+  return supabase.auth.signInWithPassword({ email, password });
+}
+
+export function signUpWithPassword(email: string, password: string) {
+  return supabase.auth.signUp({
+    email,
+    password,
+    options: { emailRedirectTo: window.location.origin },
+  });
+}
+
 export async function signInWithGoogle() {
   const { data, error } = await supabase.auth.signInWithOAuth({
     provider: 'google',

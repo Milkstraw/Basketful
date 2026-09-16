@@ -28,6 +28,27 @@ export type Database = {
   };
   public: {
     Tables: {
+      account_approvals: {
+        Row: {
+          approved_at: string | null;
+          created_at: string;
+          email: string | null;
+          user_id: string;
+        };
+        Insert: {
+          approved_at?: string | null;
+          created_at?: string;
+          email?: string | null;
+          user_id: string;
+        };
+        Update: {
+          approved_at?: string | null;
+          created_at?: string;
+          email?: string | null;
+          user_id?: string;
+        };
+        Relationships: [];
+      };
       household_members: {
         Row: {
           created_at: string;
@@ -768,6 +789,7 @@ export type Database = {
         Args: { p_household_id: string; p_week_start: string };
         Returns: string;
       };
+      create_household: { Args: { p_name: string }; Returns: string };
       delete_store: { Args: { p_store_id: string }; Returns: undefined };
       ensure_plan: {
         Args: { p_household_id: string; p_week_start: string };
@@ -820,6 +842,7 @@ export type Database = {
           version_updated_at: string;
         }[];
       };
+      seed_household: { Args: { p_household_id: string }; Returns: undefined };
       set_default_store: { Args: { p_store_id: string }; Returns: undefined };
       set_item_placement: {
         Args: { p_category: string; p_item_id: string; p_store_id: string };
@@ -836,7 +859,10 @@ export type Database = {
         Returns: string;
       };
       storage_path_household: { Args: { name: string }; Returns: string };
-      swap_plan_recipes: { Args: { p_a: string; p_b: string }; Returns: undefined };
+      swap_plan_recipes: {
+        Args: { p_a: string; p_b: string };
+        Returns: undefined;
+      };
       version_being_created: { Args: { version_id: string }; Returns: boolean };
       version_editable: { Args: { version_id: string }; Returns: boolean };
     };

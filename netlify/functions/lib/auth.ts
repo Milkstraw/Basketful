@@ -2,12 +2,15 @@
 import { createClient } from '@supabase/supabase-js';
 import { reportError } from './report';
 
-/** Resolves to the user id for a valid JWT, or null. */
+/** Resolves to the user id for a valid JWT from a household member, or null. */
 export type GetUserId = (jwt: string) => Promise<string | null>;
 
 /**
  * getUser on the service-role client verifies the token with the auth server,
  * so legacy and asymmetric signing keys both work and no JWT secret is configured.
+ * Sign-ups are open (spec 5), so a valid token is not enough: an account
+ * without a household (pending approval, or not set up) is treated as
+ * signed out and cannot use the server-side fetchers.
  * Null when the environment is missing its Supabase settings (reported).
  */
 export function supabaseUserLookup(event: string): GetUserId | null {
@@ -23,7 +26,18 @@ export function supabaseUserLookup(event: string): GetUserId | null {
   const admin = createClient(url, key, {
     auth: { persistSession: false, autoRefreshToken: false },
   });
-  return async (jwt) => (await admin.auth.getUser(jwt)).data.user?.id ?? null;
+  return async (jwt) => {
+    const userId = (await admin.auth.getUser(jwt)).data.user?.id;
+    if (!userId) return null;
+    const { data, error } = await admin
+      .from('household_members')
+      .select('user_id')
+      .eq('user_id', userId)
+      .limit(1)
+      .maybeSingle();
+    if (error) throw error;
+    return data ? userId : null;
+  };
 }
 
 /** The caller's user id from `Authorization: Bearer <jwt>`, or null. */

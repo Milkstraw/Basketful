@@ -197,6 +197,15 @@ completes it. Spec references are to `PLAN.md`.
       the screen came back on the pre-add cache for a round trip. Done when a
       test asserts the plan's contents at the moment picker mode returns,
       without waiting for a refetch.
+- [x] **P3-12** Email sign-up with owner approval (§5). Migration
+      `0023_account_approvals.sql`: `account_approvals` filled by a trigger on
+      `auth.users`, `seed_household`, and `create_household`. Done when
+      `supabase test db` passes the new pgTAP file (pending accounts refused,
+      one household per account, starter data, isolation).
+- [x] **P3-13** Sign-in screen with email/password and sign-up; no-household
+      screen shows waiting-for-approval or create-household; Netlify fetchers
+      require household membership. Done when `e2e/signup.spec.ts` passes on
+      the local stack: sign up → approve → create household → sign back in.
 
 ## P4 — Motion
 
