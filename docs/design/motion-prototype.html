@@ -1,0 +1,870 @@
+<title>Basketful in Motion</title>
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<style>
+  :root {
+    /* Studio chrome */
+    --ground: #ece3dd;
+    --panel: #ffffff;
+    --chrome-ink: #1e1b18;
+    --chrome-muted: #857b74;
+    --hairline: #ded2c9;
+    --accent: #5f6b44;
+    --accent-fill: #8b9b6c;
+    --coral: #b6603f;
+    --frame: #cfc2b8;
+
+    /* Basketful app tokens — copied from PLAN.md §12 / src/index.css */
+    --bg-top: #f7f2ee;
+    --bg-bottom: #f1e8e3;
+    --surface: #ffffff;
+    --ink: #1e1b18;
+    --muted: #8a817a;
+    --olive: #8b9b6c;
+    --olive-ink: #5f6b44;
+    --sand: #e3d9d0;
+    --blush: #f2dcd1;
+    --warn: #b9541b;
+    --warn-line: #e4b79e;
+    --c-lavender: #c9ccf2; --c-lavender-o: #b4b8ea;
+    --c-yellow: #f1e284;   --c-yellow-o: #e6d66a;
+    --c-sage: #c6ded6;     --c-sage-o: #afcfc4;
+    --c-blush: #f2dcd1;    --c-blush-o: #eacbbc;
+    --c-lilac: #b7b9e8;    --c-lilac-o: #a3a6df;
+    --c-coral: #e2977f;    --c-coral-o: #d5866d;
+    --a-produce: #d5e6cf;
+    --a-dairy: #f8edc2;
+    --a-pantry: #ece3d4;
+    --shadow-nav: 0 8px 24px rgba(30, 27, 24, 0.1);
+
+    /* Motion tokens — the proposal */
+    --speed: 1;
+    --enter-dist: 28px;
+    --enter-dur: calc(400ms * var(--speed));
+    --enter-stagger: calc(40ms * var(--speed));
+    --enter-ease: cubic-bezier(0.16, 1, 0.3, 1);
+    --exit-dist: 60vw;
+    --exit-dur: calc(200ms * var(--speed));
+    --exit-stagger: calc(20ms * var(--speed));
+    --exit-ease: cubic-bezier(0.32, 0, 0.67, 0);
+  }
+
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme='light']) {
+      --ground: #141110;
+      --panel: #221d1a;
+      --chrome-ink: #f1edea;
+      --chrome-muted: #a89d95;
+      --hairline: #352e29;
+      --accent: #b9ca91;
+      --accent-fill: #8b9b6c;
+      --coral: #e2977f;
+      --frame: #3a322c;
+
+      --bg-top: #1e1915;
+      --bg-bottom: #181311;
+      --surface: #2b2622;
+      --ink: #f1edea;
+      --muted: #b7aca4;
+      --olive-ink: #b9ca91;
+      --sand: #3f3831;
+      --blush: #3e2f28;
+      --warn: #e28c5a;
+      --warn-line: #634636;
+      --c-lavender: #31345e; --c-lavender-o: #3d417b;
+      --c-yellow: #433d19;   --c-yellow-o: #625a22;
+      --c-sage: #314941;     --c-sage-o: #406457;
+      --c-blush: #563c2e;    --c-blush-o: #724d3b;
+      --c-lilac: #363763;    --c-lilac-o: #424580;
+      --c-coral: #673f32;    --c-coral-o: #864d3c;
+      --a-produce: #2e3d29;
+      --a-dairy: #302b17;
+      --a-pantry: #423a2e;
+      --shadow-nav: 0 8px 24px rgba(0, 0, 0, 0.45);
+    }
+  }
+  :root[data-theme='dark'] {
+    --ground: #141110;
+    --panel: #221d1a;
+    --chrome-ink: #f1edea;
+    --chrome-muted: #a89d95;
+    --hairline: #352e29;
+    --accent: #b9ca91;
+    --accent-fill: #8b9b6c;
+    --coral: #e2977f;
+    --frame: #3a322c;
+
+    --bg-top: #1e1915;
+    --bg-bottom: #181311;
+    --surface: #2b2622;
+    --ink: #f1edea;
+    --muted: #b7aca4;
+    --olive-ink: #b9ca91;
+    --sand: #3f3831;
+    --blush: #3e2f28;
+    --warn: #e28c5a;
+    --warn-line: #634636;
+    --c-lavender: #31345e; --c-lavender-o: #3d417b;
+    --c-yellow: #433d19;   --c-yellow-o: #625a22;
+    --c-sage: #314941;     --c-sage-o: #406457;
+    --c-blush: #563c2e;    --c-blush-o: #724d3b;
+    --c-lilac: #363763;    --c-lilac-o: #424580;
+    --c-coral: #673f32;    --c-coral-o: #864d3c;
+    --a-produce: #2e3d29;
+    --a-dairy: #302b17;
+    --a-pantry: #423a2e;
+    --shadow-nav: 0 8px 24px rgba(0, 0, 0, 0.45);
+  }
+
+  * { box-sizing: border-box; }
+
+  body {
+    margin: 0;
+    padding-inline: 20px;
+    padding-block: 40px 64px;
+    background: var(--ground);
+    color: var(--chrome-ink);
+    font-family: 'Outfit', 'Avenir Next', 'Segoe UI', system-ui, sans-serif;
+    font-size: 15px;
+    line-height: 1.55;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  .wrap { max-width: 1120px; margin: 0 auto; }
+
+  /* ---------- masthead ---------- */
+  .masthead { max-width: 60ch; }
+  .eyebrow {
+    margin: 0 0 6px;
+    font-size: 13px;
+    font-weight: 500;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--chrome-muted);
+  }
+  h1 {
+    margin: 0;
+    font-size: clamp(30px, 5vw, 42px);
+    font-weight: 400;
+    letter-spacing: -0.6px;
+    line-height: 1.1;
+    text-wrap: balance;
+  }
+  h1 b { font-weight: 700; }
+  .deck { margin: 12px 0 0; color: var(--chrome-muted); max-width: 56ch; }
+
+  /* ---------- stage ---------- */
+  .stage {
+    display: grid;
+    grid-template-columns: 390px minmax(0, 1fr);
+    gap: 48px;
+    align-items: start;
+    margin-top: 40px;
+  }
+  @media (max-width: 880px) {
+    .stage { grid-template-columns: minmax(0, 1fr); gap: 36px; justify-items: center; }
+    .panel-col { width: 100%; }
+  }
+
+  .phone-col { position: sticky; top: calc(24px + env(safe-area-inset-top, 0px)); }
+  @media (max-width: 880px) { .phone-col { position: static; } }
+
+  .phone {
+    width: 390px;
+    max-width: 100%;
+    height: 812px;
+    border-radius: 46px;
+    padding: 6px;
+    background: var(--frame);
+    box-shadow: 0 24px 60px rgba(30, 27, 24, 0.18);
+  }
+  .screen {
+    /* In the app this token is 60vw; inside a 390px frame that is 234px. */
+    --exit-dist: 234px;
+    position: relative;
+    height: 100%;
+    border-radius: 40px;
+    overflow: hidden;
+    background: linear-gradient(180deg, var(--bg-top), var(--bg-bottom));
+    color: var(--ink);
+    isolation: isolate;
+  }
+  .viewport {
+    height: 100%;
+    overflow-y: auto;
+    overflow-x: hidden;
+    padding: 26px 24px 128px;
+    scrollbar-width: none;
+  }
+  .viewport::-webkit-scrollbar { display: none; }
+
+  .caption {
+    margin: 14px 0 0;
+    font-size: 13px;
+    color: var(--chrome-muted);
+    text-align: center;
+  }
+
+  /* ---------- the motion engine ---------- */
+  .page { display: flex; flex-direction: column; gap: 20px; }
+  .page[data-phase='out'] { pointer-events: none; }
+
+  [data-m] { will-change: transform, opacity; }
+
+  .page[data-phase='in'] [data-m] {
+    animation: rise var(--enter-dur) var(--enter-ease) both;
+    animation-delay: calc(min(var(--step, 0), 8) * var(--enter-stagger));
+  }
+  .page[data-phase='out'] [data-m] {
+    animation: depart var(--exit-dur) var(--exit-ease) both;
+    animation-delay: calc(min(var(--step, 0), 5) * var(--exit-stagger));
+  }
+  @keyframes rise {
+    from { opacity: 0; transform: translate3d(0, var(--enter-dist), 0); }
+    to { opacity: 1; transform: none; }
+  }
+  @keyframes depart {
+    from { opacity: 1; transform: none; }
+    to { opacity: 0; transform: translate3d(calc(var(--dir, -1) * var(--exit-dist)), 0, 0); }
+  }
+
+  /* Reduced motion: no travel, a short cross-fade only. */
+  :root[data-motion='reduced'] .page[data-phase='in'] [data-m] {
+    animation: fade-in calc(160ms * var(--speed)) ease both;
+    animation-delay: 0ms;
+  }
+  :root[data-motion='reduced'] .page[data-phase='out'] [data-m] {
+    animation: fade-out calc(100ms * var(--speed)) ease both;
+    animation-delay: 0ms;
+  }
+  @keyframes fade-in { from { opacity: 0; } to { opacity: 1; } }
+  @keyframes fade-out { from { opacity: 1; } to { opacity: 0; } }
+
+  /* ---------- app furniture (Basketful §12) ---------- */
+  .topbar { display: flex; align-items: center; justify-content: space-between; height: 44px; }
+  .circle-btn {
+    width: 44px; height: 44px; border-radius: 22px;
+    display: grid; place-items: center;
+    background: var(--surface); color: var(--ink);
+    box-shadow: 0 0 0 1px rgba(30, 27, 24, 0.06);
+  }
+  .circle-btn.olive { background: var(--olive); color: #fff; box-shadow: none; }
+  .btn-row { display: flex; gap: 8px; }
+
+  .heading { display: flex; flex-direction: column; gap: 6px; }
+  .heading .kicker { font-size: 13px; font-weight: 500; color: var(--muted); }
+  .heading h2 {
+    margin: 0; font-size: 30px; line-height: 1.15;
+    font-weight: 400; letter-spacing: -0.3px;
+  }
+  .heading h2 b { font-weight: 700; }
+
+  .chips { display: flex; gap: 8px; overflow: hidden; }
+  .chip {
+    padding: 10px 16px; border-radius: 22px; background: var(--surface);
+    font-size: 14px; font-weight: 500; white-space: nowrap;
+  }
+  .chip.on { background: var(--ink); color: var(--surface); }
+
+  .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  .rcard {
+    height: 196px; border-radius: 24px; padding: 18px 18px 16px;
+    display: flex; flex-direction: column; justify-content: space-between;
+    text-align: left; border: 0; font: inherit; color: var(--ink);
+  }
+  .rcard .ttl { font-size: 16px; font-weight: 600; line-height: 1.2; }
+  .rcard .meta { font-size: 12px; color: color-mix(in srgb, var(--ink) 70%, transparent); }
+  .rcard .foot { display: flex; align-items: flex-end; justify-content: space-between; }
+  .rcard .knob { width: 36px; height: 36px; border-radius: 18px; display: grid; place-items: center; }
+  .tag-edited {
+    align-self: flex-start; font-size: 12px; padding: 3px 10px; border-radius: 12px;
+    background: color-mix(in srgb, var(--surface) 70%, transparent);
+  }
+
+  .rows { display: flex; flex-direction: column; gap: 8px; }
+  .dayrow {
+    display: flex; align-items: center; gap: 14px;
+    min-height: 68px; padding: 12px 16px; border-radius: 20px;
+    background: var(--surface);
+  }
+  .dayrow .date { width: 34px; text-align: center; }
+  .dayrow .dow { font-size: 11px; font-weight: 600; letter-spacing: 0.6px; color: var(--muted); }
+  .dayrow .num { font-size: 17px; font-weight: 600; }
+  .dayrow .body { flex: 1; min-width: 0; }
+  .dayrow .title { font-size: 16px; font-weight: 600; }
+  .dayrow .sub { font-size: 12px; color: var(--muted); }
+  .dayrow.off {
+    background: none; border: 1px dashed var(--sand); color: var(--muted);
+  }
+  .swatch { width: 10px; align-self: stretch; border-radius: 5px; }
+
+  .segmented {
+    display: flex; gap: 4px; padding: 5px; border-radius: 26px; background: var(--surface);
+  }
+  .seg {
+    flex: 1; padding: 11px 12px; border-radius: 22px; text-align: center;
+    font-size: 14px; font-weight: 500;
+  }
+  .seg.on { background: var(--ink); color: var(--surface); }
+  .seg .left { color: var(--muted); font-size: 12px; }
+  .seg.on .left { color: color-mix(in srgb, var(--surface) 70%, transparent); }
+
+  .quickadd {
+    display: flex; align-items: center; justify-content: space-between;
+    height: 48px; padding: 0 6px 0 18px; border-radius: 24px;
+    background: var(--blush); color: var(--muted); font-size: 15px;
+  }
+  .quickadd .plus {
+    width: 36px; height: 36px; border-radius: 18px; background: var(--surface);
+    display: grid; place-items: center; color: var(--ink);
+  }
+
+  .aisle { border-radius: 24px; padding: 16px 18px; display: flex; flex-direction: column; gap: 10px; }
+  .aisle .label {
+    font-size: 13px; font-weight: 600; letter-spacing: 0.6px; text-transform: uppercase;
+    color: color-mix(in srgb, var(--ink) 60%, transparent);
+  }
+  .item { display: flex; align-items: center; gap: 12px; min-height: 52px; }
+  .box {
+    width: 28px; height: 28px; border-radius: 14px; flex: none;
+    background: var(--surface); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--ink) 18%, transparent);
+  }
+  .box.done { background: var(--olive); box-shadow: none; display: grid; place-items: center; color: #fff; }
+  .item .name { flex: 1; font-size: 17px; }
+  .item.done .name { text-decoration: line-through; color: var(--muted); }
+  .item .qty { font-weight: 600; font-variant-numeric: tabular-nums; }
+  .badge {
+    font-size: 12px; padding: 2px 9px; border-radius: 11px;
+    border: 1px dashed var(--warn-line); color: var(--warn);
+  }
+
+  .setrow {
+    display: flex; align-items: center; justify-content: space-between; gap: 12px;
+    padding: 18px; border-radius: 24px; background: var(--surface);
+  }
+  .setrow .k { font-size: 16px; font-weight: 600; }
+  .setrow .v { font-size: 13px; color: var(--muted); }
+  .switch { width: 40px; height: 24px; border-radius: 12px; background: var(--sand); position: relative; flex: none; }
+  .switch.on { background: var(--olive); }
+  .switch i { position: absolute; top: 3px; left: 3px; width: 18px; height: 18px; border-radius: 9px; background: #fff; }
+  .switch.on i { left: 19px; }
+
+  .detail-hero { border-radius: 24px; padding: 20px; }
+  .detail-hero h2 { margin: 0 0 4px; font-size: 26px; font-weight: 700; line-height: 1.15; }
+  .detail-hero p { margin: 0; font-size: 13px; color: color-mix(in srgb, var(--ink) 70%, transparent); }
+  .ing { display: flex; justify-content: space-between; gap: 12px; padding: 12px 0; font-size: 16px; }
+  .ing + .ing { border-top: 1px solid var(--sand); }
+  .ing .q { color: var(--olive-ink); font-weight: 600; font-variant-numeric: tabular-nums; }
+  .panel-card { border-radius: 24px; background: var(--surface); padding: 6px 18px; }
+
+  .pillbtn {
+    height: 52px; border-radius: 26px; background: var(--ink); color: var(--bg-top);
+    display: flex; align-items: center; justify-content: center; gap: 8px;
+    font-size: 15px; font-weight: 600;
+  }
+
+  /* nav pill — deliberately outside the animation */
+  .navpill {
+    position: absolute; left: 50%; bottom: 22px; transform: translateX(-50%);
+    display: flex; gap: 4px; padding: 6px; border-radius: 30px;
+    background: var(--surface); box-shadow: var(--shadow-nav); z-index: 5;
+  }
+  .navpill button {
+    width: 56px; height: 56px; border-radius: 20px; border: 0; background: none;
+    color: var(--ink); display: grid; place-items: center; cursor: pointer;
+  }
+  .navpill button[aria-current='page'] { background: var(--ink); color: var(--surface); }
+  .navpill button:focus-visible, .ctl:focus-visible, .rcard:focus-visible, .circle-btn:focus-visible {
+    outline: 3px solid var(--accent-fill); outline-offset: 2px;
+  }
+
+  .ic { width: 22px; height: 22px; stroke-width: 1.8; fill: none; stroke: currentColor;
+        stroke-linecap: round; stroke-linejoin: round; }
+  .ic.sm { width: 18px; height: 18px; }
+  .ic.xs { width: 15px; height: 15px; }
+
+  /* ---------- side panel ---------- */
+  .panel-col { display: flex; flex-direction: column; gap: 28px; }
+  .block h3 {
+    margin: 0 0 4px; font-size: 13px; font-weight: 600;
+    letter-spacing: 0.09em; text-transform: uppercase; color: var(--chrome-muted);
+  }
+  .block > p { margin: 0 0 14px; color: var(--chrome-muted); font-size: 14px; max-width: 58ch; }
+
+  .controls { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+  .ctl {
+    border: 1px solid var(--hairline); background: var(--panel); color: var(--chrome-ink);
+    border-radius: 999px; padding: 9px 16px; font: inherit; font-size: 14px; cursor: pointer;
+  }
+  .ctl[aria-pressed='true'] { background: var(--chrome-ink); color: var(--panel); border-color: var(--chrome-ink); }
+  .seg-group { display: flex; border: 1px solid var(--hairline); border-radius: 999px; overflow: hidden; background: var(--panel); }
+  .seg-group .ctl { border: 0; border-radius: 0; }
+  .seg-group .ctl + .ctl { border-left: 1px solid var(--hairline); }
+
+  figure { margin: 0; }
+  .timeline { width: 100%; height: auto; display: block; }
+  figcaption { margin-top: 10px; font-size: 13px; color: var(--chrome-muted); }
+
+  table { width: 100%; border-collapse: collapse; font-size: 14px; }
+  caption { text-align: left; padding-bottom: 8px; color: var(--chrome-muted); font-size: 14px; }
+  th, td { text-align: left; padding: 9px 12px 9px 0; border-bottom: 1px solid var(--hairline); vertical-align: top; }
+  th { font-weight: 600; font-size: 12px; letter-spacing: 0.06em; text-transform: uppercase; color: var(--chrome-muted); }
+  td.val { font-family: 'IBM Plex Mono', ui-monospace, monospace; font-size: 13px; color: var(--accent); white-space: nowrap; }
+
+  .rules { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 14px; }
+  .rules li { display: grid; grid-template-columns: 116px minmax(0, 1fr); gap: 14px; align-items: baseline; }
+  .rules dt, .rules .term {
+    font-family: 'IBM Plex Mono', ui-monospace, monospace; font-size: 12px;
+    color: var(--accent); letter-spacing: -0.2px;
+  }
+  .rules .def { font-size: 14px; color: var(--chrome-muted); }
+  .rules .def b { color: var(--chrome-ink); font-weight: 600; }
+  @media (max-width: 520px) { .rules li { grid-template-columns: minmax(0, 1fr); gap: 2px; } }
+
+  .foot-note {
+    margin-top: 44px; padding-top: 20px; border-top: 1px solid var(--hairline);
+    font-size: 13px; color: var(--chrome-muted); max-width: 64ch;
+  }
+</style>
+
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <defs>
+    <symbol id="i-book" viewBox="0 0 24 24"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></symbol>
+    <symbol id="i-cal" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18M8 14h.01M12 14h.01M16 14h.01M8 18h.01M12 18h.01"/></symbol>
+    <symbol id="i-basket" viewBox="0 0 24 24"><path d="m5 11 4-7M19 11l-4-7M2 11h20l-1.6 8a2 2 0 0 1-2 1.6H5.6a2 2 0 0 1-2-1.6z"/><path d="M10 15v2M14 15v2"/></symbol>
+    <symbol id="i-gear" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06A1.65 1.65 0 0 0 15 19.4a1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.6 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.6a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09A1.65 1.65 0 0 0 15 4.6a1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></symbol>
+    <symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></symbol>
+    <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+    <symbol id="i-arrow-right" viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6"/></symbol>
+    <symbol id="i-arrow-left" viewBox="0 0 24 24"><path d="M19 12H5M11 6l-6 6 6 6"/></symbol>
+    <symbol id="i-sliders" viewBox="0 0 24 24"><path d="M4 21v-7M4 10V3M12 21v-9M12 8V3M20 21v-5M20 12V3M1 14h6M9 8h6M17 16h6"/></symbol>
+    <symbol id="i-moon" viewBox="0 0 24 24"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></symbol>
+    <symbol id="i-check" viewBox="0 0 24 24"><path d="m20 6-11 11-5-5"/></symbol>
+    <symbol id="i-dots" viewBox="0 0 24 24"><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/><circle cx="5" cy="12" r="1"/></symbol>
+    <symbol id="i-chevron-right" viewBox="0 0 24 24"><path d="m9 18 6-6-6-6"/></symbol>
+  </defs>
+</svg>
+
+<div class="wrap">
+  <header class="masthead">
+    <p class="eyebrow">Basketful · motion spec</p>
+    <h1>Everything <b>rises into place</b>, then leaves the way you came.</h1>
+    <p class="deck">
+      A screen assembles itself from the bottom, item by item. Leaving a screen, the same
+      items sweep off toward wherever you are going — left when you move right across the
+      nav pill, right when you move back. The pill itself never moves. Tap through the
+      phone to feel it; slow it down to see the choreography.
+    </p>
+  </header>
+
+  <main class="stage">
+    <div class="phone-col">
+      <div class="phone">
+        <div class="screen" id="screen">
+          <div class="viewport" id="viewport"></div>
+          <nav class="navpill" id="navpill" aria-label="Main">
+            <button type="button" data-to="recipes" aria-label="Recipes"><svg class="ic"><use href="#i-book"/></svg></button>
+            <button type="button" data-to="plan" aria-label="Plan"><svg class="ic"><use href="#i-cal"/></svg></button>
+            <button type="button" data-to="shop" aria-label="Shop"><svg class="ic"><use href="#i-basket"/></svg></button>
+            <button type="button" data-to="settings" aria-label="Settings"><svg class="ic"><use href="#i-gear"/></svg></button>
+          </nav>
+        </div>
+      </div>
+      <p class="caption">Tap a recipe card to see a push, then the back button to see a pop.</p>
+    </div>
+
+    <div class="panel-col">
+      <section class="block">
+        <h3>Controls</h3>
+        <p>Quarter speed is where the stagger becomes legible — each card is a beat behind the one before it.</p>
+        <div class="controls">
+          <button type="button" class="ctl" id="replay">Replay entrance</button>
+          <div class="seg-group" role="group" aria-label="Playback speed">
+            <button type="button" class="ctl" data-speed="1" aria-pressed="true">1×</button>
+            <button type="button" class="ctl" data-speed="2" aria-pressed="false">½×</button>
+            <button type="button" class="ctl" data-speed="4" aria-pressed="false">¼×</button>
+          </div>
+          <button type="button" class="ctl" id="reduced" aria-pressed="false">Reduced motion</button>
+        </div>
+      </section>
+
+      <section class="block">
+        <h3>One tab switch, in time</h3>
+        <figure>
+          <svg class="timeline" id="timeline" viewBox="0 0 1060 236" role="img"
+               aria-label="Timeline of a tab switch: five staggered exit bars, the route commit at 280 milliseconds, then eight staggered entrance bars finishing at 960 milliseconds."></svg>
+          <figcaption>
+            Drawn from the same numbers the prototype runs on. The old screen is gone before the
+            new one starts, so the two never overlap and nothing has to fade through anything else.
+          </figcaption>
+        </figure>
+      </section>
+
+      <section class="block">
+        <h3>Motion tokens</h3>
+        <table>
+          <caption>Every value below lives in <span style="font-family:'IBM Plex Mono',monospace">src/index.css</span> as a custom property, so a single edit retunes the whole app.</caption>
+          <thead>
+            <tr><th scope="col">Token</th><th scope="col">Value</th><th scope="col">What it controls</th></tr>
+          </thead>
+          <tbody>
+            <tr><th scope="row">enter-dist</th><td class="val">28px</td><td>How far below its resting spot an item starts</td></tr>
+            <tr><th scope="row">enter-dur</th><td class="val">400ms</td><td>One item's rise</td></tr>
+            <tr><th scope="row">enter-stagger</th><td class="val">40ms</td><td>Gap between items, capped at 8 steps</td></tr>
+            <tr><th scope="row">enter-ease</th><td class="val">0.16, 1, 0.3, 1</td><td>Fast out, long settle — the "unattached" feel</td></tr>
+            <tr><th scope="row">exit-dist</th><td class="val">60vw</td><td>How far sideways before an item is gone</td></tr>
+            <tr><th scope="row">exit-dur</th><td class="val">200ms</td><td>One item's departure</td></tr>
+            <tr><th scope="row">exit-stagger</th><td class="val">20ms</td><td>Gap between items, capped at 5 steps</td></tr>
+            <tr><th scope="row">exit-ease</th><td class="val">0.32, 0, 0.67, 0</td><td>Slow start, accelerating away</td></tr>
+          </tbody>
+        </table>
+      </section>
+
+      <section class="block">
+        <h3>Rules</h3>
+        <ul class="rules">
+          <li><span class="term">direction</span><span class="def">Tabs are ordered <b>Recipes · Plan · Shop · Settings</b>. Moving right across that order sends the old screen <b>left</b>; moving back sends it <b>right</b>. Opening a recipe counts as moving right; Back counts as moving left.</span></li>
+          <li><span class="term">what moves</span><span class="def">The top bar, the heading, each chip row, each card, each day row, each aisle card — as individual items, in reading order.</span></li>
+          <li><span class="term">what doesn't</span><span class="def">The nav pill, the page gradient, and anything inside a sheet or dialog. The pill is the one fixed point the eye can hold onto.</span></li>
+          <li><span class="term">late data</span><span class="def">Recipes arrive from the network after the shell paints. Rows that land late rise in on their own, staggered among themselves, rather than popping.</span></li>
+          <li><span class="term">taps</span><span class="def">The outgoing screen stops taking taps the moment it starts to leave, so a double tap can't queue a second navigation.</span></li>
+          <li><span class="term">reduced motion</span><span class="def">With the OS setting on, no item travels. A 160 ms cross-fade replaces the whole sequence and the route commits immediately.</span></li>
+        </ul>
+      </section>
+    </div>
+  </main>
+
+  <p class="foot-note">
+    Prototype for <b>P4-01</b>. The engine here is the one proposed for the app: one wrapper
+    around the router outlet holds the outgoing screen until its exit finishes, then commits the
+    new route and lets CSS keyframes carry the entrance. No animation library, no new dependency.
+  </p>
+</div>
+
+<script>
+  (function () {
+    const EXIT = { dur: 200, stagger: 20, cap: 5 };
+    const ENTER = { dur: 400, stagger: 40, cap: 8 };
+    const ORDER = ['recipes', 'plan', 'shop', 'settings'];
+
+    const root = document.documentElement;
+    const viewport = document.getElementById('viewport');
+    const navpill = document.getElementById('navpill');
+
+    let speed = 1;
+    let current = 'recipes';
+    let busy = false;
+
+    const reducedNow = () => root.dataset.motion === 'reduced';
+
+    /* ---------------- screens ---------------- */
+    const card = (tint, title, meta, edited) => `
+      <button type="button" class="rcard" data-open="detail" style="background:var(--c-${tint})">
+        <span style="display:flex;flex-direction:column;gap:6px;align-items:flex-start">
+          <span class="ttl">${title}</span>
+          <span class="meta">${meta}</span>
+          ${edited ? '<span class="tag-edited">edited</span>' : ''}
+        </span>
+        <span class="foot">
+          <span></span>
+          <span class="knob" style="background:var(--c-${tint}-o)"><svg class="ic sm"><use href="#i-arrow-right"/></svg></span>
+        </span>
+      </button>`;
+
+    const day = (dow, num, title, sub, tint) =>
+      `<div class="dayrow" data-m>
+         <span class="date"><span class="dow">${dow}</span><br><span class="num">${num}</span></span>
+         <span class="swatch" style="background:var(--c-${tint})"></span>
+         <span class="body"><span class="title">${title}</span><br><span class="sub">${sub}</span></span>
+         <svg class="ic sm" style="color:var(--muted)"><use href="#i-dots"/></svg>
+       </div>`;
+
+    const dayOff = (dow, num, note) =>
+      `<div class="dayrow off" data-m>
+         <span class="date"><span class="dow">${dow}</span><br><span class="num">${num}</span></span>
+         <span class="body"><span style="display:inline-flex;align-items:center;gap:8px;font-size:15px"><svg class="ic sm"><use href="#i-moon"/></svg>${note}</span></span>
+       </div>`;
+
+    const item = (name, qty, done, badge) =>
+      `<div class="item${done ? ' done' : ''}">
+         <span class="box${done ? ' done' : ''}">${done ? '<svg class="ic xs"><use href="#i-check"/></svg>' : ''}</span>
+         <span class="name">${name}${badge ? ` <span class="badge">${badge}</span>` : ''}</span>
+         <span class="qty">${qty}</span>
+       </div>`;
+
+    const setrow = (k, v, sw) =>
+      `<div class="setrow" data-m>
+         <span><span class="k">${k}</span><br><span class="v">${v}</span></span>
+         ${sw === undefined
+           ? '<svg class="ic sm" style="color:var(--muted)"><use href="#i-chevron-right"/></svg>'
+           : `<span class="switch${sw ? ' on' : ''}"><i></i></span>`}
+       </div>`;
+
+    const screens = {
+      recipes: () => `
+        <div class="topbar" data-m>
+          <svg width="26" height="26" viewBox="0 0 26 26" aria-hidden="true">
+            <rect x="3" y="3" width="8.5" height="8.5" rx="4" fill="#8B9B6C"/>
+            <rect x="14.5" y="3" width="8.5" height="8.5" rx="4" fill="#E2977F"/>
+            <rect x="3" y="14.5" width="8.5" height="8.5" rx="4" fill="#C9CCF2"/>
+            <rect x="14.5" y="14.5" width="8.5" height="8.5" rx="4" fill="#F1E284"/>
+          </svg>
+          <span class="btn-row">
+            <span class="circle-btn"><svg class="ic sm"><use href="#i-search"/></svg></span>
+            <span class="circle-btn olive"><svg class="ic sm"><use href="#i-plus"/></svg></span>
+          </span>
+        </div>
+        <div class="heading" data-m>
+          <span class="kicker">Recipes · 42</span>
+          <h2>Something for <b>any weeknight</b></h2>
+        </div>
+        <div class="chips" data-m>
+          <span class="chip on">All</span><span class="chip">Mexican</span>
+          <span class="chip">Grill</span><span class="chip">Chicken</span><span class="chip">Soup</span>
+        </div>
+        <div class="grid" data-m-group>
+          ${card('lavender', 'Grilled Chicken Tacos', 'Mexican · Grill · 35 min', true)}
+          ${card('yellow', 'Weeknight Chili', 'American · Soup · 50 min')}
+          ${card('sage', 'Lemon Orzo Salad', 'Greek · Salad · 20 min')}
+          ${card('blush', 'Sheet Pan Salmon', 'Seafood · Bake · 25 min')}
+          ${card('lilac', 'Bulgogi Bowls', 'Korean · Skillet · 40 min')}
+          ${card('coral', 'Red Lentil Dal', 'Indian · Stew · 45 min')}
+        </div>`,
+
+      plan: () => `
+        <div class="topbar" data-m>
+          <span class="btn-row"><span class="circle-btn"><svg class="ic sm"><use href="#i-arrow-left"/></svg></span></span>
+          <span class="btn-row">
+            <span class="circle-btn"><svg class="ic sm"><use href="#i-sliders"/></svg></span>
+            <span class="circle-btn olive"><svg class="ic sm"><use href="#i-plus"/></svg></span>
+          </span>
+        </div>
+        <div class="heading" data-m>
+          <span class="kicker">This week · Sep 14 – 20 · 2 nights off</span>
+          <h2>5 dinners <b>planned</b></h2>
+        </div>
+        <div class="rows" data-m-group>
+          ${day('SUN', 14, 'Grilled Chicken Tacos', '4 servings · our version', 'lavender')}
+          ${day('MON', 15, 'Lemon Orzo Salad', '2 servings', 'sage')}
+          ${dayOff('TUE', 16, 'Leftovers')}
+          ${day('WED', 17, 'Sheet Pan Salmon', '2 servings', 'blush')}
+          ${day('THU', 18, 'Weeknight Chili', '6 servings · original', 'yellow')}
+          ${dayOff('FRI', 19, 'Eating out')}
+          ${day('SAT', 20, 'Bulgogi Bowls', '4 servings · our version', 'lilac')}
+        </div>
+        <div class="pillbtn" data-m><svg class="ic sm"><use href="#i-basket"/></svg> Generate list</div>`,
+
+      shop: () => `
+        <div class="topbar" data-m>
+          <span class="btn-row"><span class="circle-btn"><svg class="ic sm"><use href="#i-arrow-left"/></svg></span></span>
+          <span class="btn-row"><span class="circle-btn"><svg class="ic sm"><use href="#i-dots"/></svg></span></span>
+        </div>
+        <div class="heading" data-m>
+          <span class="kicker">Shopping · Sep 14 – 20</span>
+          <h2>12 things <b>to buy</b></h2>
+        </div>
+        <div class="segmented" data-m>
+          <span class="seg on">Winco <span class="left">9 left</span></span>
+          <span class="seg">Costco <span class="left">3 left</span></span>
+        </div>
+        <div class="quickadd" data-m>Add something to Winco… <span class="plus"><svg class="ic sm"><use href="#i-plus"/></svg></span></div>
+        <div class="rows" data-m-group>
+          <div class="aisle" style="background:var(--a-produce)">
+            <span class="label">Produce</span>
+            ${item('Yellow onion', '2')}
+            ${item('Cilantro', '¼ cup', false, 'optional')}
+            ${item('Limes', '4', true)}
+          </div>
+          <div class="aisle" style="background:var(--a-dairy)">
+            <span class="label">Dairy &amp; Eggs</span>
+            ${item('Milk', '3 cups')}
+            ${item('Cheddar', '8 oz')}
+          </div>
+          <div class="aisle" style="background:var(--a-pantry)">
+            <span class="label">Pantry</span>
+            ${item('Olive oil', '3 tbsp')}
+            ${item('Black beans', '2 cans')}
+          </div>
+        </div>`,
+
+      settings: () => `
+        <div class="topbar" data-m>
+          <svg width="26" height="26" viewBox="0 0 26 26" aria-hidden="true">
+            <rect x="3" y="3" width="8.5" height="8.5" rx="4" fill="#8B9B6C"/>
+            <rect x="14.5" y="3" width="8.5" height="8.5" rx="4" fill="#E2977F"/>
+            <rect x="3" y="14.5" width="8.5" height="8.5" rx="4" fill="#C9CCF2"/>
+            <rect x="14.5" y="14.5" width="8.5" height="8.5" rx="4" fill="#F1E284"/>
+          </svg>
+        </div>
+        <div class="heading" data-m>
+          <span class="kicker">Household</span>
+          <h2><b>Settings</b></h2>
+        </div>
+        <div class="rows" data-m-group>
+          ${setrow('Week starts on', 'Sunday')}
+          ${setrow('Units', 'US customary')}
+          ${setrow('Default servings', '2')}
+          ${setrow('Dark mode', 'Follow the phone', true)}
+          ${setrow('Stores', 'Winco · Costco')}
+          ${setrow('Staples &amp; catalog', '86 items')}
+        </div>`,
+
+      detail: () => `
+        <div class="topbar" data-m>
+          <span class="btn-row"><button type="button" class="circle-btn" data-open="back" aria-label="Back"><svg class="ic sm"><use href="#i-arrow-left"/></svg></button></span>
+          <span class="btn-row"><span class="circle-btn"><svg class="ic sm"><use href="#i-dots"/></svg></span></span>
+        </div>
+        <div class="detail-hero" data-m style="background:var(--c-lavender)">
+          <h2>Grilled Chicken Tacos</h2>
+          <p>Mexican · Grill · 35 min · 4 servings · our version</p>
+        </div>
+        <div class="segmented" data-m>
+          <span class="seg on">Our version</span><span class="seg">Original</span>
+        </div>
+        <div class="panel-card" data-m>
+          <div class="ing"><span>Chicken thighs</span><span class="q">1½ lb</span></div>
+          <div class="ing"><span>Yellow onion</span><span class="q">1</span></div>
+          <div class="ing"><span>Limes</span><span class="q">2</span></div>
+          <div class="ing"><span>Corn tortillas</span><span class="q">12</span></div>
+          <div class="ing"><span>Cilantro</span><span class="q">¼ cup</span></div>
+        </div>
+        <div class="pillbtn" data-m><svg class="ic sm"><use href="#i-cal"/></svg> Add to this week</div>`,
+    };
+
+    /* ---------------- engine ---------------- */
+
+    // Items animate individually. A [data-m-group] container stays put and
+    // hands its own children over instead, so a grid of cards reads as six
+    // separate objects rather than one block.
+    function motionItems(page) {
+      const found = [];
+      for (const child of page.children) {
+        if (child.hasAttribute('data-m-group')) {
+          for (const inner of child.children) found.push(inner);
+        } else {
+          found.push(child);
+        }
+      }
+      return found;
+    }
+
+    function number(page) {
+      motionItems(page).forEach((el, i) => {
+        el.setAttribute('data-m', '');
+        el.style.setProperty('--step', String(i));
+      });
+    }
+
+    function mount(name, phase) {
+      viewport.innerHTML = `<div class="page" data-page="${name}" data-phase="${phase}">${screens[name]()}</div>`;
+      viewport.scrollTop = 0;
+      number(viewport.firstElementChild);
+      current = name;
+      for (const b of navpill.querySelectorAll('button')) {
+        const tab = name === 'detail' ? 'recipes' : name;
+        if (b.dataset.to === tab) b.setAttribute('aria-current', 'page');
+        else b.removeAttribute('aria-current');
+      }
+    }
+
+    function indexOf(name) {
+      return name === 'detail' ? ORDER.indexOf('recipes') + 0.5 : ORDER.indexOf(name);
+    }
+
+    function go(to) {
+      if (busy || to === current) return;
+      const page = viewport.firstElementChild;
+      if (!page) return mount(to, 'in');
+
+      // Moving right across the nav order sends the old screen left, and back.
+      const dir = indexOf(to) > indexOf(current) ? -1 : 1;
+      busy = true;
+
+      if (reducedNow()) {
+        page.dataset.phase = 'out';
+        setTimeout(() => { mount(to, 'in'); busy = false; }, 100 * speed);
+        return;
+      }
+
+      page.style.setProperty('--dir', String(dir));
+      page.dataset.phase = 'out';
+      const steps = Math.min(motionItems(page).length - 1, EXIT.cap);
+      const total = (EXIT.dur + steps * EXIT.stagger) * speed;
+      setTimeout(() => { mount(to, 'in'); busy = false; }, total);
+    }
+
+    /* ---------------- wiring ---------------- */
+    navpill.addEventListener('click', (e) => {
+      const btn = e.target.closest('button[data-to]');
+      if (btn) go(btn.dataset.to);
+    });
+
+    viewport.addEventListener('click', (e) => {
+      const el = e.target.closest('[data-open]');
+      if (!el) return;
+      go(el.dataset.open === 'back' ? 'recipes' : 'detail');
+    });
+
+    document.getElementById('replay').addEventListener('click', () => {
+      if (busy) return;
+      mount(current, 'in');
+    });
+
+    for (const btn of document.querySelectorAll('[data-speed]')) {
+      btn.addEventListener('click', () => {
+        speed = Number(btn.dataset.speed);
+        root.style.setProperty('--speed', String(speed));
+        for (const other of document.querySelectorAll('[data-speed]')) {
+          other.setAttribute('aria-pressed', String(other === btn));
+        }
+      });
+    }
+
+    const reducedBtn = document.getElementById('reduced');
+    function setReduced(on) {
+      root.dataset.motion = on ? 'reduced' : 'full';
+      reducedBtn.setAttribute('aria-pressed', String(on));
+    }
+    reducedBtn.addEventListener('click', () => setReduced(reducedNow() ? false : true));
+    setReduced(window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false);
+
+    /* ---------------- timeline figure ---------------- */
+    // Built from the same constants, so the drawing can never drift from the code.
+    (function drawTimeline() {
+      const svg = document.getElementById('timeline');
+      const exitSteps = 5, enterSteps = 8;
+      const commit = EXIT.dur + (exitSteps - 1) * EXIT.stagger;
+      const end = commit + ENTER.dur + (enterSteps - 1) * ENTER.stagger;
+      const rowH = 18, gap = 7, top = 46;
+      const bottom = top + (exitSteps + enterSteps) * (rowH + gap);
+      const mono = 'IBM Plex Mono, ui-monospace, monospace';
+      const sans = 'Outfit, sans-serif';
+      const parts = [];
+
+      for (let t = 0; t <= 1000; t += 250) {
+        parts.push(`<line x1="${t}" y1="${top - 12}" x2="${t}" y2="${bottom + 8}" stroke="var(--hairline)" stroke-width="1.5"/>`);
+        parts.push(`<text x="${t + 8}" y="${bottom + 34}" font-size="21" font-family="${mono}" fill="var(--chrome-muted)">${t}ms</text>`);
+      }
+
+      let y = top;
+      for (let i = 0; i < exitSteps; i++) {
+        parts.push(`<rect x="${i * EXIT.stagger}" y="${y}" width="${EXIT.dur}" height="${rowH}" rx="${rowH / 2}" fill="var(--coral)" opacity="${1 - i * 0.09}"/>`);
+        y += rowH + gap;
+      }
+      const enterTop = y;
+      for (let i = 0; i < enterSteps; i++) {
+        parts.push(`<rect x="${commit + i * ENTER.stagger}" y="${y}" width="${ENTER.dur}" height="${rowH}" rx="${rowH / 2}" fill="var(--accent-fill)" opacity="${1 - i * 0.055}"/>`);
+        y += rowH + gap;
+      }
+
+      parts.push(`<line x1="${commit}" y1="${top - 12}" x2="${commit}" y2="${bottom + 8}" stroke="var(--chrome-ink)" stroke-width="2" stroke-dasharray="6 5"/>`);
+      parts.push(`<text x="0" y="${top - 20}" font-size="22" font-family="${sans}" fill="var(--coral)">old screen leaves sideways</text>`);
+      parts.push(`<text x="${commit + 12}" y="${enterTop - 10}" font-size="22" font-family="${sans}" fill="var(--accent)">route commits at ${commit}ms — new screen settled by ${end}ms</text>`);
+
+      svg.setAttribute('viewBox', `-4 0 ${Math.max(end, 1120) + 30} ${bottom + 46}`);
+      svg.innerHTML = parts.join('');
+    })();
+
+    mount('recipes', 'in');
+  })();
+</script>
