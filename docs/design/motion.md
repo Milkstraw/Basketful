@@ -25,7 +25,9 @@ left, whichever key the user pressed.
 
 **What never moves.** The nav pill, the page gradient, the offline banner,
 and anything inside a Sheet or Dialog — Radix owns those animations already.
-The pill is the one fixed point in frame.
+The pill is the one fixed point in frame, and it lights the new tab on the tap
+rather than a third of a second later: it reads the router's real location
+through `useCurrentPathname`, not the older one still on stage.
 
 ## Tokens
 
@@ -59,20 +61,25 @@ the timing.
 - **`src/app/motion.ts`** — pure, tested, no React. `transitionDirection(from,
   to)` returns `1 | -1` from the two pathnames using the tab order plus path
   depth for pushes; `exitDuration(itemCount)` returns the ms to wait before
-  committing. Vitest per `CLAUDE.md`'s pure-module rule.
-- **`src/app/PageTransition.tsx`** — wraps the `<Outlet />` in `AppShell`.
-  It holds a `displayed` location in state. When `useLocation()` changes it
-  keeps rendering `displayed` with `data-phase="out"` and the direction on a
-  CSS variable, then after `exitDuration(...)` commits the new location with
-  `data-phase="in"` and resets scroll to the top.
-- **Numbering the items.** A `useLayoutEffect` walks the page root's
-  children in DOM order and sets `--motion-step` on each. A child carrying
-  `data-motion-group` (the recipe grid, the day list, the aisle list) stays
-  put and hands its own children over instead, so a grid of six cards reads
-  as six objects, not one block. Six pages need that one attribute added.
-- **Late data.** Cards arrive from TanStack Query after the shell paints.
-  CSS animations run on insertion, so a row that lands late rises in on its
-  own rather than popping — no extra work, and it is the behaviour we want.
+  committing; `motionEnabled()` decides whether to animate at all.
+- **`src/app/PageTransition.tsx`** — `PageTransitions` wraps the route table in
+  `App.tsx` and renders `<Routes location={displayed}>`, where `displayed` is
+  the outgoing location for as long as its screen is leaving and the live one
+  otherwise. `TransitionStage` sits inside `AppShell` around the `<Outlet />`
+  and carries `data-page-phase` and `--motion-dir` for the CSS to read.
+- **Numbering the items.** A layout effect walks the stage's children in DOM
+  order and sets `--motion-delay` on each. A child carrying `data-motion-group`
+  (the recipe grid, the day list, the aisle list, the settings sections) stays
+  put and hands its own children over instead, at any depth, so a grid of six
+  cards reads as six objects and not one block. Seven containers carry that
+  attribute.
+- **Late data.** Cards arrive from TanStack Query after the shell paints, and
+  the stage is an *ancestor* of the screen — a query resolving inside the page
+  re-renders the page without re-rendering the stage. A `MutationObserver` on
+  the stage's subtree is what catches those rows. Delays count through the
+  items that are not marked yet, so a screen mounting whole staggers from the
+  top while a batch landing later staggers among itself rather than inheriting
+  the delay of wherever it sits on the page.
 
 ## Accessibility and test notes
 
@@ -80,11 +87,14 @@ the timing.
   160 ms cross-fade and commits the route immediately. Nothing travels.
 - The outgoing screen gets `pointer-events: none` the moment it starts to
   leave, so a double tap cannot queue a second navigation.
-- Motion is **off** when `window.matchMedia` is missing or reports reduce,
-  which is also what keeps the jsdom suite synchronous: the route commits in
-  the same tick, so existing tests that click a link and assert immediately
-  keep passing. Run the full suite when wiring `PageTransition` and fix any
-  test that turns out to depend on real timers rather than loosening this.
-- `e2e/` gets one Playwright check that a tab switch ends on the right
-  screen with every item at `opacity: 1` and no transform — the animation
-  must not be able to strand content off-screen.
+- Motion is **off** when `window.matchMedia` is missing, when it reports
+  reduce, or where the Web Animations API is absent. jsdom has neither, so the
+  route commits in the same tick and the suite went from 663 to 668 passing
+  tests without a change to a single existing one. `PageTransition.test.tsx`
+  supplies both to cover the animated path on fake timers.
+- A redirect (`/plan` -> `/plan/:week`) and a query-string change (a filter
+  chip, a store tab) are not moves the reader made, so neither animates.
+- `e2e/motion.spec.ts` checks that a tab switch ends on the right screen with
+  every item at `opacity: 1` and no transform, and that a reduced-motion run
+  never enters the exit phase — the animation must not be able to strand
+  content off-screen.

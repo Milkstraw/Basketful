@@ -580,7 +580,7 @@ export function ShoppingPage() {
       )}
 
       {selected && (
-        <div className="mt-3 flex flex-col gap-3">
+        <div className="mt-3 flex flex-col gap-3" data-motion-group>
           <QuickAdd store={selected} planId={planId!} />
 
           {!storeCounts(allItems, selected.id).total ? (
@@ -599,7 +599,7 @@ export function ShoppingPage() {
                 sourcesHref={sourcesHref}
                 system={system}
               />
-              <div className="flex flex-col gap-3 pb-6">
+              <div className="flex flex-col gap-3 pb-6" data-motion-group>
                 {aisleGroups(allItems, selected.id, selected.aisle_order).map((group) => (
                   <div
                     key={group.category}

@@ -131,7 +131,7 @@ function PlanSkeleton() {
         <Skeleton className="h-4 w-1/2" />
         <Skeleton className="h-9 w-3/4" />
       </div>
-      <div className="flex flex-col gap-2">
+      <div className="flex flex-col gap-2" data-motion-group>
         {Array.from({ length: 7 }, (_, i) => (
           <Skeleton key={i} className="h-[68px] rounded-[20px]" />
         ))}
@@ -749,7 +749,7 @@ export function PlanPage() {
       )}
 
       <DndContext sensors={sensors} onDragEnd={onDragEnd}>
-        <ol className="flex flex-col gap-2" aria-label="Days">
+        <ol className="flex flex-col gap-2" aria-label="Days" data-motion-group>
           {rows.days.map((d) => {
             const { weekday, date } = dayLabel(week, d.day);
             const label = `${weekday} ${date}`;

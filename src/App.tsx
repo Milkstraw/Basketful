@@ -1,6 +1,6 @@
 import { lazy, Suspense } from 'react';
 import { MutationCache, QueryCache, QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { BrowserRouter, Navigate, Route, Routes } from 'react-router';
+import { BrowserRouter, Navigate, Route } from 'react-router';
 import { Toaster } from '@/components/ui/sonner';
 import { AuthGate } from '@/features/auth/AuthGate';
 import { AuthProvider } from '@/features/auth/AuthProvider';
@@ -11,6 +11,7 @@ import { ImportRecipePage } from '@/features/recipes/ImportRecipePage';
 import { LibraryPage } from '@/features/recipes/LibraryPage';
 import { RecipeDetailPage } from '@/features/recipes/RecipeDetailPage';
 import { AppShell } from './app/AppShell';
+import { PageTransitions } from './app/PageTransition';
 import { ErrorBoundary } from './app/ErrorBoundary';
 import { ItemSourcesPage } from '@/features/plans/ItemSourcesPage';
 import { PlanPage, PlanRedirect } from '@/features/plans/PlanPage';
@@ -39,7 +40,7 @@ export function App() {
         <AuthProvider>
           <BrowserRouter>
             <Suspense>
-              <Routes>
+              <PageTransitions>
                 {import.meta.env.DEV && <Route path="/_tokens" element={<TokensPage />} />}
                 <Route element={<AuthGate />}>
                   <Route element={<AppShell />}>
@@ -62,7 +63,7 @@ export function App() {
                   <Route path="/recipes/:id/cook" element={<CookModePage />} />
                 </Route>
                 <Route path="*" element={<Navigate to="/recipes" replace />} />
-              </Routes>
+              </PageTransitions>
             </Suspense>
             <Toaster />
           </BrowserRouter>

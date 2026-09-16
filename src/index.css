@@ -105,6 +105,16 @@
 
   --shadow-nav: 0 8px 24px rgba(30, 27, 24, 0.1);
   --shadow-hairline: 0 0 0 1px rgba(30, 27, 24, 0.06);
+
+  /* Page transitions (P4, docs/design/motion.md). The two durations are also
+     in src/app/motion.ts, which owns the stagger and the caps and needs the
+     durations to work out how long to hold a screen that is leaving. */
+  --motion-enter-dist: 28px;
+  --motion-enter-dur: 400ms;
+  --motion-enter-ease: cubic-bezier(0.16, 1, 0.3, 1);
+  --motion-exit-dist: 60vw;
+  --motion-exit-dur: 200ms;
+  --motion-exit-ease: cubic-bezier(0.32, 0, 0.67, 0);
 }
 
 @layer base {
@@ -128,6 +138,75 @@
   /* Spec 12: Lucide icons at 1.8 px stroke. */
   .lucide {
     stroke-width: 1.8;
+  }
+}
+
+/*
+ * Page transitions (P4-01, docs/design/motion.md). A screen assembles itself
+ * from the bottom, each item one beat behind the last; leaving, the same items
+ * sweep off the frame in the direction of travel. `data-page-phase` and the
+ * per-item `--motion-delay` are set by src/app/PageTransition.tsx; the nav pill
+ * sits outside the stage and never moves.
+ */
+[data-page-phase] [data-motion-item] {
+  will-change: transform, opacity;
+  animation-delay: var(--motion-delay, 0ms);
+  animation-fill-mode: both;
+}
+[data-page-phase='in'] [data-motion-item] {
+  animation-name: motion-rise;
+  animation-duration: var(--motion-enter-dur);
+  animation-timing-function: var(--motion-enter-ease);
+}
+[data-page-phase='out'] {
+  /* A screen on its way out stops taking taps, so a double tap cannot queue a
+     second navigation. */
+  pointer-events: none;
+}
+[data-page-phase='out'] [data-motion-item] {
+  animation-name: motion-depart;
+  animation-duration: var(--motion-exit-dur);
+  animation-timing-function: var(--motion-exit-ease);
+}
+@keyframes motion-rise {
+  from {
+    opacity: 0;
+    transform: translate3d(0, var(--motion-enter-dist), 0);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+@keyframes motion-depart {
+  from {
+    opacity: 1;
+    transform: none;
+  }
+  to {
+    opacity: 0;
+    transform: translate3d(calc(var(--motion-dir, -1) * var(--motion-exit-dist)), 0, 0);
+  }
+}
+/* Nothing travels. PageTransition also commits the route straight away here, so
+   the exit phase never runs, but the rule keeps that a belt and braces. */
+@media (prefers-reduced-motion: reduce) {
+  [data-page-phase='in'] [data-motion-item] {
+    animation-name: motion-appear;
+    animation-duration: 160ms;
+    animation-timing-function: ease;
+    animation-delay: 0ms;
+  }
+  [data-page-phase='out'] [data-motion-item] {
+    animation: none;
+  }
+}
+@keyframes motion-appear {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
   }
 }
 

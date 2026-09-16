@@ -4,27 +4,26 @@
 // 32 px on desktop, 720 px max.
 import type { ReactNode } from 'react';
 import { ArrowLeft, BookOpen, CalendarDays, Settings, ShoppingBasket } from 'lucide-react';
-import { Link, Outlet, useLocation, useNavigate } from 'react-router';
+import { Link, Outlet, useNavigate } from 'react-router';
 import { Button } from '@/components/ui/button';
 import { LogoMark } from '@/components/LogoMark';
 import { OfflineBanner } from '@/components/OfflineBanner';
+import { TransitionStage, useCurrentPathname } from './PageTransition';
+import { TAB_PATHS, tabPath, type TabPath } from './motion';
 
-const tabs = [
-  { to: '/recipes', label: 'Recipes', Icon: BookOpen },
-  { to: '/plan', label: 'Plan', Icon: CalendarDays },
-  { to: '/shop', label: 'Shop', Icon: ShoppingBasket },
-  { to: '/settings', label: 'Settings', Icon: Settings },
-];
-
-// The shopping list lives at /plan/:week/shop, under Plan's path, so the tab
-// is picked by path shape rather than NavLink's prefix match.
-function currentTab(pathname: string): string | undefined {
-  if (/^\/plan\/[^/]+\/shop(\/|$)/.test(pathname)) return '/shop';
-  return tabs.find(({ to }) => pathname === to || pathname.startsWith(`${to}/`))?.to;
-}
+// The order lives in motion.ts, which reads it to work out which way a screen
+// leaves; this is the same list with something to draw. Typing it against
+// TAB_PATHS means the two cannot drift.
+const TAB_META: Record<TabPath, { label: string; Icon: typeof BookOpen }> = {
+  '/recipes': { label: 'Recipes', Icon: BookOpen },
+  '/plan': { label: 'Plan', Icon: CalendarDays },
+  '/shop': { label: 'Shop', Icon: ShoppingBasket },
+  '/settings': { label: 'Settings', Icon: Settings },
+};
+const tabs = TAB_PATHS.map((to) => ({ to, ...TAB_META[to] }));
 
 export function NavPill() {
-  const current = currentTab(useLocation().pathname);
+  const current = tabPath(useCurrentPathname());
   return (
     <nav
       aria-label="Main"
@@ -67,7 +66,9 @@ export function AppShell() {
       <div className="md:pl-[104px]">
         <main className="mx-auto max-w-[720px] px-6 pt-4 pb-[calc(112px+env(safe-area-inset-bottom))] md:px-8 md:pb-8">
           <OfflineBanner />
-          <Outlet />
+          <TransitionStage>
+            <Outlet />
+          </TransitionStage>
         </main>
       </div>
       <NavPill />

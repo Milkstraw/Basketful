@@ -39,7 +39,7 @@ export function SettingsPage() {
       <Heading eyebrow="Household">
         <b className="font-bold">Settings</b>
       </Heading>
-      <div className="flex flex-col gap-5">
+      <div className="flex flex-col gap-5" data-motion-group>
         <WeekStartSection />
         <UnitsSection />
         <DefaultServingsSection />
