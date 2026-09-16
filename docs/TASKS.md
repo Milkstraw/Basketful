@@ -182,6 +182,15 @@ completes it. Spec references are to `PLAN.md`.
       a household member can add a curated recipe, edit their copy, and the
       global row is unchanged; DB test proves nobody can write global rows.
 
+- [x] **P3-10** Rearrange sheet (§4.5): the plan's day rows stop dragging and
+      the card becomes a link with its photo; "Rearrange" beside "Generate
+      list" opens the week as night slots with drag-and-drop and a
+      tap-to-place fallback. Migration `0021_plan_rearrange.sql` adds
+      `swap_plan_recipes` for a night that already has its meal and
+      `p_turn_day_on` for a night that is off. Done when the pure move, swap,
+      and drop rules have Vitest tests, the sheet has its own, and
+      `supabase test db` passes the new pgTAP file.
+
 ## Later (do not build)
 
 Bookmarklet import, breakfast / lunch / dinner slots on a day row (today a

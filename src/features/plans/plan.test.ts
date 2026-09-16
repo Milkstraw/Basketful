@@ -1,10 +1,12 @@
-import { expect, test } from 'vitest';
+import { describe, expect, test } from 'vitest';
+import { END } from './move';
 import {
   cardMeta,
   cardServings,
   cardVersion,
   dayTakesRecipe,
   listOutOfDate,
+  resolveDrop,
   planImagePaths,
   planLines,
   planCounts,
@@ -193,4 +195,51 @@ test("the week's photos are collected once each for signing", () => {
     ),
   ).toEqual(['h/1.jpg']);
   expect(planImagePaths(null)).toEqual([]);
+});
+
+describe('resolveDrop', () => {
+  // Tuesday (2) has a card, Wednesday (3) is free, Friday (5) is off, and one
+  // card waits in Unscheduled.
+  const rows = () =>
+    planRows(plan([card({ id: 'tue', day: 2 }), card({ id: 'free', day: null })], [5]));
+
+  test('an empty night takes the card at the top', () => {
+    expect(resolveDrop(rows(), 'free', 3)).toEqual({
+      kind: 'move',
+      id: 'free',
+      day: 3,
+      index: 0,
+      turnDayOn: false,
+    });
+  });
+
+  test('a night that is off takes the card and turns on', () => {
+    expect(resolveDrop(rows(), 'tue', 5)).toEqual({
+      kind: 'move',
+      id: 'tue',
+      day: 5,
+      index: 0,
+      turnDayOn: true,
+    });
+  });
+
+  test('a night that already has its meal trades places', () => {
+    expect(resolveDrop(rows(), 'free', 2)).toEqual({ kind: 'swap', a: 'free', b: 'tue' });
+  });
+
+  test('the tray takes the card at the end', () => {
+    expect(resolveDrop(rows(), 'tue', null)).toEqual({
+      kind: 'move',
+      id: 'tue',
+      day: null,
+      index: END,
+      turnDayOn: false,
+    });
+  });
+
+  test('a card dropped where it already is does nothing', () => {
+    expect(resolveDrop(rows(), 'tue', 2)).toBeNull();
+    expect(resolveDrop(rows(), 'free', null)).toBeNull();
+    expect(resolveDrop(rows(), 'gone', 3)).toBeNull();
+  });
 });

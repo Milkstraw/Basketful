@@ -483,20 +483,28 @@ is complete.
   and shows "Chili — our version" / "Chili — original"; the version and
   servings can be changed from the card. The card carries the recipe's photo
   (4.4a) when it has one.
-- **Reordering** (MUST): drag a card within a day, between days, or to and
-  from Unscheduled (`@dnd-kit/core` + sortable; touch sensors enabled with a
-  250 ms hold delay so scrolling still works; the drag handle has
-  `touch-action: none`, without which iOS Safari scrolls the page instead
-  of dragging). Every card also has an
-  overflow menu with "Move to…" (day list) and "Move up / down" as the
-  non-drag fallback. Drop writes `day` and `position`; positions are
-  renumbered 0..n within the affected days in one RPC (`move_plan_recipe`).
-- **One meal a day** (MUST): a day row takes a single recipe. A drag onto a
-  day that already has one is refused with "TUE 15 already has a meal", and
-  "Move to…" shows that day as taken; free the day first, or park the card in
-  Unscheduled. A week planned before this rule keeps showing every card it
-  already has on a day, it just takes no more. Breakfast, lunch, and dinner
-  slots are a later idea, not a v1 feature.
+- **Rearranging** (MUST): nothing drags on the day rows — a card there is a
+  link to its recipe, and a grip beside a 56 px photo left the title no room.
+  "Rearrange", beside "Generate list", opens a sheet holding the whole week:
+  seven night slots and the Unscheduled tray, each meal a card that drags to
+  another night (`@dnd-kit/core`; touch sensor with a 200 ms hold so a tap is
+  still a tap, the card itself `touch-action: none`, without which iOS Safari
+  scrolls the page instead of dragging). Dragging is not the only way through:
+  tap a meal to pick it up, then tap the night it moves to. Every card also
+  keeps "Move to…" in its overflow menu, following the same rules, and
+  "Move up / down" where a list holds more than one card (Unscheduled). A drop
+  writes `day` and `position`; positions are renumbered 0..n within the
+  affected days in one RPC (`move_plan_recipe`).
+- **One meal a day** (MUST): a day row takes a single recipe, so a meal landing
+  on a night that already has one **trades places** with it — Tuesday's dinner
+  to Thursday sends Thursday's to Tuesday, and a meal swapped out of a night by
+  an Unscheduled card takes that card's place in the tray. One RPC,
+  `swap_plan_recipes`, exchanges the two cards' `day` and `position`. A meal
+  landing on a night that is off turns the night on and drops its note
+  (`move_plan_recipe`'s `p_turn_day_on`), so no slot in the sheet ever refuses
+  a card. A week planned before this rule keeps showing every card it already
+  has on a day, it just takes no more. Breakfast, lunch, and dinner slots are
+  a later idea, not a v1 feature.
 - **Servings, not multipliers** (MUST): the add-recipe sheet shows a
   servings stepper, prefilled with `households.default_servings`, next to
   the recipe's own yield ("recipe makes 4"). The multiplier is derived
@@ -851,9 +859,9 @@ household. Not a sync mechanism.
 5. **Recipe edit** (`/recipes/:id/edit?version=`) — form from 4.3, tag pickers
    from 4.2, save buttons from 4.6.
 6. **Plan** (`/plan/:weekStart`) — calendar of seven day rows with meal
-   toggles, one draggable recipe card a day with its photo, multiplier, and
-   version, Unscheduled bucket, ad-hoc items with store picker,
-   "Generate / Regenerate list", "Go shopping".
+   toggles, one recipe card a day with its photo, multiplier, and version,
+   Unscheduled bucket, ad-hoc items with store picker, "Rearrange" (the
+   drag-and-drop sheet of 4.5), "Generate / Regenerate list", "Go shopping".
 7. **Shopping** (`/plan/:weekStart/shop?store=`) — 4.8, store tabs.
 7a. **Item sources** (`/plan/:weekStart/shop/item/:itemId`) — 4.8.
 8. **Settings** (`/settings`) — week start, unit system, stores (add,
@@ -1202,14 +1210,17 @@ Drag and drop via dnd-kit as in 4.5. Recurring shapes from the mockups:
   through in muted. Quantity right aligned in 600 weight, tabular numerals.
 - Day toggle (plan): 40 × 24 px switch, olive when on, sand when off; an
   off day shows a dashed 20 px-radius outline with a moon icon and note.
-- Plan card: a 20 px-radius tinted row, 6 px padding, holding a 56 px
-  18 px-radius square on the left, then the title (two lines at most) over
-  its meta, then the overflow menu. The square is the recipe's photo
-  (signed URL, `object-fit: cover`) or, with no photo, the tint's darker
-  shade; either way it is the drag handle — a day row at 390 px has no room
-  for a photo and a separate grip — and a photo carries a small grip badge
-  in its corner. `touch-action: none` and the iOS touch callout off, so a
-  long press drags the card instead of offering to save the image.
+- Plan card: a 20 px-radius tinted row, 6 px padding, holding the recipe's
+  photo as a 56 px 18 px-radius thumbnail (signed URL, `object-fit: cover`),
+  then the title (two lines at most) over its meta, then the overflow menu.
+  A recipe with no photo has no square at all and the title takes the room.
+  Photo and text are one link to the recipe; the card does not drag.
+- Rearrange sheet: the week as eight rows — seven nights and the Unscheduled
+  tray. A night is its label in a 44 px column beside a 48 px slot: the meal
+  as a tinted card with a 40 px thumbnail and a single truncated line, a
+  blush "Free" pill when the night is empty, or the dashed moon row when it
+  is off. The card in hand carries a 2 px ink ring, the slot under the
+  pointer a 2 px olive one, and the whole week fits without scrolling.
 - Quick-add: 48 px tall blush pill with placeholder text and a 36 px white
   circle plus on the right.
 
