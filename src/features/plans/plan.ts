@@ -2,6 +2,7 @@
 // screen shows out.
 import { versionLabel, type VersionRef } from '@/features/recipes/versions';
 import type { PlanLine } from '@/lib/ingredients/merge';
+import { END } from './move';
 
 export interface PlanVersion extends VersionRef {
   title: string;
@@ -20,6 +21,8 @@ export interface PlanRecipe {
     id: string;
     tint: number;
     rating: 'up' | 'down' | null;
+    /** Stored photo (4.4a), shown as the card's thumbnail; null shows the tint square. */
+    image_path: string | null;
     versions: PlanVersion[];
   };
 }
@@ -66,9 +69,12 @@ export function cardMeta(recipe: PlanRecipe): string {
   return parts.join(' · ');
 }
 
+/** A day row on the plan screen: the stored day plus the cards on it, in order. */
+export type PlanDayRow = PlanDay & { recipes: PlanRecipe[] };
+
 /** Seven day rows (every day present even before the plan exists) with their cards in order. */
 export function planRows(plan: Plan | null): {
-  days: (PlanDay & { recipes: PlanRecipe[] })[];
+  days: PlanDayRow[];
   unscheduled: PlanRecipe[];
 } {
   const recipes = [...(plan?.recipes ?? [])].sort((a, b) => a.position - b.position);
@@ -77,6 +83,50 @@ export function planRows(plan: Plan | null): {
     recipes: recipes.filter((r) => r.day === day),
   }));
   return { days, unscheduled: recipes.filter((r) => r.day === null) };
+}
+
+/**
+ * 4.5 "One meal a day": a day takes a card only when it has a meal and holds
+ * none yet. A card already on the day counts as its own home, so "Move to…"
+ * and a drag never treat a card's own day as full. Days carrying more than
+ * one card from before the rule still show every card; they just take no more.
+ */
+export function dayTakesRecipe(day: PlanDayRow, movingId?: string): boolean {
+  return day.has_meal && day.recipes.every((r) => r.id === movingId);
+}
+
+/** What a card dropped on a day (or on the Unscheduled tray) does. */
+export type PlanDrop =
+  | { kind: 'move'; id: string; day: number | null; index: number; turnDayOn: boolean }
+  | { kind: 'swap'; a: string; b: string }
+  | null;
+
+/**
+ * 4.5 "Rearrange the week": where a dropped card lands. An empty night takes
+ * it, a night that is off takes it and turns on, and a night that already has
+ * its meal trades places with it. Dropping a card back where it started, or
+ * on the tray it is already in, does nothing.
+ */
+export function resolveDrop(
+  rows: { days: PlanDayRow[]; unscheduled: PlanRecipe[] },
+  id: string,
+  day: number | null,
+): PlanDrop {
+  const card = [...rows.days.flatMap((d) => d.recipes), ...rows.unscheduled].find(
+    (r) => r.id === id,
+  );
+  if (!card || card.day === day) return null;
+  if (day === null) return { kind: 'move', id, day: null, index: END, turnDayOn: false };
+  const row = rows.days.find((d) => d.day === day);
+  if (!row) return null;
+  const occupant = row.recipes.find((r) => r.id !== id);
+  if (occupant) return { kind: 'swap', a: id, b: occupant.id };
+  return { kind: 'move', id, day, index: 0, turnDayOn: !row.has_meal };
+}
+
+/** Every stored photo on the week's cards, deduped, for one signed-URL request (4.4a). */
+export function planImagePaths(plan: Plan | null): string[] {
+  return [...new Set((plan?.recipes ?? []).flatMap((r) => r.recipe.image_path ?? []))];
 }
 
 /** Header counts: "n dinners planned, m days off". A dinner is a meal day with a recipe on it. */

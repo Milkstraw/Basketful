@@ -252,7 +252,17 @@ export function useAddToWeek() {
       if (added.data) await regenerateIfGenerated(added.data.plan_id);
       return data;
     },
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['plans'] }),
+    // refetchType 'all', not the default 'active': in picker mode (P2-03) the
+    // plan screen is unmounted while this runs, so 'active' would only mark its
+    // query stale. RecipeDetailPage then navigates straight back to the plan,
+    // which would render the pre-add cache for a whole round trip - the add
+    // looks like it did nothing. Refetching inactive queries too, and returning
+    // the promise so the mutation awaits it, means the navigation lands on
+    // fresh data. The other post-mutation navigations are already safe: new
+    // recipe ids (NewRecipePage, ImportRecipePage, "Add to our library") have
+    // nothing cached to go stale, and EditRecipePage keeps useRecipe mounted
+    // across its save.
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['plans'], refetchType: 'all' }),
   });
 }
 

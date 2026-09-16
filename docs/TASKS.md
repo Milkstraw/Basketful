@@ -182,8 +182,50 @@ completes it. Spec references are to `PLAN.md`.
       a household member can add a curated recipe, edit their copy, and the
       global row is unchanged; DB test proves nobody can write global rows.
 
+- [x] **P3-10** Rearrange sheet (§4.5): the plan's day rows stop dragging and
+      the card becomes a link with its photo; "Rearrange" beside "Generate
+      list" opens the week as night slots with drag-and-drop and a
+      tap-to-place fallback. Migration `0022_plan_rearrange.sql` adds
+      `swap_plan_recipes` for a night that already has its meal and
+      `p_turn_day_on` for a night that is off. Done when the pure move, swap,
+      and drop rules have Vitest tests, the sheet has its own, and
+      `supabase test db` passes the new pgTAP file.
+- [x] **P3-11** Plan is current when "Add to this week" returns to it from
+      picker mode (P2-03). `useAddToWeek` and the shared plan invalidation use
+      `refetchType: 'all'`: the plan and grocery-list queries are unmounted
+      during those writes, so the default `'active'` only marked them stale and
+      the screen came back on the pre-add cache for a round trip. Done when a
+      test asserts the plan's contents at the moment picker mode returns,
+      without waiting for a refetch.
+
+## P4 — Motion
+
+Design decisions and token values live in `docs/design/motion.md`; the
+prototype is `docs/design/motion-prototype.html`. `PLAN.md` §12 is silent on
+motion, so that file is the spec for this phase.
+
+- [ ] **P4-01** Motion tokens in `src/index.css` (`--motion-enter-*`,
+      `--motion-exit-*`) and the `rise` / `depart` keyframes, including the
+      `prefers-reduced-motion` branch. Done when `/_tokens` shows them and a
+      hand-marked element animates.
+- [ ] **P4-02** `src/app/motion.ts`: `transitionDirection(from, to)` and
+      `exitDuration(itemCount)`, pure, with Vitest covering the tab order,
+      pushes and pops, same-path no-ops, and the stagger caps.
+- [ ] **P4-03** `src/app/PageTransition.tsx` wrapping the `AppShell` outlet:
+      holds the outgoing location until its exit finishes, commits the new
+      route, numbers the items, resets scroll, blocks taps while leaving.
+      Add `data-motion-group` to the library grid, the plan day list, the
+      shopping aisle list, and the settings sections. Done when every tab
+      switch and every push/pop animates in the right direction and
+      `npm test` passes unchanged.
+- [ ] **P4-04** Playwright: a tab switch ends on the destination screen with
+      every item at full opacity and no residual transform, and the
+      reduced-motion run commits with no travel.
+
 ## Later (do not build)
 
-Bookmarklet import, second meal slot per day, photo-to-text, nutrition,
-per-user variant UI, a third store, Costco default seed list, a shared or
-community recipe library across households.
+Bookmarklet import, breakfast / lunch / dinner slots on a day row (today a
+day holds one meal, dinner), photo-to-text, nutrition, per-user variant UI,
+a third store, Costco default seed list, a shared or community recipe
+library across households, and any monetization (affiliate links, premium
+tier, ads; spec §13).

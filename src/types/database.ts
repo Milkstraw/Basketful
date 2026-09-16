@@ -787,7 +787,12 @@ export type Database = {
       };
       is_household_member: { Args: { household_id: string }; Returns: boolean };
       move_plan_recipe: {
-        Args: { p_day: number; p_index: number; p_plan_recipe_id: string };
+        Args: {
+          p_day: number;
+          p_index: number;
+          p_plan_recipe_id: string;
+          p_turn_day_on?: boolean;
+        };
         Returns: undefined;
       };
       move_store: {
@@ -831,6 +836,7 @@ export type Database = {
         Returns: string;
       };
       storage_path_household: { Args: { name: string }; Returns: string };
+      swap_plan_recipes: { Args: { p_a: string; p_b: string }; Returns: undefined };
       version_being_created: { Args: { version_id: string }; Returns: boolean };
       version_editable: { Args: { version_id: string }; Returns: boolean };
     };
