@@ -184,6 +184,7 @@ completes it. Spec references are to `PLAN.md`.
 
 ## Later (do not build)
 
-Bookmarklet import, second meal slot per day, photo-to-text, nutrition,
-per-user variant UI, a third store, Costco default seed list, a shared or
-community recipe library across households.
+Bookmarklet import, breakfast / lunch / dinner slots on a day row (today a
+day holds one meal, dinner), photo-to-text, nutrition, per-user variant UI,
+a third store, Costco default seed list, a shared or community recipe
+library across households.

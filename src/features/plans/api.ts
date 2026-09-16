@@ -20,7 +20,7 @@ export function usePlan(householdId: string | undefined, weekStart: string) {
           `id, week_start, status, generated_at,
            days:plan_days(day, has_meal, note),
            recipes:plan_recipes(id, recipe_id, version_id, servings_multiplier, day, position,
-             recipe:recipes(id, tint, rating,
+             recipe:recipes(id, tint, rating, image_path,
                versions:recipe_versions(id, kind, scope, scope_user_id, title, servings, updated_at)))`,
         )
         .eq('household_id', householdId!)

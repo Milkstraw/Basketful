@@ -31,8 +31,10 @@ unless it costs more than an hour. Where it says LATER, do not build it.
 **Non-goals for v1**
 
 - Nutrition, calories, macros.
-- More than one meal per day. The calendar plans dinner; breakfast and lunch
-  recipes can still be put on a day, they just share the slot.
+- More than one meal per day. The calendar plans dinner and a day row holds
+  one recipe; a breakfast or lunch recipe goes on a day of its own or waits
+  in Unscheduled. Separate breakfast / lunch / dinner slots are a later idea
+  (`docs/TASKS.md`).
 - Sharing with people outside the household. (The data model is ready for it;
   the UI is not.)
 - Native mobile apps. A PWA installed to the home screen covers this.
@@ -466,17 +468,21 @@ is complete.
   of whoever created the plan; default Sunday.
 - **Calendar layout** (MUST): seven day rows starting on the user's week
   start, each labeled with weekday and date, plus an "Unscheduled" bucket at
-  the bottom. Each day row holds zero or more recipe cards.
+  the bottom. Each day row holds one recipe card, the night's meal;
+  Unscheduled holds as many as you like.
 - **Days with no meal**: each day has a toggle. Off = no meal that night
   (eating out, leftovers); the row collapses to a single line with an
   optional note. Recipes cannot be dropped on an off day; toggling a day off
   that has recipes moves them to Unscheduled. Stored in `plan_days`.
 - **Adding a recipe**: from the library ("Add to this week" → pick a day or
   Unscheduled) or from the plan's own "+" on a day row, which opens the
-  library in picker mode. Set servings with the stepper below (default 4).
+  library in picker mode. A day's "+" is there only until the day has its
+  meal, and a day that is off or already taken cannot be picked in either
+  sheet. Set servings with the stepper below (default 4).
   The plan stores `version_id` = the adding user's active version (4.6)
   and shows "Chili — our version" / "Chili — original"; the version and
-  servings can be changed from the card.
+  servings can be changed from the card. The card carries the recipe's photo
+  (4.4a) when it has one.
 - **Reordering** (MUST): drag a card within a day, between days, or to and
   from Unscheduled (`@dnd-kit/core` + sortable; touch sensors enabled with a
   250 ms hold delay so scrolling still works; the drag handle has
@@ -485,8 +491,12 @@ is complete.
   overflow menu with "Move to…" (day list) and "Move up / down" as the
   non-drag fallback. Drop writes `day` and `position`; positions are
   renumbered 0..n within the affected days in one RPC (`move_plan_recipe`).
-- Multiple recipes on one day are allowed (a main and a side); they order
-  top to bottom.
+- **One meal a day** (MUST): a day row takes a single recipe. A drag onto a
+  day that already has one is refused with "TUE 15 already has a meal", and
+  "Move to…" shows that day as taken; free the day first, or park the card in
+  Unscheduled. A week planned before this rule keeps showing every card it
+  already has on a day, it just takes no more. Breakfast, lunch, and dinner
+  slots are a later idea, not a v1 feature.
 - **Servings, not multipliers** (MUST): the add-recipe sheet shows a
   servings stepper, prefilled with `households.default_servings`, next to
   the recipe's own yield ("recipe makes 4"). The multiplier is derived
@@ -841,9 +851,9 @@ household. Not a sync mechanism.
 5. **Recipe edit** (`/recipes/:id/edit?version=`) — form from 4.3, tag pickers
    from 4.2, save buttons from 4.6.
 6. **Plan** (`/plan/:weekStart`) — calendar of seven day rows with meal
-   toggles, draggable recipe cards with multiplier and version, Unscheduled
-   bucket, ad-hoc items with store picker, "Generate / Regenerate list",
-   "Go shopping".
+   toggles, one draggable recipe card a day with its photo, multiplier, and
+   version, Unscheduled bucket, ad-hoc items with store picker,
+   "Generate / Regenerate list", "Go shopping".
 7. **Shopping** (`/plan/:weekStart/shop?store=`) — 4.8, store tabs.
 7a. **Item sources** (`/plan/:weekStart/shop/item/:itemId`) — 4.8.
 8. **Settings** (`/settings`) — week start, unit system, stores (add,
@@ -1155,7 +1165,8 @@ active nav tab, olive green as the "done" and "on" color. Headings mix a
 regular weight with a bold phrase. Photos are absent from the mockups by
 choice: recipe cards carry a tint per recipe (assigned round-robin from
 the card palette on create, editable). A recipe photo, when present, shows
-as a small 64 px thumbnail on the card and full-width on the detail page. Never decorative at the cost of tap size or
+as a small 64 px thumbnail on the library card, a 56 px one on the plan
+card, and full-width on the detail page. Never decorative at the cost of tap size or
 contrast.
 
 **Navigation**: a floating white pill at the bottom of every top-level
@@ -1191,6 +1202,14 @@ Drag and drop via dnd-kit as in 4.5. Recurring shapes from the mockups:
   through in muted. Quantity right aligned in 600 weight, tabular numerals.
 - Day toggle (plan): 40 × 24 px switch, olive when on, sand when off; an
   off day shows a dashed 20 px-radius outline with a moon icon and note.
+- Plan card: a 20 px-radius tinted row, 6 px padding, holding a 56 px
+  18 px-radius square on the left, then the title (two lines at most) over
+  its meta, then the overflow menu. The square is the recipe's photo
+  (signed URL, `object-fit: cover`) or, with no photo, the tint's darker
+  shade; either way it is the drag handle — a day row at 390 px has no room
+  for a photo and a separate grip — and a photo carries a small grip badge
+  in its corner. `touch-action: none` and the iOS touch callout off, so a
+  long press drags the card instead of offering to save the image.
 - Quick-add: 48 px tall blush pill with placeholder text and a 36 px white
   circle plus on the right.
 

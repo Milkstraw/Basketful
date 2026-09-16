@@ -40,6 +40,11 @@ vi.mock('@/features/recipes/detailApi', () => ({
 vi.mock('@/features/auth/AuthProvider', () => ({
   useHousehold: () => ({ data: { household_id: 'h1', role: 'owner' }, isPending: false }),
 }));
+vi.mock('@/features/recipes/libraryApi', () => ({
+  useSignedImageUrls: (paths: string[]) => ({
+    data: new Map(paths.map((path) => [path, `https://signed/${path}`])),
+  }),
+}));
 
 const version = {
   id: 'v-o',
@@ -57,7 +62,7 @@ const card = (over: Partial<PlanRecipe>): PlanRecipe => ({
   servings_multiplier: 1.5,
   day: 2,
   position: 0,
-  recipe: { id: 'r1', tint: 1, rating: null, versions: [version] },
+  recipe: { id: 'r1', tint: 1, rating: null, image_path: null, versions: [version] },
   ...over,
 });
 
@@ -194,7 +199,9 @@ test('menu fallback: Move to a day appends there; up is disabled at the top, dow
 
   openMenu('Weeknight Chili actions');
   fireEvent.click(screen.getByRole('menuitem', { name: 'Move to…' }));
-  expect((screen.getByRole('button', { name: 'FRI 18' }) as HTMLButtonElement).disabled).toBe(true);
+  expect(
+    (screen.getByRole('button', { name: 'FRI 18, no meal' }) as HTMLButtonElement).disabled,
+  ).toBe(true);
   fireEvent.click(screen.getByRole('button', { name: 'THU 17' }));
   expect(mutations.move).toHaveBeenLastCalledWith(
     { id: 'pr1', day: 4, index: END },
@@ -206,6 +213,33 @@ test('every card has a drag handle that does not scroll the page on touch', () =
   renderAt('/plan/2026-09-13');
   const handle = screen.getAllByRole('button', { name: 'Drag Weeknight Chili' })[0]!;
   expect(handle.className).toContain('touch-none');
+});
+
+test('a card with a photo shows it, and the photo is the drag handle', () => {
+  (state.plan as Plan).recipes = [
+    card({
+      recipe: { id: 'r1', tint: 1, rating: null, image_path: 'h1/r1.jpg', versions: [version] },
+    }),
+  ];
+  renderAt('/plan/2026-09-13');
+  const handle = screen.getByRole('button', { name: 'Drag Weeknight Chili' });
+  expect(handle.querySelector('img')?.getAttribute('src')).toBe('https://signed/h1/r1.jpg');
+});
+
+test('one meal a day: a filled day drops its "+" and takes no second card', () => {
+  renderAt('/plan/2026-09-13');
+  expect(screen.queryByRole('button', { name: 'Add a recipe to TUE 15' })).toBeNull();
+  expect(screen.getByRole('button', { name: 'Add a recipe to THU 17' })).toBeTruthy();
+
+  // The Unscheduled card can still go to a free day, but not onto Tuesday's meal.
+  openMenu('Weeknight Chili actions', 1);
+  fireEvent.click(screen.getByRole('menuitem', { name: 'Move to…' }));
+  expect(
+    (screen.getByRole('button', { name: 'TUE 15, already taken' }) as HTMLButtonElement).disabled,
+  ).toBe(true);
+  expect((screen.getByRole('button', { name: 'THU 17' }) as HTMLButtonElement).disabled).toBe(
+    false,
+  );
 });
 
 test('Finish shopping appears once a list exists and offers the roll-over', () => {

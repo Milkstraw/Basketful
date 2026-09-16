@@ -1,8 +1,10 @@
 // Spec 4.5 / screen 6: the plan at /plan/:weekStart. Seven day rows from the
-// week start with meal toggles and notes, recipe cards with servings and
-// version, the Unscheduled bucket, header counts, copy last week, and
-// "How was it?" thumbs on days that have passed. Cards drag within a day,
-// between days, and to and from Unscheduled, with a menu fallback.
+// week start with meal toggles and notes, recipe cards with their photo,
+// servings, and version, the Unscheduled bucket, header counts, copy last
+// week, and "How was it?" thumbs on days that have passed. One meal a day:
+// a day row takes a single card, so its "Add" goes once the day is filled and
+// a full day refuses a drop. Cards drag between days and to and from
+// Unscheduled, with a menu fallback.
 import { useState, type ReactNode } from 'react';
 import {
   DndContext,
@@ -72,6 +74,7 @@ import {
 import { Skeleton } from '@/components/ui/skeleton';
 import { useHousehold } from '@/features/auth/AuthProvider';
 import { usePlanDefaults } from '@/features/recipes/detailApi';
+import { useSignedImageUrls } from '@/features/recipes/libraryApi';
 import { tint } from '@/features/recipes/tints';
 import { versionLabel } from '@/features/recipes/versions';
 import { reportError } from '@/lib/report';
@@ -97,8 +100,11 @@ import {
   cardMeta,
   cardServings,
   cardVersion,
+  dayTakesRecipe,
   planCounts,
+  planImagePaths,
   planRows,
+  type PlanDayRow,
   type PlanRecipe,
 } from './plan';
 import {
@@ -181,6 +187,7 @@ function DayToggle({
 
 function RecipeCard({
   recipe,
+  thumb,
   past,
   index,
   count,
@@ -190,6 +197,8 @@ function RecipeCard({
   onMoveTo,
 }: {
   recipe: PlanRecipe;
+  /** Signed URL for the recipe's stored photo, when it has one (4.4a). */
+  thumb?: string;
   past: boolean;
   index: number;
   count: number;
@@ -222,35 +231,58 @@ function RecipeCard({
         transition: transition,
       }}
       className={cn(
-        'relative flex flex-col rounded-[20px] py-1.5 pr-1',
+        'relative flex flex-col rounded-[20px] py-1.5 pr-1 pl-1.5',
         tint(recipe.recipe.tint).card,
         isDragging && 'z-10 shadow-nav',
       )}
     >
-      <div className="flex items-center">
-        {/* touch-action: none, or iOS Safari scrolls the page instead of dragging (4.5). */}
+      <div className="flex items-center gap-2">
+        {/*
+          Spec 12: the photo is the card's 56 px thumbnail and its drag handle
+          both, because a day row this narrow has no room for the two side by
+          side; with no photo the square is the tint's darker shade holding the
+          grip. touch-action: none, or iOS Safari scrolls the page instead of
+          dragging (4.5); the callout is off so a long press drags the card
+          instead of offering to save the image.
+        */}
         <button
           type="button"
           aria-label={`Drag ${title}`}
-          className="grid h-12 w-10 shrink-0 cursor-grab touch-none place-items-center text-ink/35"
+          className="relative grid size-14 shrink-0 cursor-grab touch-none place-items-center overflow-hidden rounded-[18px] select-none [-webkit-touch-callout:none]"
           {...attributes}
           {...listeners}
         >
-          <GripVertical className="size-5" />
+          {thumb ? (
+            <>
+              <img src={thumb} alt="" draggable={false} className="size-full object-cover" />
+              <span className="absolute right-0.5 bottom-0.5 grid size-5 place-items-center rounded-full bg-surface/85 text-ink/55">
+                <GripVertical className="size-3.5" />
+              </span>
+            </>
+          ) : (
+            <span
+              className={cn(
+                'grid size-full place-items-center text-ink/45',
+                tint(recipe.recipe.tint).circle,
+              )}
+            >
+              <GripVertical className="size-5" />
+            </span>
+          )}
         </button>
         <Link
           to={`/recipes/${recipe.recipe_id}${recipe.version_id ? `?version=${recipe.version_id}` : ''}`}
           className="flex min-h-12 grow flex-col justify-center gap-0.5"
         >
-          <span className="text-[15px] leading-tight font-semibold">{title}</span>
-          <span className="text-[12px] text-ink/70">{cardMeta(recipe)}</span>
+          <span className="line-clamp-2 text-[15px] leading-tight font-semibold">{title}</span>
+          <span className="truncate text-[12px] text-ink/70">{cardMeta(recipe)}</span>
         </Link>
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
             <button
               type="button"
               aria-label={`${title} actions`}
-              className="grid size-12 shrink-0 place-items-center text-ink/55"
+              className="grid h-12 w-10 shrink-0 place-items-center text-ink/55"
             >
               <MoreHorizontal className="size-5" />
             </button>
@@ -280,7 +312,7 @@ function RecipeCard({
         </DropdownMenu>
       </div>
       {past && (
-        <div className="flex items-center gap-1 pb-1 pl-10 text-[12px] text-ink/70">
+        <div className="flex items-center gap-1 pb-1 text-[12px] text-ink/70">
           How was it?
           {(['up', 'down'] as const).map((rating) => {
             const Icon = rating === 'up' ? ThumbsUp : ThumbsDown;
@@ -414,10 +446,14 @@ function DropList({ id, items, children }: { id: string; items: string[]; childr
   );
 }
 
+/** A meal day already holding a card other than the one being moved. */
+const dayFull = (day: PlanDayRow, movingId?: string) =>
+  day.has_meal && !dayTakesRecipe(day, movingId);
+
 const listId = (day: number | null) => `list:${day ?? 'u'}`;
 const listDay = (id: string) => (id === 'list:u' ? null : Number(id.slice(5)));
 
-/** "Move to…" (4.5 non-drag fallback): meal days and Unscheduled; the card goes to the end. */
+/** "Move to…" (4.5 non-drag fallback): free meal days and Unscheduled; the card goes to the end. */
 function MoveSheet({
   recipe,
   week,
@@ -427,31 +463,39 @@ function MoveSheet({
 }: {
   recipe: PlanRecipe | null;
   week: string;
-  days: { day: number; has_meal: boolean }[];
+  days: PlanDayRow[];
   onMove: (day: number | null) => void;
   onClose: () => void;
 }) {
   const option =
-    'flex min-h-12 items-center rounded-[18px] bg-bg-top px-4 text-left text-row disabled:opacity-50';
+    'flex min-h-12 items-center justify-between gap-3 rounded-[18px] bg-bg-top px-4 text-left text-row disabled:opacity-50';
   return (
     <Sheet open={!!recipe} onOpenChange={(open) => !open && onClose()}>
       <SheetContent className="max-h-[90dvh] overflow-y-auto">
         <SheetHeader className="p-0">
           <SheetTitle>Move {recipe ? cardVersion(recipe)?.title : ''}</SheetTitle>
-          <SheetDescription>Pick a day. Days with no meal cannot take a recipe.</SheetDescription>
+          <SheetDescription>
+            Pick a day. Days with no meal, and days that already have one, cannot take a recipe.
+          </SheetDescription>
         </SheetHeader>
         <div className="flex flex-col gap-1.5">
-          {days.map((d) => (
-            <button
-              key={d.day}
-              type="button"
-              disabled={!d.has_meal || recipe?.day === d.day}
-              onClick={() => onMove(d.day)}
-              className={option}
-            >
-              {Object.values(dayLabel(week, d.day)).join(' ')}
-            </button>
-          ))}
+          {days.map((d) => {
+            const label = Object.values(dayLabel(week, d.day)).join(' ');
+            const why = !d.has_meal ? 'no meal' : dayFull(d, recipe?.id) ? 'already taken' : '';
+            return (
+              <button
+                key={d.day}
+                type="button"
+                aria-label={why ? `${label}, ${why}` : label}
+                disabled={!dayTakesRecipe(d, recipe?.id) || recipe?.day === d.day}
+                onClick={() => onMove(d.day)}
+                className={option}
+              >
+                {label}
+                <span className="text-[13px] text-muted">{why}</span>
+              </button>
+            );
+          })}
           <button
             type="button"
             disabled={recipe?.day === null}
@@ -527,6 +571,8 @@ export function PlanPage() {
   const move = useMovePlanRecipe(householdId, week);
   const generateList = useGenerateList();
   const finishPlan = useFinishPlan();
+  // 4.4a: one signed-URL request for every photo on the week's cards.
+  const thumbs = useSignedImageUrls(planImagePaths(plan.data ?? null));
   const [finishing, setFinishing] = useState(false);
   // 4.5: touch drags start after a 250 ms hold so a swipe still scrolls.
   const sensors = useSensors(
@@ -624,7 +670,14 @@ export function PlanPage() {
     // Over a card: take its place. Over a list's empty space: go to its end.
     const container = sortable ? sortable.containerId : String(over.id);
     if (!container.startsWith('list:')) return;
-    moveCard(String(active.id), listDay(container), sortable ? sortable.index : END);
+    const day = listDay(container);
+    // One meal a day (4.5): a day already holding another card sends the drop back.
+    const target = day === null ? null : rows.days[day];
+    if (target && dayFull(target, String(active.id))) {
+      const { weekday, date } = dayLabel(week, target.day);
+      return void toast(`${weekday} ${date} already has a meal`);
+    }
+    moveCard(String(active.id), day, sortable ? sortable.index : END);
   };
 
   const pick = (day: number | null) => navigate(`/recipes?pick=${week}&day=${day ?? 'u'}`);
@@ -633,6 +686,7 @@ export function PlanPage() {
     <RecipeCard
       key={recipe.id}
       recipe={recipe}
+      thumb={(recipe.recipe.image_path && thumbs.data?.get(recipe.recipe.image_path)) || undefined}
       past={past}
       index={index}
       count={list.length}
@@ -762,7 +816,7 @@ export function PlanPage() {
               >
                 <div
                   className={cn(
-                    'flex w-11 shrink-0 flex-col items-center',
+                    'flex w-10 shrink-0 flex-col items-center',
                     d.has_meal && 'pt-2.5',
                     (past || !d.has_meal) && 'text-muted',
                   )}
@@ -773,7 +827,8 @@ export function PlanPage() {
                 {d.has_meal ? (
                   <DropList id={listId(d.day)} items={d.recipes.map((r) => r.id)}>
                     {d.recipes.map((r, i) => card(r, past, i, d.recipes))}
-                    {addButton(d.day, label)}
+                    {/* One meal a day (4.5): the "Add" is there until the day has one. */}
+                    {d.recipes.length === 0 && addButton(d.day, label)}
                   </DropList>
                 ) : (
                   <button

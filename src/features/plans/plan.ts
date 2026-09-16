@@ -20,6 +20,8 @@ export interface PlanRecipe {
     id: string;
     tint: number;
     rating: 'up' | 'down' | null;
+    /** Stored photo (4.4a), shown as the card's thumbnail; null shows the tint square. */
+    image_path: string | null;
     versions: PlanVersion[];
   };
 }
@@ -66,9 +68,12 @@ export function cardMeta(recipe: PlanRecipe): string {
   return parts.join(' · ');
 }
 
+/** A day row on the plan screen: the stored day plus the cards on it, in order. */
+export type PlanDayRow = PlanDay & { recipes: PlanRecipe[] };
+
 /** Seven day rows (every day present even before the plan exists) with their cards in order. */
 export function planRows(plan: Plan | null): {
-  days: (PlanDay & { recipes: PlanRecipe[] })[];
+  days: PlanDayRow[];
   unscheduled: PlanRecipe[];
 } {
   const recipes = [...(plan?.recipes ?? [])].sort((a, b) => a.position - b.position);
@@ -77,6 +82,21 @@ export function planRows(plan: Plan | null): {
     recipes: recipes.filter((r) => r.day === day),
   }));
   return { days, unscheduled: recipes.filter((r) => r.day === null) };
+}
+
+/**
+ * 4.5 "One meal a day": a day takes a card only when it has a meal and holds
+ * none yet. A card already on the day counts as its own home, so "Move to…"
+ * and a drag never treat a card's own day as full. Days carrying more than
+ * one card from before the rule still show every card; they just take no more.
+ */
+export function dayTakesRecipe(day: PlanDayRow, movingId?: string): boolean {
+  return day.has_meal && day.recipes.every((r) => r.id === movingId);
+}
+
+/** Every stored photo on the week's cards, deduped, for one signed-URL request (4.4a). */
+export function planImagePaths(plan: Plan | null): string[] {
+  return [...new Set((plan?.recipes ?? []).flatMap((r) => r.recipe.image_path ?? []))];
 }
 
 /** Header counts: "n dinners planned, m days off". A dinner is a meal day with a recipe on it. */
