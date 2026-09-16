@@ -182,6 +182,14 @@ completes it. Spec references are to `PLAN.md`.
       a household member can add a curated recipe, edit their copy, and the
       global row is unchanged; DB test proves nobody can write global rows.
 
+- [x] **P3-10** Plan is current when "Add to this week" returns to it from
+      picker mode (P2-03). `useAddToWeek` and the shared plan invalidation use
+      `refetchType: 'all'`: the plan and grocery-list queries are unmounted
+      during those writes, so the default `'active'` only marked them stale and
+      the screen came back on the pre-add cache for a round trip. Done when a
+      test asserts the plan's contents at the moment picker mode returns,
+      without waiting for a refetch.
+
 ## Later (do not build)
 
 Bookmarklet import, second meal slot per day, photo-to-text, nutrition,
