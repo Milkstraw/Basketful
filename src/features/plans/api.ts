@@ -50,9 +50,18 @@ export function usePlanStatus(householdId: string | undefined, weekStart: string
   });
 }
 
+/**
+ * refetchType 'all' for the same reason as useAddToWeek: most of the writes
+ * below regenerate the grocery list (4.7), and its query is inactive while the
+ * plan screen is open, so Shop would otherwise open on the list as it was
+ * before the change. useMovePlanRecipe and useSwapPlanRecipes keep the
+ * 'active' default - both are optimistic and fire on every drag, neither
+ * changes which recipes the week holds, so the grocery list is unaffected and
+ * refetching every cached week would be needless chatter.
+ */
 function useInvalidatePlans() {
   const queryClient = useQueryClient();
-  return () => queryClient.invalidateQueries({ queryKey: ['plans'] });
+  return () => queryClient.invalidateQueries({ queryKey: ['plans'], refetchType: 'all' });
 }
 
 /**

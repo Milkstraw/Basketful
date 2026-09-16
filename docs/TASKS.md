@@ -190,6 +190,13 @@ completes it. Spec references are to `PLAN.md`.
       `p_turn_day_on` for a night that is off. Done when the pure move, swap,
       and drop rules have Vitest tests, the sheet has its own, and
       `supabase test db` passes the new pgTAP file.
+- [x] **P3-11** Plan is current when "Add to this week" returns to it from
+      picker mode (P2-03). `useAddToWeek` and the shared plan invalidation use
+      `refetchType: 'all'`: the plan and grocery-list queries are unmounted
+      during those writes, so the default `'active'` only marked them stale and
+      the screen came back on the pre-add cache for a round trip. Done when a
+      test asserts the plan's contents at the moment picker mode returns,
+      without waiting for a refetch.
 
 ## Later (do not build)
 
