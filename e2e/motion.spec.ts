@@ -13,14 +13,25 @@ async function signIn(page: Page) {
   await expect(button).toBeHidden();
 }
 
-/** Every item the transition marked, once it has come to rest. */
-async function settled(page: Page) {
-  return page.$$eval('[data-motion-item]', (items) =>
-    items.map((el) => {
-      const style = getComputedStyle(el);
-      return { opacity: style.opacity, transform: style.transform };
-    }),
-  );
+/**
+ * Waits until every item the transition marked has come to rest: fully opaque,
+ * no transform. The entrance runs for a few hundred ms after the URL changes,
+ * and late data starts its own, so this polls rather than reading once.
+ */
+async function expectSettled(page: Page) {
+  await expect
+    .poll(() =>
+      page.$$eval('[data-motion-item]', (items) =>
+        items.every((el) => {
+          const { opacity, transform } = getComputedStyle(el);
+          // "none", or the identity matrix once a finished animation has filled.
+          return (
+            opacity === '1' && (transform === 'none' || transform === 'matrix(1, 0, 0, 1, 0, 0)')
+          );
+        }),
+      ),
+    )
+    .toBe(true);
 }
 
 test('a tab switch lands with every item in place', async ({ page }) => {
@@ -29,13 +40,8 @@ test('a tab switch lands with every item in place', async ({ page }) => {
   await page.getByRole('link', { name: 'Plan' }).click();
   await expect(page).toHaveURL(/\/plan\//);
 
-  const items = await settled(page);
-  expect(items.length).toBeGreaterThan(0);
-  for (const { opacity, transform } of items) {
-    expect(opacity).toBe('1');
-    // "none", or the identity matrix once a finished animation has filled.
-    expect(transform === 'none' || transform === 'matrix(1, 0, 0, 1, 0, 0)').toBe(true);
-  }
+  await expect(page.locator('[data-motion-item]').first()).toBeAttached();
+  await expectSettled(page);
 
   // The nav pill is outside the stage: it never moves and never leaves.
   await expect(page.getByRole('navigation', { name: 'Main' })).toBeVisible();
@@ -51,8 +57,5 @@ test('with reduced motion the route commits with no travel', async ({ page }) =>
   // Nothing is ever held on its way out, so no screen enters the exit phase.
   await expect(page.locator('[data-page-phase="out"]')).toHaveCount(0);
 
-  for (const { opacity, transform } of await settled(page)) {
-    expect(opacity).toBe('1');
-    expect(transform === 'none' || transform === 'matrix(1, 0, 0, 1, 0, 0)').toBe(true);
-  }
+  await expectSettled(page);
 });

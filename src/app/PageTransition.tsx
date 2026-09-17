@@ -65,17 +65,19 @@ export function PageTransitions({ children }: { children: ReactNode }) {
   useEffect(() => {
     const from = previous.current;
     previous.current = location;
-    // A filter or a store tab only rewrites the query string. That is the same
-    // screen, so it swaps in place — animating it would be unbearable.
-    if (from.pathname === location.pathname) return;
-    // A redirect (/plan -> /plan/:week) is not a move the reader made, and cook
-    // mode is outside the shell. Both land without an exit.
+    // A filter or a store tab only rewrites the query string, a redirect
+    // (/plan -> /plan/:week) is not a move the reader made, and cook mode is
+    // outside the shell: all land without an exit. This effect's cleanup has
+    // already cancelled any exit in flight (a second tap on the same tab), so
+    // that one commits now rather than holding the old screen forever.
     if (
+      from.pathname === location.pathname ||
       navigationType === 'REPLACE' ||
       !isShellRoute(from.pathname) ||
       !isShellRoute(location.pathname) ||
       !motionEnabled()
     ) {
+      setOutgoing(null);
       return;
     }
     // Tapping a third tab mid-exit keeps the screen already leaving and only
@@ -90,6 +92,15 @@ export function PageTransitions({ children }: { children: ReactNode }) {
 
   const displayed = outgoing?.location ?? location;
   const phase: Phase = outgoing ? 'out' : 'in';
+
+  // A new screen starts at the top, not at the old one's scroll offset. Only
+  // on a new path, so a filter chip does not jump the list.
+  const shownPath = useRef(displayed.pathname);
+  useLayoutEffect(() => {
+    if (shownPath.current === displayed.pathname) return;
+    shownPath.current = displayed.pathname;
+    window.scrollTo(0, 0);
+  }, [displayed.pathname]);
 
   return (
     <TransitionContext.Provider

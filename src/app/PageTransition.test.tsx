@@ -111,6 +111,34 @@ test('going back sends the old screen the other way', async () => {
   }
 });
 
+test('navigating to the same path mid-exit commits instead of holding the old screen', async () => {
+  const restore = enableMotion();
+  try {
+    app('/recipes');
+    await act(async () => screen.getByRole('button', { name: 'To plan' }).click());
+    expect(stage().dataset.pagePhase).toBe('out');
+
+    // A second tap on the same tab: no new exit, and the first one must not be stranded.
+    await act(async () => screen.getByRole('button', { name: 'To plan' }).click());
+    expect(screen.getByRole('heading').textContent).toBe('Plan');
+    expect(stage().dataset.pagePhase).toBe('in');
+  } finally {
+    restore();
+  }
+});
+
+test('a new screen starts scrolled to the top', async () => {
+  const scrollTo = vi.spyOn(window, 'scrollTo').mockImplementation(() => {});
+  try {
+    app('/recipes');
+    expect(scrollTo).not.toHaveBeenCalled();
+    await act(async () => screen.getByRole('button', { name: 'To plan' }).click());
+    expect(scrollTo).toHaveBeenCalledWith(0, 0);
+  } finally {
+    scrollTo.mockRestore();
+  }
+});
+
 beforeEach(() => {
   document.body.innerHTML = '';
 });

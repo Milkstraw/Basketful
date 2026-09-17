@@ -66,7 +66,7 @@ the timing.
   `App.tsx` and renders `<Routes location={displayed}>`, where `displayed` is
   the outgoing location for as long as its screen is leaving and the live one
   otherwise. `TransitionStage` sits inside `AppShell` around the `<Outlet />`
-  and carries `data-page-phase` and `--motion-dir` for the CSS to read.
+  and carries `data-page-phase` and `--motion-dir` for the CSS to read. A new path on stage starts scrolled to the top.
 - **Numbering the items.** A layout effect walks the stage's children in DOM
   order and sets `--motion-delay` on each. A child carrying `data-motion-group`
   (the recipe grid, the day list, the aisle list, the settings sections) stays
