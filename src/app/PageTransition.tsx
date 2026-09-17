@@ -42,7 +42,12 @@ type Transition = {
   current: string;
   phase: Phase;
   direction: Direction;
-  /** Changes whenever the items have to be re-marked: a new screen, or a new phase. */
+  /**
+   * Changes whenever the items have to be re-marked: a new screen, or a new
+   * phase. Keyed on the path, never on `location.key` — the router mints a new
+   * key for a history entry that only rewrites the query string, and keying on
+   * that replays the whole entrance on every filter chip and store tab.
+   */
   stageKey: string;
   /** The stage tells the wrapper how many items it holds, so it waits for all of them. */
   report: (itemCount: number) => void;
@@ -108,7 +113,7 @@ export function PageTransitions({ children }: { children: ReactNode }) {
         current: location.pathname,
         phase,
         direction: outgoing?.direction ?? -1,
-        stageKey: `${displayed.key}:${phase}`,
+        stageKey: `${displayed.pathname}:${phase}`,
         report,
       }}
     >
