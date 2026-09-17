@@ -1,7 +1,9 @@
 // Dev-only swatch page for PLAN.md section 12. Hex values are read back from the
 // CSS variables so this page cannot drift from index.css.
-import type { ReactNode } from 'react';
+import { useState, type CSSProperties, type ReactNode } from 'react';
+import { Button } from '@/components/ui/button';
 import { ComponentsGallery } from './ComponentsGallery';
+import { itemDelay, type Direction, type Phase } from './motion';
 
 const colors = [
   'bg-top',
@@ -44,6 +46,14 @@ const typeSteps = [
   ['text-cook', 'Cook mode step 22'],
 ] as const;
 const radii = ['card', 'pill', 'chip', 'tab', 'thumb'];
+const motionTokens = [
+  'enter-dist',
+  'enter-dur',
+  'enter-ease',
+  'exit-dist',
+  'exit-dur',
+  'exit-ease',
+];
 
 function cssVar(name: string) {
   return getComputedStyle(document.documentElement).getPropertyValue(name).trim();
@@ -59,6 +69,47 @@ function Swatch({ name }: { name: string }) {
       <div className="text-meta">
         <div className="font-semibold">{name}</div>
         <div className="text-muted">{cssVar(`--color-${name}`)}</div>
+      </div>
+    </div>
+  );
+}
+
+// P4-01: the page transition on five stand-in blocks, so the tokens above can
+// be retuned and watched without walking the app.
+function MotionDemo() {
+  const [run, setRun] = useState({ n: 0, phase: 'in' as Phase, dir: -1 as Direction });
+  const play = (phase: Phase, dir: Direction) => setRun((r) => ({ n: r.n + 1, phase, dir }));
+  return (
+    <div className="flex flex-col gap-3">
+      <div className="flex flex-wrap gap-2">
+        <Button size="sm" onClick={() => play('in', -1)}>
+          Rise
+        </Button>
+        <Button size="sm" variant="surface" onClick={() => play('out', -1)}>
+          Leave left
+        </Button>
+        <Button size="sm" variant="surface" onClick={() => play('out', 1)}>
+          Leave right
+        </Button>
+      </div>
+      <div className="overflow-hidden rounded-card bg-surface p-4">
+        <div
+          key={run.n}
+          data-page-phase={run.phase}
+          style={{ '--motion-dir': run.dir } as CSSProperties}
+          className="flex flex-col gap-2"
+        >
+          {[0, 1, 2, 3, 4].map((i) => (
+            <div
+              key={i}
+              data-motion-item
+              style={{ '--motion-delay': `${itemDelay(i, run.phase)}ms` } as CSSProperties}
+              className="rounded-thumb bg-sand p-3 text-meta tabular-nums"
+            >
+              item {i} · {itemDelay(i, run.phase)}ms
+            </div>
+          ))}
+        </div>
       </div>
     </div>
   );
@@ -142,6 +193,18 @@ export default function TokensPage() {
             hairline
           </div>
         </div>
+      </Section>
+
+      <Section title="Motion">
+        <dl className="mb-4 grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-meta">
+          {motionTokens.map((name) => (
+            <div key={name} className="contents">
+              <dt className="font-semibold">motion-{name}</dt>
+              <dd className="text-muted">{cssVar(`--motion-${name}`)}</dd>
+            </div>
+          ))}
+        </dl>
+        <MotionDemo />
       </Section>
 
       <Section title="Components">

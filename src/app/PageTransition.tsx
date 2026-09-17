@@ -1,0 +1,198 @@
+// P4-03, docs/design/motion.md. Two pieces:
+//
+// `PageTransitions` wraps the route table and holds the outgoing location
+// while its screen leaves, so the two screens never overlap. `TransitionStage`
+// sits inside the shell around the outlet, marks the items that move, and
+// carries the phase and direction the CSS in index.css reads.
+//
+// The router's own location updates immediately, so the nav pill — which is
+// outside the stage — marks the new tab the moment a thumb lands on it.
+import {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type CSSProperties,
+  type ReactNode,
+} from 'react';
+import { Routes, useLocation, useNavigationType, type Location } from 'react-router';
+import {
+  exitDuration,
+  isShellRoute,
+  itemDelay,
+  motionEnabled,
+  transitionDirection,
+  type Direction,
+  type Phase,
+} from './motion';
+
+/** The screen being held on its way out. Null whenever nothing is leaving. */
+type Outgoing = { location: Location; direction: Direction };
+
+type Transition = {
+  /**
+   * Where the router actually is, which is ahead of what is on screen while a
+   * screen leaves. `<Routes location>` overrides useLocation for everything
+   * below it, so the nav pill has to read this to light the new tab on the tap
+   * rather than a third of a second later.
+   */
+  current: string;
+  phase: Phase;
+  direction: Direction;
+  /** Changes whenever the items have to be re-marked: a new screen, or a new phase. */
+  stageKey: string;
+  /** The stage tells the wrapper how many items it holds, so it waits for all of them. */
+  report: (itemCount: number) => void;
+};
+
+// Null lets a page render outside the wrapper — tests, the dev token page —
+// with no transition at all.
+const TransitionContext = createContext<Transition | null>(null);
+
+export function PageTransitions({ children }: { children: ReactNode }) {
+  const location = useLocation();
+  const navigationType = useNavigationType();
+  const [outgoing, setOutgoing] = useState<Outgoing | null>(null);
+  const previous = useRef(location);
+  const itemCount = useRef(0);
+  const report = useCallback((count: number) => {
+    itemCount.current = count;
+  }, []);
+
+  useEffect(() => {
+    const from = previous.current;
+    previous.current = location;
+    // A filter or a store tab only rewrites the query string, a redirect
+    // (/plan -> /plan/:week) is not a move the reader made, and cook mode is
+    // outside the shell: all land without an exit. This effect's cleanup has
+    // already cancelled any exit in flight (a second tap on the same tab), so
+    // that one commits now rather than holding the old screen forever.
+    if (
+      from.pathname === location.pathname ||
+      navigationType === 'REPLACE' ||
+      !isShellRoute(from.pathname) ||
+      !isShellRoute(location.pathname) ||
+      !motionEnabled()
+    ) {
+      setOutgoing(null);
+      return;
+    }
+    // Tapping a third tab mid-exit keeps the screen already leaving and only
+    // re-aims it, so a screen the reader never saw is never put on stage.
+    setOutgoing((current) => {
+      const held = current?.location ?? from;
+      return { location: held, direction: transitionDirection(held.pathname, location.pathname) };
+    });
+    const timer = setTimeout(() => setOutgoing(null), exitDuration(itemCount.current));
+    return () => clearTimeout(timer);
+  }, [location, navigationType]);
+
+  const displayed = outgoing?.location ?? location;
+  const phase: Phase = outgoing ? 'out' : 'in';
+
+  // A new screen starts at the top, not at the old one's scroll offset. Only
+  // on a new path, so a filter chip does not jump the list.
+  const shownPath = useRef(displayed.pathname);
+  useLayoutEffect(() => {
+    if (shownPath.current === displayed.pathname) return;
+    shownPath.current = displayed.pathname;
+    window.scrollTo(0, 0);
+  }, [displayed.pathname]);
+
+  return (
+    <TransitionContext.Provider
+      value={{
+        current: location.pathname,
+        phase,
+        direction: outgoing?.direction ?? -1,
+        stageKey: `${displayed.key}:${phase}`,
+        report,
+      }}
+    >
+      <Routes location={displayed}>{children}</Routes>
+    </TransitionContext.Provider>
+  );
+}
+
+/** The path the router is on, even while an older screen is still on stage. */
+export function useCurrentPathname(): string {
+  const transition = useContext(TransitionContext);
+  const displayed = useLocation().pathname;
+  return transition?.current ?? displayed;
+}
+
+/**
+ * Everything the stage holds moves as a separate object, in reading order. A
+ * child marked `data-motion-group` stays put and hands its own children over
+ * instead, at any depth, so a grid of six recipe cards reads as six things
+ * rising rather than one block.
+ */
+function motionItems(node: Element): HTMLElement[] {
+  return [...node.children].flatMap((child) => {
+    if (child.hasAttribute('data-motion-group')) return motionItems(child);
+    return child instanceof HTMLElement ? [child] : [];
+  });
+}
+
+export function TransitionStage({ children }: { children: ReactNode }) {
+  const transition = useContext(TransitionContext);
+  const phase = transition?.phase ?? 'in';
+  const stageKey = transition?.stageKey ?? 'static';
+  const report = transition?.report;
+  const ref = useRef<HTMLDivElement>(null);
+  const mark = useRef(() => {});
+
+  // Delays count through the items that are not marked yet, so a screen mounting
+  // whole staggers from the top, and a batch of recipes landing from the network
+  // later staggers among itself instead of inheriting the delay of wherever it
+  // sits on the page. Items already marked are left alone, so a settled
+  // animation is never restarted.
+  useLayoutEffect(() => {
+    mark.current = () => {
+      const root = ref.current;
+      if (!root) return;
+      if (root.dataset.motionKey !== stageKey) {
+        root.dataset.motionKey = stageKey;
+        for (const marked of root.querySelectorAll<HTMLElement>('[data-motion-item]')) {
+          marked.removeAttribute('data-motion-item');
+          marked.style.removeProperty('--motion-delay');
+        }
+      }
+      const items = motionItems(root);
+      let fresh = 0;
+      for (const el of items) {
+        if (el.hasAttribute('data-motion-item')) continue;
+        el.style.setProperty('--motion-delay', `${itemDelay(fresh, phase)}ms`);
+        el.setAttribute('data-motion-item', '');
+        fresh += 1;
+      }
+      report?.(items.length);
+    };
+    mark.current();
+  });
+
+  // The stage is an ancestor of the screen, so a query resolving inside the
+  // screen re-renders the page without re-rendering the stage. Watching the
+  // subtree is what catches those rows; only child lists are observed, so
+  // marking an item cannot set the observer off again.
+  useEffect(() => {
+    const root = ref.current;
+    if (!root) return;
+    const observer = new MutationObserver(() => mark.current());
+    observer.observe(root, { childList: true, subtree: true });
+    return () => observer.disconnect();
+  }, []);
+
+  return (
+    <div
+      ref={ref}
+      data-page-phase={phase}
+      style={{ '--motion-dir': transition?.direction ?? -1 } as CSSProperties}
+    >
+      {children}
+    </div>
+  );
+}

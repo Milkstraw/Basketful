@@ -515,7 +515,7 @@ export function LibraryPage() {
       </div>
 
       {library.isPending ? (
-        <div className="grid grid-cols-2 gap-3" aria-label="Loading recipes">
+        <div className="grid grid-cols-2 gap-3" aria-label="Loading recipes" data-motion-group>
           {[0, 1, 2, 3].map((i) => (
             <Skeleton key={i} className="h-[196px] rounded-card" />
           ))}
@@ -550,7 +550,7 @@ export function LibraryPage() {
           No recipes yet. Import one from a link or add it by hand.
         </EmptyState>
       ) : shown.length ? (
-        <ul className="grid grid-cols-2 gap-3 pb-6 md:grid-cols-3">
+        <ul className="grid grid-cols-2 gap-3 pb-6 md:grid-cols-3" data-motion-group>
           {shown.map((recipe) => (
             <li key={recipe.id}>
               <RecipeCard
