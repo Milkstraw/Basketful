@@ -93,7 +93,14 @@ the timing.
   tests without a change to a single existing one. `PageTransition.test.tsx`
   supplies both to cover the animated path on fake timers.
 - A redirect (`/plan` -> `/plan/:week`) and a query-string change (a filter
-  chip, a store tab) are not moves the reader made, so neither animates.
+  chip, a store tab) are not moves the reader made: neither sweeps the screen
+  off, and the stage keeps the marks its items already carry, so nothing
+  replays wholesale. That is why the stage's key is the path and never
+  `location.key`, which the router mints afresh for a query-only entry.
+  A list that re-orders is the one exception, and a deliberate one: React
+  moves those nodes rather than recreating them, moving a node restarts its
+  CSS animation, and so the cards that changed places rise into their new
+  ones.
 - `e2e/motion.spec.ts` checks that a tab switch ends on the right screen with
   every item at `opacity: 1` and no transform, and that a reduced-motion run
   never enters the exit phase — the animation must not be able to strand
