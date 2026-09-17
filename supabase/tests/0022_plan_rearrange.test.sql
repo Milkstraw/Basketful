@@ -69,11 +69,12 @@ select results_eq(
 );
 
 -- Swapping with Unscheduled sends the day card to the slot the other one held.
+-- e1's move to Friday renumbered the tray, so e2 held position 0.
 select public.swap_plan_recipes(
   '00000000-0000-0000-0000-0000000000e2', '00000000-0000-0000-0000-00000000000b');
 select results_eq(
   $$ select label, day, position from cards where day = 2 or day is null order by day nulls last, position $$,
-  $$ values ('e2', 2::smallint, 0), ('0b', null::smallint, 1) $$,
+  $$ values ('e2', 2::smallint, 0), ('0b', null::smallint, 0) $$,
   'a swap with an Unscheduled card sends the day card to that slot'
 );
 
