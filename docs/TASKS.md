@@ -294,3 +294,7 @@ day holds one meal, dinner), photo-to-text, nutrition, per-user variant UI,
 a third store, Costco default seed list, a shared or community recipe
 library across households, and any monetization (affiliate links, premium
 tier, ads; spec §13).
+
+Native iOS is a `PLAN.md` §40 non-goal and the installed PWA covers it.
+`docs/native-ios.md` is the decision record: what a Capacitor wrap would
+cost, and the one signal (the share sheet) that should make us revisit.
