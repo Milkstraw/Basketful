@@ -92,15 +92,22 @@ the timing.
   route commits in the same tick and the suite went from 663 to 668 passing
   tests without a change to a single existing one. `PageTransition.test.tsx`
   supplies both to cover the animated path on fake timers.
-- A redirect (`/plan` -> `/plan/:week`) and a query-string change (a filter
-  chip, a store tab) are not moves the reader made: neither sweeps the screen
-  off, and the stage keeps the marks its items already carry, so nothing
-  replays wholesale. That is why the stage's key is the path and never
-  `location.key`, which the router mints afresh for a query-only entry.
-  A list that re-orders is the one exception, and a deliberate one: React
-  moves those nodes rather than recreating them, moving a node restarts its
-  CSS animation, and so the cards that changed places rise into their new
-  ones.
+- A query-string change (a filter chip, a store tab, a sort) is not a move the
+  reader made: it does not sweep the screen off, and the stage keeps the marks
+  its items already carry, so nothing replays wholesale. That is why the
+  stage's key is the path and never `location.key`, which the router mints
+  afresh for a query-only entry.
+- A redirect (`/plan` -> `/plan/:week`) skips the exit for the same reason, but
+  it does change the path, so the stage re-keys and the new screen rises from
+  delay 0. On a cold Shop tab that means the skeleton rises under `/shop` and
+  the real list rises again under `/plan/:week/shop`.
+- A list that re-orders in place still animates, and the owner has chosen to
+  keep that: React moves those nodes rather than recreating them, and a moved
+  node restarts its CSS animation. Each card keeps the delay it was marked
+  with rather than one for where it now sits, so reversing a twelve-card
+  library runs the stagger from the bottom of the page upward. Re-assigning
+  delays in reading order whenever the order changes is the fix if that ever
+  grates.
 - `e2e/motion.spec.ts` checks that a tab switch ends on the right screen with
   every item at `opacity: 1` and no transform, and that a reduced-motion run
   never enters the exit phase — the animation must not be able to strand
