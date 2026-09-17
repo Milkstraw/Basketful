@@ -35,7 +35,12 @@ export function supabaseUserLookup(event: string): GetUserId | null {
       .eq('user_id', userId)
       .limit(1)
       .maybeSingle();
-    if (error) throw error;
+    // Callers check the user before their try block, so a throw here would
+    // skip reporting. Fail closed like a getUser error does, but on the record.
+    if (error) {
+      reportError(error, { event, outcome: 'membership_lookup_failed' });
+      return null;
+    }
     return data ? userId : null;
   };
 }
