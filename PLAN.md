@@ -1194,7 +1194,7 @@ contrast.
 screen, 22 px above the safe area, holding four 56 px icon tabs: Recipes,
 Plan, Shop, Settings. The active tab is a black 20 px-radius square with a
 white icon. Shop opens the active plan's list directly. The top bar is the
-basket app icon on the left and one or two 44 px white circle buttons
+basket mark (the app icon's basket as a 36 px olive outline) on the left and one or two 44 px white circle buttons
 on the right (search, add, overflow); pushed pages replace the mark with a
 44 px circle back button. On desktop the pill becomes a left rail. Sheets
 slide up from the bottom for pickers and item details.
