@@ -1,6 +1,8 @@
 import { Component, type ErrorInfo, type ReactNode } from 'react';
 import { Button } from '@/components/ui/button';
+import { isProjectPaused } from '@/lib/paused';
 import { reportError, serializeError } from '@/lib/report';
+import { PausedScreen } from './DatabaseGate';
 
 interface State {
   failed: boolean;
@@ -23,6 +25,12 @@ export class ErrorBoundary extends Component<{ children: ReactNode }, State> {
 
   render() {
     if (!this.state.failed) return this.props.children;
+    // A paused project can reach here rather than DatabaseGate: AuthGate
+    // rethrows its failed household query, and this boundary sits above the
+    // gate. Recognising it here means the right screen wins whichever path
+    // the error takes, instead of depending on which update React commits
+    // first.
+    if (isProjectPaused(this.state.error)) return <PausedScreen />;
     return (
       <main className="mx-auto flex max-w-[720px] flex-col items-start gap-4 px-6 py-12">
         <h1 className="text-heading">
