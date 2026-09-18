@@ -217,7 +217,7 @@ function Ingredients({ rows, multiplier }: { rows: IngredientRow[]; multiplier: 
                 <span className="w-16 shrink-0 font-semibold text-olive-ink tabular-nums">
                   {formatAmount(row.quantity, row.quantity_max, row.unit, multiplier)}
                 </span>
-                <span>
+                <span className="min-w-0 grow">
                   {row.name}
                   {row.prep_note && <span className="text-muted">, {row.prep_note}</span>}
                   {row.is_optional && (
