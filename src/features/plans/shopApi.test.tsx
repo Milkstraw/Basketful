@@ -86,6 +86,33 @@ test('subscribes to plan_items for the plan on a unique topic and unsubscribes o
   expect(removeChannel).toHaveBeenCalledWith(CHANNEL_HANDLE);
 });
 
+test('subscribes off a secure context, where crypto.randomUUID does not exist (issue #49)', () => {
+  // The LAN dev server on a phone is a plain-http origin, so `randomUUID` — a
+  // secure-context-only API — is undefined there. Calling it threw inside this
+  // effect, and an effect that throws takes the screen to the error boundary.
+  vi.stubGlobal('crypto', {
+    getRandomValues: globalThis.crypto.getRandomValues.bind(globalThis.crypto),
+  });
+  try {
+    const queryClient = new QueryClient();
+    renderHook(() => usePlanItemsRealtime('p1'), { wrapper: wrap(queryClient) });
+    expect(channel).toHaveBeenCalledWith(expect.stringMatching(/^plan_items:p1:.+/));
+    expect(subscribe).toHaveBeenCalled();
+  } finally {
+    vi.unstubAllGlobals();
+  }
+});
+
+test('a channel that will not open is reported, not thrown at the error boundary', () => {
+  subscribe.mockImplementation(() => {
+    throw new Error('realtime is down');
+  });
+  const queryClient = new QueryClient();
+  expect(() =>
+    renderHook(() => usePlanItemsRealtime('p1'), { wrapper: wrap(queryClient) }),
+  ).not.toThrow();
+});
+
 test('an incoming event invalidates the items query so another device sees the change', () => {
   const queryClient = new QueryClient();
   const invalidate = vi.spyOn(queryClient, 'invalidateQueries');
