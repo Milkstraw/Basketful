@@ -519,6 +519,12 @@ is complete.
   home-screen shortcut) targets the current week's plan if its status is not
   `done`, otherwise next week's plan, created on demand. The target is shown
   in the quick-add box ("adding to next week") so it is never a surprise.
+  One addition (P5-02, from use): the Shop tab also opens next week when this
+  week has no generated list and next week has one. Planning next week and
+  generating its list otherwise left the tab on this week's empty list, with
+  nothing leading to the list just built. The plan screen's top bar opens the
+  list for the week on screen, whichever week that is, and the shopping screen
+  steps week to week like the plan does.
 - **How was it?** For each recipe on a day that has passed, the plan card
   shows thumbs up / down. Sets `recipes.rating` (household-level in v1).
   Also editable from the recipe detail. Library filter "Would make again".
@@ -1167,6 +1173,14 @@ Still open, none blocking:
 2. Which items should the seed catalog send to Costco by default? Deferred
    by the owner; everything starts at Winco and gets moved once from the
    list. Revisit after a few weeks of use.
+3. **Duplicate recipes across households.** Two households importing the
+   same link produce two independent copies: two `recipes` rows, two
+   originals, two ingredient sets, two snapshots, two image objects. That
+   is deliberate (4.4: everything is saved, nothing is re-fetched) and the
+   unique index is `(household_id, source_url_normalized)`, so the copies
+   never collide. It stays that way while this is a two-person household,
+   which wastes nothing worth reclaiming. Section 13 records the options
+   for a public release and the measurements behind them.
 
 ---
 
@@ -1387,3 +1401,81 @@ numbers.
 `household_members` table (invites become a row insert), user-scoped
 recipe versions, an `edit_scope` setting, and no per-user pricing
 assumptions anywhere. The only additions are the columns named above.
+
+### Duplicate recipes across households
+
+Raised by the owner: if a hundred households import the same link, that is
+a hundred copies of one recipe in the database. Real, and worth deciding
+at public launch, but the measurements say it is not primarily a storage
+problem.
+
+**What one copy costs**
+
+| Per copy | Size |
+|---|---|
+| `recipes` row without the snapshot | under 1 KB |
+| `import_snapshot` (raw JSON-LD) | 3–15 KB; often carries nutrition, ratings, video objects |
+| original version plus roughly 12 ingredient rows | 2–4 KB |
+| the image (1600 px longest edge, JPEG 0.82) | **200–450 KB** |
+
+The image is 20 to 50 times everything else combined, so any work that
+does not start with images is rounding error: a hundred copies of one
+recipe is about 30 MB of image bytes against 1.5 MB of rows. Overlap is
+long-tailed too — a handful of recipes get imported by everyone and the
+rest by one household each — so expect a duplicate rate around 15–35% at
+a few thousand households, not 99%. Storage is charged at cents per
+GB-month, which puts the whole duplicate bill near a dollar a month at
+the 5,000-weekly-user line above.
+
+**Why the obvious fix is not cheap.** `recipes` mixes identity and content
+with per-household state: `is_favorite`, `is_archived`, `rating`,
+`cooked_count`, `last_cooked_at`, `tint`. `recipe_tags` is keyed on
+`recipe_id` alone, so one shared row would collide two households' user
+tags and suppressions, and `recipe_view_prefs` hangs off `recipe_id` as
+well. Sharing the row means splitting all of that out first. Migration
+0019 already built the shape a shared layer would take, though:
+`household_id is null` means global, readable by every signed-in user,
+writable by nobody through RLS, and `add_curated_recipe` copies one into a
+household as a normal recipe.
+
+**The options, cheapest first**
+
+1. **Reuse the image object when its source URL is already copied.** Not
+   content hashing: the canvas JPEG encode is not byte-identical across
+   browsers and versions, so hashes would miss most real matches. Key on
+   the normalized `image_source_url` instead and point the second
+   household at the object the first already uploaded. Needs a shared
+   storage prefix with its own RLS, readable by any authenticated user
+   (`storage_path_household` returns null for a non-uuid first segment, so
+   today's policies deny it), and refcounting so one household removing a
+   photo does not blank another household's card. Applies only to bytes
+   fetched from a public page (MUST): camera photos from 4.4a stay under
+   `<household_id>/` and are never shared. Saves the bytes, the
+   `fetch-image` invocation, and the outbound fetch.
+2. **Share `import_snapshot`** through its own table keyed by normalized
+   source URL and content hash, referenced from `recipes`. The snapshot is
+   never displayed, only re-parsed (4.4), so there is no read path to get
+   wrong. Small migration, removes the largest row cost.
+3. **A shared canonical recipe layer**: global `recipes` rows holding the
+   content, household rows referencing them, copy-on-write on the first
+   household edit. Only worth building for the reasons that are not
+   storage — one parser fix improves every household's copy, importing a
+   known URL becomes instant with no outbound fetch, and curated content
+   gets a supply. Four things to settle before it is designed:
+   - **Re-import ownership.** If A re-imports a page the site has changed,
+     B's recipe must not change underneath them. That needs content
+     versioning, not a mutable shared row.
+   - **Trust.** A's scrape becomes B's content, so one bad parse or a
+     deliberately poisoned page propagates. A shared row needs a
+     provenance and moderation story that a private copy does not.
+   - **Tags.** Auto tags could be shared; user tags and suppressions
+     cannot. `recipe_tags` splits.
+   - **Export.** 4.10 must still produce a complete standalone backup, so
+     export resolves every reference instead of emitting a pointer.
+
+**Decision**: nothing before the public release, and nothing in the phases
+already planned that makes any of it harder — copy-on-import does not, as
+migration 0019 shows. Options 1 and 2 are independent of the rest of section 13 and can
+land whenever there is a user base to justify them. Option 3 is a cache
+with copy-on-write, never the source of truth, and is not designed until
+the four questions above are answered.

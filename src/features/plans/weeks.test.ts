@@ -1,5 +1,6 @@
 import { describe, expect, test } from 'vitest';
 import {
+  activeListWeekStart,
   activeWeekStart,
   addDays,
   dayLabel,
@@ -57,6 +58,34 @@ describe('activeWeekStart', () => {
   });
   test('uses the week start day', () => {
     expect(activeWeekStart(wednesdayNight, 1, 'done')).toBe('2026-09-21');
+  });
+});
+
+describe('activeListWeekStart', () => {
+  const none = { status: null, hasList: false };
+  const list = { status: 'shopping', hasList: true };
+
+  test('this week, when this week has the list', () => {
+    expect(activeListWeekStart(wednesdayNight, 0, list, none)).toBe('2026-09-13');
+    expect(activeListWeekStart(wednesdayNight, 0, list, list)).toBe('2026-09-13');
+  });
+
+  test('next week when only next week has a list built', () => {
+    expect(activeListWeekStart(wednesdayNight, 0, none, list)).toBe('2026-09-20');
+  });
+
+  test('next week once this week is done, list or no list', () => {
+    expect(activeListWeekStart(wednesdayNight, 0, { status: 'done', hasList: true }, none)).toBe(
+      '2026-09-20',
+    );
+  });
+
+  test('this week when neither week has one, so a new list lands where expected', () => {
+    expect(activeListWeekStart(wednesdayNight, 0, none, none)).toBe('2026-09-13');
+  });
+
+  test('uses the week start day', () => {
+    expect(activeListWeekStart(wednesdayNight, 1, none, list)).toBe('2026-09-21');
   });
 });
 

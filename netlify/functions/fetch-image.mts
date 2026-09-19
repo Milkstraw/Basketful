@@ -2,12 +2,17 @@
 // (spec 4.4a). The browser resizes and uploads them to storage itself; this
 // function only exists so the image arrives same-origin (no canvas taint) and
 // under the same fetch safety rules as a page import.
-import { requestUserId, supabaseUserLookup, type GetUserId } from './lib/auth';
+import {
+  authenticateRequest,
+  supabaseUserLookup,
+  unauthorized,
+  type Authenticate,
+} from './lib/auth';
 import { logEvent, reportError } from './lib/report';
 import { FETCH_ERROR_STATUS, FetchError, safeFetch, type SafeFetchResult } from './lib/safe-fetch';
 
 export interface Deps {
-  getUserId: GetUserId;
+  authenticate: Authenticate;
   fetchImage: (url: string) => Promise<SafeFetchResult>;
 }
 
@@ -21,7 +26,8 @@ export function isRasterImage(mediaType: string): boolean {
 export function createHandler(deps: Deps) {
   return async (req: Request): Promise<Response> => {
     if (req.method !== 'POST') return json(405, { error: 'method_not_allowed' });
-    if (!(await requestUserId(req, deps.getUserId))) return json(401, { error: 'unauthorized' });
+    const auth = await authenticateRequest(req, deps.authenticate);
+    if ('failure' in auth) return unauthorized('fetch_image', auth.failure);
 
     const body = (await req.json().catch(() => null)) as { url?: unknown } | null;
     if (typeof body?.url !== 'string' || !body.url.trim()) {
@@ -68,10 +74,10 @@ export function createHandler(deps: Deps) {
 }
 
 export default async (req: Request) => {
-  const getUserId = supabaseUserLookup('fetch_image');
-  if (!getUserId) return json(500, { error: 'misconfigured' });
+  const authenticate = supabaseUserLookup('fetch_image');
+  if (!authenticate) return json(500, { error: 'misconfigured' });
   return createHandler({
-    getUserId,
+    authenticate,
     fetchImage: (url) =>
       safeFetch(url, {
         maxBytes: 5 * 1024 * 1024,

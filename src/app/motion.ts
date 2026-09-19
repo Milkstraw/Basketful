@@ -10,8 +10,8 @@ export const TAB_PATHS = ['/recipes', '/plan', '/shop', '/settings'] as const;
 
 export type TabPath = (typeof TAB_PATHS)[number];
 
-export const ENTER = { duration: 400, stagger: 40, cap: 8 } as const;
-export const EXIT = { duration: 200, stagger: 20, cap: 5 } as const;
+export const ENTER = { duration: 500, stagger: 40, cap: 8 } as const;
+export const EXIT = { duration: 250, stagger: 24, cap: 5 } as const;
 
 /** -1: the outgoing screen leaves to the left. 1: it leaves to the right. */
 export type Direction = -1 | 1;

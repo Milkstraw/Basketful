@@ -12,7 +12,12 @@ const page = (body: string, contentType = 'text/html; charset=utf-8'): SafeFetch
 
 function handler(overrides: Partial<Deps> = {}) {
   const deps: Deps = {
-    getUserId: async (jwt) => (jwt === 'good' ? 'user-1' : null),
+    authenticate: async (jwt) =>
+      jwt === 'good'
+        ? { userId: 'user-1' }
+        : jwt === 'no-household'
+          ? { failure: 'no_household' }
+          : { failure: 'no_session' },
     fetchPage: vi.fn(async () =>
       page(
         '<script type="application/ld+json">{"@type":"Recipe","name":"Soup","recipeIngredient":["1 cup stock"]}</script>',
@@ -36,6 +41,19 @@ describe('import-recipe', () => {
     expect((await run(post({ url: 'https://example.com' }, null))).status).toBe(401);
     expect((await run(post({ url: 'https://example.com' }, 'forged'))).status).toBe(401);
     expect(deps.fetchPage).not.toHaveBeenCalled();
+  });
+
+  // The three refusals read the same to the eye and have nothing in common to
+  // fix, so each one names itself rather than sharing one "unauthorized".
+  test('names why it refused: no session, or an account with no household', async () => {
+    const { run } = handler();
+    const body = async (token: string | null) =>
+      (await (await run(post({ url: 'https://example.com' }, token))).json()) as {
+        error: string;
+      };
+    expect((await body(null)).error).toBe('no_session');
+    expect((await body('forged')).error).toBe('no_session');
+    expect((await body('no-household')).error).toBe('no_household');
   });
 
   test('POST only, and the body needs a url', async () => {

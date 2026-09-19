@@ -59,3 +59,18 @@ test('with reduced motion the route commits with no travel', async ({ page }) =>
 
   await expectSettled(page);
 });
+
+// P5-04: tapping through the tabs faster than a screen can leave. The hold is
+// the first one's, not one per tap, so the last screen tapped arrives and
+// settles rather than the stage sitting empty with its entrance spent.
+test('tabs tapped in quick succession land on the last one, settled', async ({ page }) => {
+  await signIn(page);
+
+  await page.getByRole('link', { name: 'Plan' }).click();
+  await page.getByRole('link', { name: 'Shop' }).click();
+  await page.getByRole('link', { name: 'Settings' }).click();
+
+  await expect(page).toHaveURL(/\/settings$/);
+  await expect(page.locator('[data-motion-item]').first()).toBeAttached();
+  await expectSettled(page);
+});

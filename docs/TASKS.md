@@ -231,6 +231,38 @@ motion, so that file is the spec for this phase.
       every item at full opacity and no residual transform, and the
       reduced-motion run commits with no travel.
 
+## P5 — Fixes from use
+
+Found while using the deployed app, not planned work. `PLAN.md` is the spec
+for each; where it is silent the change says so in its commit message.
+
+- [x] **P5-01** Name the three ways a Netlify function refuses a caller
+      (`no_session`, `no_household`, `misconfigured`) instead of one
+      `unauthorized`, log the refusal, refuse a `SUPABASE_SERVICE_ROLE_KEY`
+      that is not a service-role key, retry once through a session refresh
+      before giving up, and sign out locally rather than globally. Done when
+      `netlify/tests/auth.test.ts` and `src/features/recipes/importApi.test.ts`
+      pass and an import failure names its own cause.
+
+- [x] **P5-02** Reach the list for any week: `activeListWeekStart` sends the
+      Shop tab to next week when only next week has a list, the plan's top bar
+      opens the list for the week on screen, and the shopping screen gets the
+      plan's week chevrons. Done when `weeks.test.ts`, `PlanPage.test.tsx` and
+      `ShoppingPage.test.tsx` cover all three.
+
+- [x] **P5-03** Shopping screen spacing: one 20 px column for the header,
+      store tabs, quick-add and aisle stack, as the Shop mockup has it, instead
+      of margins on some children and none on others; and one empty state for
+      an empty week, not two. Done when the screen matches
+      `docs/design/mockups/Shop.dc.html` at 390 px and `ShoppingPage.test.tsx`
+      passes.
+
+- [x] **P5-04** Slower page transitions (rise 500 ms, departure 250 ms with a
+      24 ms stagger), the outgoing screen keeps its first commit deadline
+      across a second navigation, and marked items drop `will-change`. Done
+      when `PageTransition.test.tsx` covers the held deadline and
+      `e2e/motion.spec.ts` passes, including a fast double tab switch.
+
 ## Later (do not build)
 
 Bookmarklet import, breakfast / lunch / dinner slots on a day row (today a

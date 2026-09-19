@@ -110,10 +110,10 @@
      in src/app/motion.ts, which owns the stagger and the caps and needs the
      durations to work out how long to hold a screen that is leaving. */
   --motion-enter-dist: 28px;
-  --motion-enter-dur: 400ms;
+  --motion-enter-dur: 500ms;
   --motion-enter-ease: cubic-bezier(0.16, 1, 0.3, 1);
   --motion-exit-dist: 60vw;
-  --motion-exit-dur: 200ms;
+  --motion-exit-dur: 250ms;
   --motion-exit-ease: cubic-bezier(0.32, 0, 0.67, 0);
 }
 
@@ -149,7 +149,10 @@
  * sits outside the stage and never moves.
  */
 [data-page-phase] [data-motion-item] {
-  will-change: transform, opacity;
+  /* No will-change: the mark stays on an item for as long as it is on screen,
+     so the hint never expired and a thirty-row list held thirty promoted
+     layers. Transform and opacity are composited without it, and dropping it
+     is what stops a long list from losing frames on a phone. */
   animation-delay: var(--motion-delay, 0ms);
   animation-fill-mode: both;
 }

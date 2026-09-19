@@ -4,7 +4,12 @@
 // belongs to the recipe's household, saves it with the service role.
 // Variants and tags are left alone.
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
-import { requestUserId, supabaseUserLookup, type GetUserId } from './lib/auth';
+import {
+  authenticateRequest,
+  supabaseUserLookup,
+  unauthorized,
+  type Authenticate,
+} from './lib/auth';
 import { logEvent, reportError } from './lib/report';
 
 export interface ReimportBody {
@@ -16,7 +21,7 @@ export interface ReimportBody {
 }
 
 export interface Deps {
-  getUserId: GetUserId;
+  authenticate: Authenticate;
   /** True when the user is a member of the household that owns the recipe. */
   canEdit: (userId: string, recipeId: string) => Promise<boolean>;
   saveOriginal: (body: ReimportBody) => Promise<{ version_id: string }>;
@@ -65,8 +70,9 @@ function parseBody(value: unknown): ReimportBody | null {
 export function createHandler(deps: Deps) {
   return async (req: Request): Promise<Response> => {
     if (req.method !== 'POST') return json(405, { error: 'method_not_allowed' });
-    const userId = await requestUserId(req, deps.getUserId);
-    if (!userId) return json(401, { error: 'unauthorized' });
+    const auth = await authenticateRequest(req, deps.authenticate);
+    if ('failure' in auth) return unauthorized('reimport_recipe', auth.failure);
+    const userId = auth.userId;
 
     const body = parseBody(await req.json().catch(() => null));
     if (!body) return json(400, { error: 'bad_request' });
@@ -119,12 +125,12 @@ export function supabaseDeps(admin: SupabaseClient): Pick<Deps, 'canEdit' | 'sav
 }
 
 export default async (req: Request) => {
-  const getUserId = supabaseUserLookup('reimport_recipe');
+  const authenticate = supabaseUserLookup('reimport_recipe');
   const url = Netlify.env.get('SUPABASE_URL');
   const key = Netlify.env.get('SUPABASE_SERVICE_ROLE_KEY');
-  if (!getUserId || !url || !key) return json(500, { error: 'misconfigured' });
+  if (!authenticate || !url || !key) return json(500, { error: 'misconfigured' });
   const admin = createClient(url, key, {
     auth: { persistSession: false, autoRefreshToken: false },
   });
-  return createHandler({ getUserId, ...supabaseDeps(admin) })(req);
+  return createHandler({ authenticate, ...supabaseDeps(admin) })(req);
 };
