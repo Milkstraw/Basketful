@@ -1,0 +1,282 @@
+# P8-03 / P8-04 — The public home page and its generated screenshots
+
+|                   |                                                     |
+| ----------------- | --------------------------------------------------- |
+| **Phase / tasks** | P8 — P8-03, P8-04                                   |
+| **Spec**          | `PLAN.md` §15, §1 (non-goals), §5, §12, §13         |
+| **Depends on**    | `P8-01-02-home-page-groundwork.md` — **both** halves must be merged and P8-01 device-verified first |
+| **Blocks**        | nothing                                             |
+| **Status**        | Not started                                         |
+
+## Context
+
+The site has no public face. Everything sits behind `AuthGate`, `/` resolves to
+`/recipes` (`src/App.tsx`'s catch-all `<Navigate to="/recipes" replace />`),
+and a visitor who was sent the link meets a sign-in form with no explanation of
+what they are signing in to. §13 notes the same absence from the other end:
+"this app has no public content for its crawler".
+
+**What it is.** One page at `/`, **outside `AuthGate`**, saying what Basketful
+is, who it is for, and what using it looks like. A signed-in visitor at `/` goes
+to `/recipes` instead, so the page is only ever seen by people who are not
+members.
+
+**Content, in order** (§15, and this ordering is the spec):
+
+1. What it is, in a sentence naming the actual job: plan the week's meals, get
+   one grocery list split by store, shop from your phone.
+2. Three or four things it does, each with a screenshot: import a recipe from a
+   URL, plan the week, the merged list grouped by aisle, shopping mode with
+   both phones in sync.
+3. What it is not: no nutrition, no ads, no social feed, one meal a day. §1's
+   non-goals read as features on a landing page.
+4. Access. Sign-ups are open but every account waits for approval (§5), so the
+   call to action is **request access**, not "sign up free" — otherwise the
+   page promises what the next screen takes away. This is the page that fills
+   the queue §14 drains.
+
+**Screenshots are generated, not hand-captured.** Hand-captured images rot: the
+first redesign leaves the landing page advertising a UI that no longer exists,
+and nobody re-shoots them. A Playwright script captures them into
+`public/screenshots/` from the demo household, **run on demand rather than in
+CI**. Generated ones break visibly instead.
+
+**What exists**
+
+- `playwright.config.ts` — `testDir: 'e2e'`, one `mobile` project
+  (`devices['iPhone 13']`), `baseURL` from `BASE_URL` or
+  `http://localhost:5173`, and a `webServer` running `npm run dev:local`
+  against the local Supabase stack.
+- `e2e/recipes.spec.ts`, `e2e/shopping.spec.ts` — the existing flows, including
+  how they sign in against the local stack (the dev-only anonymous test
+  sign-in, `LOCAL_TEST_SIGNIN` in `AuthProvider.tsx`, joined to the seeded
+  household by `supabase/seed.sql`'s `dev_join_seed_household` trigger).
+- `public/sw.js` — navigations are **already network-first** with a cached-shell
+  fallback, and the shell cache holds `'/'`. That mostly satisfies §15's
+  "fetched network-first so a redesign is not stuck behind a cached app shell",
+  but `'/'` in `SHELL_ASSETS` now means the marketing page, which is worth a
+  second look (see Implementation notes).
+- `src/App.tsx` — where the route goes. `src/index.css` — §12's tokens,
+  including the dark-mode branch.
+- `src/components/LogoMark.tsx` — the basket mark.
+- `docs/design/mockups/*.dc.html` — the visual language to stay inside.
+
+**Files touched**
+
+- `src/features/home/HomePage.tsx` — **new.**
+- `src/features/home/HomePage.test.tsx` — **new.**
+- `src/App.tsx` — the `/` route, outside `AuthGate`.
+- `scripts/shots.ts` (or `e2e/shots.spec.ts`) — **new.** The capture script.
+- `package.json` — `"shots"` script.
+- `public/screenshots/` — **new**, five generated images, committed.
+- `public/sw.js` — possibly, see Implementation notes.
+- `.prettierignore` / `eslint.config.js` — if the generated directory needs
+  excluding.
+
+## Goal
+
+- A signed-out visitor at `/` reads what the app is, sees current screenshots,
+  and has one obvious next step: request access.
+- A signed-in visitor at `/` never sees it; they land on `/recipes`.
+- The installed app still opens on the library (P8-01, already shipped).
+- Re-running one command after a UI change updates every image.
+
+## Non-goals
+
+- No tracking, no analytics, no cookie banner — §15 is explicit, and a cookie
+  banner is a thing to avoid needing, not a thing to add well.
+- No live interactive demo. §15: it would beat screenshots and is not worth the
+  RLS carve-out it needs.
+- No blog, no changelog, no pricing page. §13's monetization ideas are "LATER,
+  do not build".
+- No new dependency. Playwright is already a devDependency; the page is React
+  and Tailwind like everything else.
+- No CMS, no content in the database. The copy lives in the component.
+- Screenshots are **not** generated in CI. On demand, by hand, when the UI
+  changes.
+- No emoji. Lucide icons only (§12).
+
+## Acceptance Criteria
+
+### The capture script (P8-03)
+
+- [ ] Given the local stack and a dev server, when `npm run shots` runs, then
+      `public/screenshots/` contains five images at phone width: library,
+      import preview, plan, list, shopping mode.
+- [ ] Given the script, when it runs, then it captures from the **demo
+      household** of P8-02, not from the developer's own data.
+- [ ] Given a UI change, when `npm run shots` is re-run, then the images change
+      and the diff is visible in git.
+- [ ] Given CI, when it runs, then `npm run shots` is **not** part of it.
+- [ ] Given the script run twice with no UI change, then the images are stable
+      enough not to produce a diff on every run (fixed viewport, fixed demo
+      week, fonts loaded, animations disabled).
+- [ ] Given the produced images, when their total size is checked, then the
+      page's image payload is well under a megabyte — §15: "sized so the page
+      is not a several-megabyte download".
+
+### The page (P8-04)
+
+- [ ] Given a signed-out visitor at `/`, when the page loads, then all four
+      content blocks of §15 are present in that order and the call to action
+      reads "request access".
+- [ ] Given a signed-in visitor at `/`, when the page loads, then they are
+      redirected to `/recipes`.
+- [ ] Given the page, when it renders, then it is **outside** `AuthGate` — no
+      session query blocks the first paint for an anonymous visitor.
+- [ ] Given "request access", when it is tapped, then it leads to the existing
+      sign-up path, and the copy says the account waits for approval before it
+      is asked for.
+- [ ] Given the screenshots, when the page loads, then they are lazy-loaded
+      (`loading="lazy"`) and carry explicit `width`/`height` so nothing shifts.
+- [ ] Given the page at 390 px and at desktop width, in **both** themes, then
+      it reads correctly and nothing overflows horizontally.
+- [ ] Given the page, when an axe accessibility check runs, then it passes:
+      one `h1`, images with alt text describing the screen, contrast from §12's
+      tokens.
+- [ ] Given a redesign, when the app shell is cached by the service worker,
+      then `/` is still fetched network-first and the visitor sees the new page.
+- [ ] Given the installed iPhone app, when it is launched, then it still opens
+      on the library (P8-01 regression check).
+- [ ] `HomePage.test.tsx` covers the signed-out and signed-in cases.
+- [ ] `npm run lint && npm run typecheck && npm test` pass;
+      `npm run test:e2e` still passes.
+
+## Edge Cases
+
+- **null/empty:** a missing screenshot file must degrade to a captioned gap,
+  not a broken-image icon over the copy. Decide how (a wrapper with a
+  background and the alt text) and keep it two lines.
+- **duplicates/idempotency:** `npm run shots` overwrites the five files by
+  fixed names; it never appends or timestamps. Re-running is safe and produces
+  the same names.
+- **concurrency/race:** the script needs the dev server and the local Supabase
+  stack up. Fail with a clear message when either is missing rather than
+  capturing five screenshots of an error screen — a green run that wrote
+  garbage is the worst outcome here.
+- **permissions/visibility:** the demo household has **no members** and RLS
+  keeps everyone out (P8-02), so the script cannot simply sign in as a demo
+  user — that is the whole point. Resolve this before writing the script; see
+  Open questions. Whatever the answer, it must not be a policy that makes the
+  demo readable in production, and it must not require the service-role key in
+  the browser.
+  The page itself is public and must expose nothing: no household names, no
+  emails, no real user's data — the screenshots are of the demo household and
+  that is the only data on the page.
+
+## Output / Deliverables
+
+**UI changes**
+
+- `src/App.tsx`:
+
+  ```tsx
+  {/* Public, outside AuthGate (spec 15). Signed-in visitors redirect to /recipes. */}
+  <Route path="/" element={<HomePage />} />
+  ```
+
+  It must sit **before** the catch-all and outside `<Route element={<AuthGate />}>`.
+  The catch-all `<Navigate to="/recipes" replace />` stays for everything else.
+
+- `HomePage`: reads `useSession()`. `undefined` (still reading storage) renders
+  the page rather than blocking — an anonymous visitor should not wait on a
+  session read. A real session renders `<Navigate to="/recipes" replace />`.
+  Four sections, §12 tokens, Lucide icons, one `h1`, no emoji, usable at 390 px
+  and at desktop width in both themes.
+
+**Script**
+
+- `package.json`: `"shots": "playwright test e2e/shots.spec.ts --project=mobile"`
+  (or a standalone `scripts/shots.ts` run with `tsx`/`node --experimental-strip-types`
+  — whichever needs no new dependency).
+- Fixed viewport (the `mobile` project's iPhone 13 is right — §15 says phone
+  width), animations disabled
+  (`prefers-reduced-motion` is already handled in `src/index.css` for P4;
+  emulate it so the captures are not mid-transition), fonts awaited.
+- Five named files: `library.png`, `import.png`, `plan.png`, `list.png`,
+  `shopping.png` — or `.webp` if the size budget needs it.
+- A header comment saying what has to be running and why the script is not in
+  CI.
+
+**Test checklist**
+
+`src/features/home/HomePage.test.tsx`
+
+- [ ] signed out: the four blocks render, in order, with "request access" as
+      the call to action
+- [ ] signed in: renders a redirect to `/recipes`, and none of the page's copy
+- [ ] session still loading: the page renders rather than blocking
+- [ ] each screenshot `img` has alt text, `loading="lazy"`, and explicit
+      dimensions
+- [ ] an axe check over the rendered page passes (use whatever axe helper the
+      repo can run without a new dependency; if there is none, do the check by
+      hand at 390 px and say so in the commit message)
+
+Manual
+
+- [ ] 390 px and desktop, light and dark: read the whole page
+- [ ] with the service worker installed and a previous deploy cached: load `/`
+      and confirm the new page appears
+- [ ] the installed iPhone app still opens on the library
+
+**Rollback notes**
+
+- Reverting the `/` route sends `/` back to the catch-all redirect. Safe, with
+  one caveat: **P8-01 must not be reverted with it**. `start_url: "/recipes"`
+  is correct whether or not the marketing page exists, and reverting it after
+  installs exist sends them somewhere else.
+- The committed screenshots are static assets; removing the page leaves them
+  orphaned but harmless. Delete them in the same revert.
+- The service worker's shell cache holds `/index.html` for every route, so a
+  reverted page can be served from cache to an installed app until its next
+  successful navigation. Network-first makes that a one-load problem, not a
+  stuck one.
+
+## Implementation notes
+
+- **Order:** the script before the page. Real screenshots make the page's
+  layout decisions concrete, and a page built around placeholder boxes gets
+  laid out wrong.
+- **The service worker's `SHELL_ASSETS` includes `'/'`**, which now means the
+  marketing page. Navigations are already network-first so a visitor gets the
+  current page, but the precached `'/'` entry is now a copy of a page the app's
+  own users never see. Check whether it should be `'/recipes'` instead — the
+  offline fallback for an installed app should be the app shell, not the
+  landing page. This is a real decision, not a cleanup; make it deliberately
+  and explain it in the commit message.
+- Keep the copy in the component as plain JSX. No `content.ts`, no MDX, no
+  i18n scaffolding — one page, one language, one reader.
+- The "what it is not" block (§15 item 3) is the one most likely to be written
+  apologetically. §1's non-goals are features here: "No nutrition tracking. No
+  ads. No feed. One meal a day, because that is how you actually eat."
+- `LogoMark` and §12's type scale already exist; the page should look like the
+  app, not like a separate marketing site.
+- Image format: prefer `.webp` at a quality that keeps all five under a few
+  hundred KB total. `public/` is served by Netlify directly, so nothing needs
+  building.
+
+## Open questions
+
+- **How the capture script reads the demo household.** It has no members by
+  design, so there is no user to sign in as. Options:
+  1. A **local-stack-only** mechanism, the way `supabase/seed.sql`'s
+     `dev_join_seed_household` trigger already makes anonymous dev users
+     members of the seeded household — extend it (or add a sibling) to join
+     the demo household, in `seed.sql`, which never runs against the hosted
+     project. Cheapest, no production surface, and the script already runs
+     against the local stack.
+  2. Give the script a service-role session. Puts the key near a browser; no.
+  3. A production RLS carve-out. §15 rules this out.
+
+  **Option 1 is the assumption.** It keeps the demo household member-less in
+  production (P8-02's test still holds there) while letting the script in
+  locally. Confirm before building, and make sure P8-02's pgTAP test still
+  asserts zero members for the migration-created state.
+- **The demo week's date** (`P8-01-02`'s open question). If the plan screenshot
+  must read "This week", the script shifts the demo plan's `week_start` before
+  capturing and puts it back after — or the capture simply shows a dated week,
+  which is honest and simpler. Prefer the simpler one unless it looks wrong.
+- **Five screenshots, four content blocks.** §15 item 2 asks for "three or four
+  things it does"; P8-03 asks for five images. Pick four for the page and keep
+  the fifth captured — or capture only what the page uses. Decide when the page
+  is laid out.

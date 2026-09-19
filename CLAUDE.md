@@ -13,6 +13,10 @@ any code.
 - `docs/TASKS.md` is the ordered task list. Work top to bottom. Each task
   names its done condition. Tick the box in the same commit that finishes
   the task.
+- `docs/specs/` holds one spec file per piece of work, written before the
+  code. `docs/specs/README.md` is the index and `docs/specs/TEMPLATE.md` is
+  the shape. The spec says what "done" means for a task; `docs/TASKS.md` says
+  what order to do them in.
 - `docs/design/reference-dribbble.jpg` is the visual reference and
   `docs/design/mockups/*.dc.html` are the six screen mockups. Section 12 of
   the spec lists the exact colors, type, and component sizes lifted from
@@ -20,6 +24,9 @@ any code.
 
 ## Rules that are not negotiable
 
+- Every implementation, update, and bug fix gets a spec file in `docs/specs/`
+  before any code is written. Small change, short spec — but a file, not a
+  paragraph in a commit message.
 - Schema changes only through `supabase/migrations/*.sql`. Never change the
   schema in the Supabase dashboard. Regenerate `src/types/database.ts` after
   every migration.
