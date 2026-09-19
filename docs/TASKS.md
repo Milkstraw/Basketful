@@ -257,6 +257,12 @@ for each; where it is silent the change says so in its commit message.
       `docs/design/mockups/Shop.dc.html` at 390 px and `ShoppingPage.test.tsx`
       passes.
 
+- [x] **P5-04** Slower page transitions (rise 500 ms, departure 250 ms with a
+      24 ms stagger), the outgoing screen keeps its first commit deadline
+      across a second navigation, and marked items drop `will-change`. Done
+      when `PageTransition.test.tsx` covers the held deadline and
+      `e2e/motion.spec.ts` passes, including a fast double tab switch.
+
 ## Later (do not build)
 
 Bookmarklet import, breakfast / lunch / dinner slots on a day row (today a
