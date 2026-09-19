@@ -7,3 +7,5 @@ dist
 playwright-report
 test-results
 netlify/functions/lib/extract/__fixtures__
+# Claude Code keeps nested worktrees here; they are copies of the repo, not source.
+.claude

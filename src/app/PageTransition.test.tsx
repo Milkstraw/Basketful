@@ -1,7 +1,7 @@
 import { act, render, screen } from '@testing-library/react';
 import { MemoryRouter, Route, useNavigate, useSearchParams } from 'react-router';
 import { beforeEach, expect, test, vi } from 'vitest';
-import { EXIT } from './motion';
+import { ENTER, EXIT, exitDuration } from './motion';
 import { PageTransitions, TransitionStage } from './PageTransition';
 
 function Screen({ name, group = false }: { name: string; group?: boolean }) {
@@ -89,12 +89,12 @@ test('with motion on, the old screen is held until it has left', async () => {
     expect(screen.getByRole('heading').textContent).toBe('Recipes');
     expect(stage().dataset.pagePhase).toBe('out');
     expect(stage().style.getPropertyValue('--motion-dir')).toBe('-1');
-    expect(delays()).toEqual(['0ms', '20ms', '40ms', '60ms']);
+    expect(delays()).toEqual([0, 1, 2, 3].map((i) => `${i * EXIT.stagger}ms`));
 
-    await act(async () => void vi.advanceTimersByTime(EXIT.duration + 3 * EXIT.stagger));
+    await act(async () => void vi.advanceTimersByTime(exitDuration(4)));
     expect(screen.getByRole('heading').textContent).toBe('Plan');
     expect(stage().dataset.pagePhase).toBe('in');
-    expect(delays()).toEqual(['0ms', '40ms', '80ms', '120ms']);
+    expect(delays()).toEqual([0, 1, 2, 3].map((i) => `${i * ENTER.stagger}ms`));
   } finally {
     restore();
   }
@@ -174,4 +174,47 @@ test('a query-string change does not replay the entrance', async () => {
 
 beforeEach(() => {
   document.body.innerHTML = '';
+});
+
+// A second navigation while a screen is still leaving used to restart the hold
+// from zero, so tapping quickly through the tabs left the stage blank: the old
+// items had finished departing and the new screen was not mounted yet.
+test('a second navigation mid-exit keeps the first deadline', async () => {
+  const restore = enableMotion();
+  try {
+    app('/recipes');
+    const hold = exitDuration(4);
+    await act(async () => screen.getByRole('button', { name: 'To plan' }).click());
+
+    await act(async () => void vi.advanceTimersByTime(hold - 20));
+    expect(stage().dataset.pagePhase).toBe('out');
+    // Changing course this late must not buy the outgoing screen more time.
+    await act(async () => screen.getByRole('button', { name: 'To recipes' }).click());
+    expect(stage().dataset.pagePhase).toBe('out');
+
+    await act(async () => void vi.advanceTimersByTime(20));
+    expect(stage().dataset.pagePhase).toBe('in');
+    expect(screen.getByRole('heading').textContent).toBe('Recipes');
+  } finally {
+    restore();
+  }
+});
+
+test('a later navigation still gets a hold of its own', async () => {
+  const restore = enableMotion();
+  try {
+    app('/recipes');
+    const hold = exitDuration(4);
+    await act(async () => screen.getByRole('button', { name: 'To plan' }).click());
+    await act(async () => void vi.advanceTimersByTime(hold));
+    expect(stage().dataset.pagePhase).toBe('in');
+
+    await act(async () => screen.getByRole('button', { name: 'To recipes' }).click());
+    await act(async () => void vi.advanceTimersByTime(hold - 1));
+    expect(stage().dataset.pagePhase).toBe('out');
+    await act(async () => void vi.advanceTimersByTime(1));
+    expect(stage().dataset.pagePhase).toBe('in');
+  } finally {
+    restore();
+  }
 });

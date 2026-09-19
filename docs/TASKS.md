@@ -231,7 +231,40 @@ motion, so that file is the spec for this phase.
       every item at full opacity and no residual transform, and the
       reduced-motion run commits with no travel.
 
-## P5 — Session durability
+## P5 — Fixes from use
+
+Found while using the deployed app, not planned work. `PLAN.md` is the spec
+for each; where it is silent the change says so in its commit message.
+
+- [x] **P5-01** Name the three ways a Netlify function refuses a caller
+      (`no_session`, `no_household`, `misconfigured`) instead of one
+      `unauthorized`, log the refusal, refuse a `SUPABASE_SERVICE_ROLE_KEY`
+      that is not a service-role key, retry once through a session refresh
+      before giving up, and sign out locally rather than globally. Done when
+      `netlify/tests/auth.test.ts` and `src/features/recipes/importApi.test.ts`
+      pass and an import failure names its own cause.
+- [x] **P5-02** Reach the list for any week: `activeListWeekStart` sends the
+      Shop tab to next week when only next week has a list, the plan's top bar
+      opens the list for the week on screen, and the shopping screen gets the
+      plan's week chevrons. Done when `weeks.test.ts`, `PlanPage.test.tsx` and
+      `ShoppingPage.test.tsx` cover all three.
+- [x] **P5-03** Shopping screen spacing: one 20 px column for the header,
+      store tabs, quick-add and aisle stack, as the Shop mockup has it, instead
+      of margins on some children and none on others; and one empty state for
+      an empty week, not two. Done when the screen matches
+      `docs/design/mockups/Shop.dc.html` at 390 px and `ShoppingPage.test.tsx`
+      passes.
+- [x] **P5-04** Slower page transitions (rise 500 ms, departure 250 ms with a
+      24 ms stagger), the outgoing screen keeps its first commit deadline
+      across a second navigation, and marked items drop `will-change`. Done
+      when `PageTransition.test.tsx` covers the held deadline and
+      `e2e/motion.spec.ts` passes, including a fast double tab switch.
+- [x] **P5-05** Settings: the ingredient catalog opens from its own button
+      instead of standing open, so the sections below it are reachable, and is
+      not fetched until it is opened. Open, its row counts the ingredients and
+      staples it holds. Done when `CatalogSection.test.tsx` passes.
+
+## P6 — Session durability
 
 Nobody has reported being signed out yet; this phase exists because the
 current code turns any failed token refresh into a sign-in wall, which
@@ -239,32 +272,32 @@ would land at the worst moment (mid-shop, bad signal). Spec §5 promises
 "you are not logging in in the store" and that promise is not currently
 kept under a network failure.
 
-Three different causes present identically as "signed out", so P5-01
+Three different causes present identically as "signed out", so P6-01
 comes first and decides how much of the rest is needed:
 
 1. The Supabase project paused (free tier, 7 days idle) — refresh calls
    fail against a sleeping project. **P0-11 is the fix and is still
-   open**; ship it before concluding anything from P5-01's data.
+   open**; ship it before concluding anything from P6-01's data.
 2. A transient refresh failure treated as a sign-out by our own code.
 3. iOS evicting the installed app's storage. Real but rarest: a
    home-screen app has its own container and is not subject to the
    7-day script-writable cap that applies to Safari browsing.
 
-- [ ] **P5-00 (owner)** Confirm the Supabase auth settings are not
+- [ ] **P6-00 (owner)** Confirm the Supabase auth settings are not
       expiring sessions on their own: no inactivity timeout, no session
       time-box, and note the refresh-token rotation and reuse-interval
       values. Rotation plus a webview iOS froze mid-refresh is the
       classic way to consume a refresh token and never receive the
       replacement. Done when the four values are written into this task.
-- [ ] **P5-01** Report unexpected sign-outs. `onAuthStateChange`
+- [ ] **P6-01** Report unexpected sign-outs. `onAuthStateChange`
       (`src/features/auth/AuthProvider.tsx`) ignores the event name
       today; use it, and distinguish a `SIGNED_OUT` that followed our own
       `signOut()` from one that did not. Report the latter through
       `reportError` with `navigator.onLine` and whether a token was still
       in storage. Done when a hand-forced refresh failure produces one
       report and a real sign-out produces none.
-- [ ] **P5-02** Stop conflating "refresh failed" with "signed out" — worth
-      doing whatever P5-01 says, because it is a bug on its own. Cold
+- [ ] **P6-02** Stop conflating "refresh failed" with "signed out" — worth
+      doing whatever P6-01 says, because it is a bug on its own. Cold
       start renders from the stored session rather than blocking on a
       refresh that can fail (`AuthProvider`'s `getSession` `.catch`
       currently resolves to signed-out); `AuthGate` holds the last-known
@@ -273,16 +306,16 @@ comes first and decides how much of the rest is needed:
       auth rejection or a deliberate sign-out reaches `SignInPage`. Done
       when a Vitest covers both paths and the shopping screen survives
       going offline with an expired access token.
-- [ ] **P5-03** Refresh on resume. iOS freezes the webview when the app is
+- [ ] **P6-03** Refresh on resume. iOS freezes the webview when the app is
       backgrounded, so supabase-js's auto-refresh timer does not fire;
       reopening after a day races the first query against a long-expired
       token. Kick the refresh from a `visibilitychange` handler. Done when
       a backgrounded-overnight relaunch issues no failed request.
-- [ ] **P5-04** Call `navigator.storage.persist()` once on load and log
+- [ ] **P6-04** Call `navigator.storage.persist()` once on load and log
       the answer. One line, degrades to nothing where unsupported. Done
       when the granted/denied result appears in the log on an installed
       iPhone.
-- [ ] **P5-05** Return to the attempted route after re-auth. A sign-out
+- [ ] **P6-05** Return to the attempted route after re-auth. A sign-out
       mid-shop currently lands back at `/` after signing in. Capture the
       location in `AuthGate` and restore it. Done when signing in from a
       deep link ends on that screen, covered by a Vitest.

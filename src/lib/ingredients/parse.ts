@@ -1,6 +1,7 @@
 // Ingredient line parsing (spec 4.3, 6, 10). Pure: text in, rows out, shaped
 // like recipe_ingredients so the save RPC can take them as-is.
 import { parseIngredient, type Ingredient } from 'parse-ingredient';
+import { isMeasured, systemOf, type UnitSystem } from '@/lib/units';
 
 export interface ParsedLine {
   raw_text: string;
@@ -42,6 +43,59 @@ const SALT_AND_PEPPER = /^salt and (?:black )?pepper\b[,\s]*/i;
 const BULLET = /^[-*•]\s+/;
 // "For garnish: parsley" / "For serving, lime wedges" are ingredients with a note.
 const FOR_NOTE = /^(for [^,:]+)[,:]\s*(?=\S)/i;
+// "1 tsp EACH garlic powder, onion powder, oregano": one amount, several ingredients.
+const EACH = /^each(?:\s+of)?\s+/i;
+
+// WP Recipe Maker (a large share of food blogs) puts the prep in a trailing
+// parenthetical, sometimes nested: "1 onion (, finely chopped)",
+// "500 g beef (, ground (Note 2))", "Taco sauce ((optional))". Left in place the
+// parens end up glued to the name and their commas split the prep wrongly.
+function takeTrailingParen(text: string): { text: string; note: string | null } {
+  const trimmed = text.trimEnd();
+  if (!trimmed.endsWith(')')) return { text, note: null };
+  let depth = 0;
+  for (let i = trimmed.length - 1; i >= 0; i--) {
+    const c = trimmed[i];
+    if (c === ')') depth++;
+    else if (c === '(') depth--;
+    if (depth === 0) {
+      // A line that is nothing but a parenthetical has no name left; leave it.
+      const before = trimmed.slice(0, i).trim();
+      if (!before) return { text, note: null };
+      // "(, minced)": the comma belongs to the sentence the site cut it out of.
+      let note = trimmed
+        .slice(i + 1, -1)
+        .replace(/^[,\s]+/, '')
+        .trim();
+      // "((Note 2))": a note that is itself nothing but a parenthetical unwraps once.
+      // A scan finding no note there means the parens wrap the whole thing.
+      if (note.startsWith('(') && takeTrailingParen(note).note === null) {
+        note = note.slice(1, -1).trim();
+      }
+      return { text: before, note: note || null };
+    }
+  }
+  return { text, note: null };
+}
+
+// Recipe sites often give the same amount twice so the reader can take their
+// pick: "500 g / 1 lb beef" after a slash, "3 cups (360g) flour" in brackets.
+// parse-ingredient keeps the first and leaves the other in the name. Returns the
+// second amount and the name left over once it is out of the way.
+function takeAlternateAmount(description: string): { amount: Ingredient; rest: string } | null {
+  const paren = /^\(([^)]*)\)\s*/.exec(description);
+  // Reparse the line from the alternate on. parse-ingredient needs the name that
+  // follows an amount before it will place the unit ("360g" alone is quantity 360
+  // of nothing), so the bracket's contents are spliced in ahead of that name.
+  const text = description.startsWith('/')
+    ? description.slice(1)
+    : paren
+      ? `${paren[1]!.trim()} ${description.slice(paren[0].length)}`
+      : null;
+  if (text === null) return null;
+  const amount = one(text);
+  return amount?.quantity != null ? { amount, rest: amount.description } : null;
+}
 
 // parse-ingredient calls any line starting with "For " a header, which would
 // silently drop "For serving, lime wedges". A header ends with ":" or is a
@@ -71,12 +125,16 @@ function splitDescription(description: string) {
 }
 
 /** Parses one line. Returns [] for a section header, two rows for "salt and pepper". */
-export function parseIngredientLine(line: string): ParsedLine[] {
+export function parseIngredientLine(line: string, system: UnitSystem = 'us'): ParsedLine[] {
   const raw = line.trim();
   let text = raw.replace(BULLET, '');
   if (!text) return [];
 
   if (isHeader(text)) return [];
+
+  const trailing = takeTrailingParen(text);
+  text = trailing.text;
+  const parenNote = trailing.note;
 
   let forNote: string | null = null;
   const forMatch = FOR_NOTE.exec(text);
@@ -94,10 +152,15 @@ export function parseIngredientLine(line: string): ParsedLine[] {
     optional = true;
     text = text.replace(OPTIONAL_PAREN, '');
   }
+  const isOptionalNote = parenNote !== null && /^optional$/i.test(parenNote);
+  if (isOptionalNote) optional = true;
 
   const saltAndPepper = SALT_AND_PEPPER.exec(text);
   if (saltAndPepper) {
-    const prep = text.slice(saltAndPepper[0].length).trim() || null;
+    const prep =
+      [text.slice(saltAndPepper[0].length).trim(), isOptionalNote ? '' : (parenNote ?? '')]
+        .filter(Boolean)
+        .join(', ') || null;
     return ['salt', 'pepper'].map((name) => ({
       raw_text: raw,
       quantity: null,
@@ -119,13 +182,15 @@ export function parseIngredientLine(line: string): ParsedLine[] {
 
   const ing = one(text);
   if (!ing) return [];
+  let quantity = ing.quantity;
+  let quantityMax = ing.quantity2;
   let unit = unitOf(ing);
   let description = ing.description;
   const notes: string[] = [];
 
   // "1 (14 oz) can black beans": the size goes to the note, the unit after it counts.
   const paren = /^\(([^)]*)\)\s*/.exec(description);
-  if (paren && ing.quantity !== null && !unit) {
+  if (paren && quantity !== null && !unit) {
     notes.push(paren[1]!.trim());
     const after = one(`1 ${description.slice(paren[0].length)}`);
     if (after && unitOf(after)) {
@@ -135,8 +200,42 @@ export function parseIngredientLine(line: string): ParsedLine[] {
       description = description.slice(paren[0].length);
     }
   }
+  // Given the amount in both systems, keep the one the user reads in (spec 4.7).
+  // The site's own pairing beats converting: "500 g / 1 lb" is the author's
+  // shopping number, where converting 500 g ourselves would render 1.1 lb.
+  const alternate = quantity !== null && isMeasured(unit) ? takeAlternateAmount(description) : null;
+  const altUnit = alternate && unitOf(alternate.amount);
+  // Two measured units in different systems is the same amount said twice. A
+  // bracket holding anything else ("(2 packets)", "(Note 2)") is left alone.
+  if (alternate && isMeasured(altUnit) && systemOf(altUnit) !== systemOf(unit)) {
+    if (systemOf(altUnit) === system) {
+      quantity = alternate.amount.quantity;
+      quantityMax = alternate.amount.quantity2;
+      unit = altUnit;
+    }
+    // Either way the amount we did not take is a duplicate, not part of the name.
+    description = alternate.rest;
+  }
+
   if (ing.unitOfMeasureID && SIZE_WORDS.has(ing.unitOfMeasureID)) {
     description = `${ing.unitOfMeasure} ${description}`;
+  }
+
+  if (EACH.test(description)) {
+    const shared = {
+      raw_text: raw,
+      quantity,
+      quantity_max: quantityMax,
+      unit,
+      prep_note: isOptionalNote ? null : parenNote,
+      is_optional: optional,
+    };
+    const names = description
+      .replace(EACH, '')
+      .split(/,|\band\b/)
+      .map((n) => n.trim())
+      .filter(Boolean);
+    if (names.length) return names.map((name) => ({ ...shared, name }));
   }
 
   // "to taste" at the end of the description is prep, not name.
@@ -146,13 +245,14 @@ export function parseIngredientLine(line: string): ParsedLine[] {
   const split = splitDescription(description);
   if (partOf) notes.unshift(partOf);
   if (split.prep) notes.push(split.prep);
+  if (parenNote && !isOptionalNote) notes.push(parenNote);
   if (forNote) notes.push(forNote);
 
   return [
     {
       raw_text: raw,
-      quantity: ing.quantity,
-      quantity_max: ing.quantity2,
+      quantity,
+      quantity_max: quantityMax,
       unit,
       name: split.name || raw,
       prep_note: notes.length ? notes.join(', ') : null,
@@ -162,7 +262,10 @@ export function parseIngredientLine(line: string): ParsedLine[] {
 }
 
 /** Parses a textarea or an import's ingredient list. Header lines set the section. */
-export function parseIngredients(input: string | string[]): ParsedIngredient[] {
+export function parseIngredients(
+  input: string | string[],
+  system: UnitSystem = 'us',
+): ParsedIngredient[] {
   const lines = Array.isArray(input) ? input : input.split(/\r?\n/);
   const out: ParsedIngredient[] = [];
   let section: string | null = null;
@@ -173,7 +276,7 @@ export function parseIngredients(input: string | string[]): ParsedIngredient[] {
       section = text.replace(/:\s*$/, '').trim() || null;
       continue;
     }
-    for (const parsed of parseIngredientLine(line)) {
+    for (const parsed of parseIngredientLine(line, system)) {
       out.push({ ...parsed, position: out.length, section });
     }
   }

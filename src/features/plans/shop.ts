@@ -1,7 +1,6 @@
 // Shopping mode view logic (spec 4.8). Pure: the plan's items and a store's
 // aisle order in, what a store tab shows out.
-import { systemOf } from '@/lib/ingredients/merge';
-import { formatQuantity, isMeasured, type UnitSystem } from '@/lib/units';
+import { formatQuantity, isMeasured, systemOf, type UnitSystem } from '@/lib/units';
 
 export interface ItemSource {
   recipe_id: string;

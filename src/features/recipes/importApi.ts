@@ -23,16 +23,33 @@ export class FunctionError extends Error {
   }
 }
 
-/** POST JSON to a Netlify function with the signed-in user's JWT. */
-export async function postFunction(name: string, body: unknown): Promise<Response> {
-  const { data } = await supabase.auth.getSession();
-  const token = data.session?.access_token;
-  if (!token) throw new FunctionError(401, 'unauthorized');
-  const res = await fetch(`/.netlify/functions/${name}`, {
+const call = (name: string, token: string, body: unknown) =>
+  fetch(`/.netlify/functions/${name}`, {
     method: 'POST',
     headers: { authorization: `Bearer ${token}`, 'content-type': 'application/json' },
     body: JSON.stringify(body),
   });
+
+/**
+ * POST JSON to a Netlify function with the signed-in user's JWT.
+ *
+ * A token whose session is gone server-side still passes PostgREST, which
+ * checks only the signature, so the app keeps working while every function
+ * call is refused (`no_session`). One refresh tells the two apart: it succeeds
+ * for a live session and the call is retried, and when it fails the session
+ * really is over, so the app signs out rather than telling a signed-in-looking
+ * reader to sign in again.
+ */
+export async function postFunction(name: string, body: unknown): Promise<Response> {
+  const { data } = await supabase.auth.getSession();
+  const token = data.session?.access_token;
+  if (!token) throw new FunctionError(401, 'no_session');
+  let res = await call(name, token, body);
+  if (res.status === 401) {
+    const refreshed = (await supabase.auth.refreshSession()).data.session?.access_token;
+    if (refreshed) res = await call(name, refreshed, body);
+    else await supabase.auth.signOut({ scope: 'local' });
+  }
   if (!res.ok) {
     const detail = (await res.json().catch(() => ({}))) as { error?: string; status?: number };
     throw new FunctionError(res.status, detail.error ?? 'unknown', detail.status);
@@ -72,8 +89,13 @@ export function importErrorMessage(error: unknown): string {
       return error.siteStatus === 403 || error.siteStatus === 401
         ? 'The site refused the request. Add this recipe by hand.'
         : `The site answered with an error${error.siteStatus ? ` (${error.siteStatus})` : ''}.`;
+    case 'no_session':
     case 'unauthorized':
       return 'Your session expired. Sign in again.';
+    case 'no_household':
+      return 'Your account is not in a household yet, so it cannot import recipes.';
+    case 'misconfigured':
+      return 'The import service is not set up. Its Supabase keys need checking.';
     default:
       return 'The import failed. Try again or add the recipe by hand.';
   }

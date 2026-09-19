@@ -6,7 +6,12 @@ const RECIPE = '6f399218-bba5-49b2-a8b0-328fbbaba1e4';
 
 function handler(overrides: Partial<Deps> = {}) {
   const deps: Deps = {
-    getUserId: async (jwt) => (jwt === 'good' ? 'user-1' : null),
+    authenticate: async (jwt) =>
+      jwt === 'good'
+        ? { userId: 'user-1' }
+        : jwt === 'no-household'
+          ? { failure: 'no_household' }
+          : { failure: 'no_session' },
     canEdit: vi.fn(
       async (userId: string, recipeId: string) => userId === 'user-1' && recipeId === RECIPE,
     ),

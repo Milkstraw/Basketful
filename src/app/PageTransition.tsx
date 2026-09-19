@@ -63,6 +63,8 @@ export function PageTransitions({ children }: { children: ReactNode }) {
   const [outgoing, setOutgoing] = useState<Outgoing | null>(null);
   const previous = useRef(location);
   const itemCount = useRef(0);
+  /** When the screen now leaving is due to be committed. 0 when nothing is. */
+  const deadline = useRef(0);
   const report = useCallback((count: number) => {
     itemCount.current = count;
   }, []);
@@ -82,6 +84,7 @@ export function PageTransitions({ children }: { children: ReactNode }) {
       !isShellRoute(location.pathname) ||
       !motionEnabled()
     ) {
+      deadline.current = 0;
       setOutgoing(null);
       return;
     }
@@ -91,7 +94,16 @@ export function PageTransitions({ children }: { children: ReactNode }) {
       const held = current?.location ?? from;
       return { location: held, direction: transitionDirection(held.pathname, location.pathname) };
     });
-    const timer = setTimeout(() => setOutgoing(null), exitDuration(itemCount.current));
+    // The screen already leaving keeps its original deadline. This effect
+    // re-runs on every navigation and its cleanup kills the pending timer, so
+    // starting a fresh full-length hold here meant a second tap pushed the
+    // commit out by another exit: the outgoing items had finished departing,
+    // the incoming screen was not mounted, and fast tab presses left the stage
+    // blank with the entrance spent by the time it arrived.
+    const now = Date.now();
+    deadline.current = Math.max(now, deadline.current || 0);
+    if (deadline.current <= now) deadline.current = now + exitDuration(itemCount.current);
+    const timer = setTimeout(() => setOutgoing(null), deadline.current - now);
     return () => clearTimeout(timer);
   }, [location, navigationType]);
 

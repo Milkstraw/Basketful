@@ -152,6 +152,187 @@ describe('more quirks', () => {
   });
 });
 
+// WP Recipe Maker output, as recipetineats.com and minimalistbaker.com write it.
+describe('trailing parentheticals', () => {
+  test('the prep is lifted out, leading comma and all', () => {
+    expect(parseIngredientLine('1  onion (, finely chopped)')[0]).toMatchObject({
+      quantity: 1,
+      name: 'onion',
+      prep_note: 'finely chopped',
+    });
+    expect(parseIngredientLine('2 cups flour (sifted)')[0]).toMatchObject({
+      unit: 'cup',
+      name: 'flour',
+      prep_note: 'sifted',
+    });
+  });
+
+  test('a note that is only a parenthetical unwraps once', () => {
+    expect(parseIngredientLine('Shredded cheese ((Note 3))')[0]).toMatchObject({
+      name: 'Shredded cheese',
+      prep_note: 'Note 3',
+    });
+    expect(parseIngredientLine('Taco sauce ((optional))')[0]).toMatchObject({
+      name: 'Taco sauce',
+      prep_note: null,
+      is_optional: true,
+    });
+  });
+
+  test('a genuinely nested parenthetical is kept whole', () => {
+    expect(
+      parseIngredientLine('2 cloves garlic (minced (or sub 2 Tbsp garlic-infused oil*))')[0],
+    ).toMatchObject({
+      unit: 'clove',
+      name: 'garlic',
+      prep_note: 'minced (or sub 2 Tbsp garlic-infused oil*)',
+    });
+  });
+
+  test('commas inside the parenthetical do not split the prep', () => {
+    expect(
+      parseIngredientLine('1/4 tsp cayenne pepper ((adjust spiciness to taste, can skip))')[0],
+    ).toMatchObject({
+      quantity: 0.25,
+      unit: 'tsp',
+      name: 'cayenne pepper',
+      prep_note: 'adjust spiciness to taste, can skip',
+    });
+  });
+
+  test('a line that is nothing but a parenthetical keeps its text', () => {
+    expect(parseIngredientLine('(Note 1)')[0]).toMatchObject({ name: '(Note 1)' });
+  });
+
+  test('salt and pepper still splits, and keeps the parenthetical', () => {
+    expect(
+      parseIngredientLine('Salt and pepper (, to taste)').map((l) => [l.name, l.prep_note]),
+    ).toEqual([
+      ['salt', 'to taste'],
+      ['pepper', 'to taste'],
+    ]);
+  });
+});
+
+describe('dual metric and imperial amounts', () => {
+  test("the amount in the reader's system wins, the other leaves the name", () => {
+    const beef = '500 g / 1 lb   beef (, ground / mince (Note 2))';
+    expect(parseIngredientLine(beef, 'us')[0]).toMatchObject({
+      quantity: 1,
+      unit: 'lb',
+      name: 'beef',
+      prep_note: 'ground / mince (Note 2)',
+    });
+    expect(parseIngredientLine(beef, 'metric')[0]).toMatchObject({
+      quantity: 500,
+      unit: 'g',
+      name: 'beef',
+    });
+  });
+
+  test('either order, and US when no system is given', () => {
+    expect(parseIngredientLine('1/4 cup / 65ml  water', 'us')[0]).toMatchObject({
+      quantity: 0.25,
+      unit: 'cup',
+      name: 'water',
+    });
+    expect(parseIngredientLine('1/4 cup / 65ml  water', 'metric')[0]).toMatchObject({
+      quantity: 65,
+      unit: 'ml',
+      name: 'water',
+    });
+    // Spec section 11: US by default, matching user_settings.unit_system.
+    expect(parseIngredientLine('1 lb / 500 g beef')[0]).toMatchObject({ quantity: 1, unit: 'lb' });
+    expect(parseIngredientLine('1 lb / 500 g beef', 'metric')[0]).toMatchObject({
+      quantity: 500,
+      unit: 'g',
+    });
+  });
+
+  test('a bracketed alternate counts too, and never stays in the name', () => {
+    const flour = '3 cups (360g) King Arthur Unbleached All-Purpose Flour';
+    expect(parseIngredientLine(flour, 'us')[0]).toMatchObject({
+      quantity: 3,
+      unit: 'cup',
+      name: 'King Arthur Unbleached All-Purpose Flour',
+    });
+    expect(parseIngredientLine(flour, 'metric')[0]).toMatchObject({
+      quantity: 360,
+      unit: 'g',
+      name: 'King Arthur Unbleached All-Purpose Flour',
+    });
+    expect(parseIngredientLine('1 tbsp (15 ml) vanilla', 'metric')[0]).toMatchObject({
+      quantity: 15,
+      unit: 'ml',
+      name: 'vanilla',
+    });
+  });
+
+  test('a bracketed package size is not an alternate amount', () => {
+    // Spec section 10: the size is a note and "can" is the unit, in either system.
+    for (const system of ['us', 'metric'] as const) {
+      expect(parseIngredientLine('1 (14 oz) can black beans, drained', system)[0]).toMatchObject({
+        quantity: 1,
+        unit: 'can',
+        name: 'black beans',
+      });
+    }
+  });
+
+  test('one amount alone is left as written, for display to convert', () => {
+    // Spec 4.7: nothing to choose between, so the stored unit does not change.
+    expect(parseIngredientLine('2 cups flour', 'metric')[0]).toMatchObject({
+      quantity: 2,
+      unit: 'cup',
+    });
+    expect(parseIngredientLine('500 g beef', 'us')[0]).toMatchObject({ quantity: 500, unit: 'g' });
+  });
+
+  test('a slash inside a name is left alone', () => {
+    expect(parseIngredientLine('1/2  red or white onion (, chopped)')[0]).toMatchObject({
+      quantity: 0.5,
+      name: 'red or white onion',
+      prep_note: 'chopped',
+    });
+    expect(parseIngredientLine('2 tbsp coriander/cilantro')[0]).toMatchObject({
+      unit: 'tbsp',
+      name: 'coriander/cilantro',
+    });
+  });
+});
+
+describe('EACH shares one amount across several ingredients', () => {
+  test('one row per name, same quantity and unit', () => {
+    expect(
+      parseIngredientLine('1 tsp EACH garlic powder, onion powder, dried oregano').map((l) => [
+        l.quantity,
+        l.unit,
+        l.name,
+      ]),
+    ).toEqual([
+      [1, 'tsp', 'garlic powder'],
+      [1, 'tsp', 'onion powder'],
+      [1, 'tsp', 'dried oregano'],
+    ]);
+    expect(parseIngredientLine('2 tsp EACH cumin powder, paprika')).toHaveLength(2);
+  });
+
+  test('"each" with one name is just that ingredient', () => {
+    expect(parseIngredientLine('1 tsp each cumin')).toHaveLength(1);
+    expect(parseIngredientLine('1 tsp each cumin')[0]).toMatchObject({
+      unit: 'tsp',
+      name: 'cumin',
+    });
+  });
+
+  test('"each of a and b" splits on the conjunction too', () => {
+    expect(parseIngredientLine('1 tsp each of salt and pepper').map((l) => l.name)).toEqual([
+      'salt',
+      'pepper',
+    ]);
+  });
+});
+
 describe('parseIngredients', () => {
   test('headers set the section for the lines after them, positions are 0..n', () => {
     const text = `2 cups flour

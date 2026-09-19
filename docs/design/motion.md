@@ -37,17 +37,26 @@ is a single edit.
 | Token | Value | Controls |
 |---|---|---|
 | `--motion-enter-dist` | `28px` | how far below its resting spot an item starts |
-| `--motion-enter-dur` | `400ms` | one item's rise |
-| `--motion-enter-stagger` | `40ms` | gap between items, capped at 8 steps |
+| `--motion-enter-dur` | `500ms` | one item's rise |
+| `ENTER.stagger` | `40ms` | gap between items, capped at 8 steps |
 | `--motion-enter-ease` | `cubic-bezier(0.16, 1, 0.3, 1)` | fast out, long settle |
 | `--motion-exit-dist` | `60vw` | how far sideways before an item is gone |
-| `--motion-exit-dur` | `200ms` | one item's departure |
-| `--motion-exit-stagger` | `20ms` | gap between items, capped at 5 steps |
+| `--motion-exit-dur` | `250ms` | one item's departure |
+| `EXIT.stagger` | `24ms` | gap between items, capped at 5 steps |
 | `--motion-exit-ease` | `cubic-bezier(0.32, 0, 0.67, 0)` | slow start, accelerating away |
 
-A tab switch therefore runs 280 ms of exit, then the commit, then an
-entrance whose last item lands at 960 ms. The screen reads as full well
+A tab switch therefore runs 370 ms of exit, then the commit, then an
+entrance whose last item lands at 820 ms. The screen reads as full well
 before that; only the tail of a long list is still arriving.
+
+The two staggers are not CSS variables: they live in `src/app/motion.ts`,
+which needs them in milliseconds to work out how long to hold a leaving
+screen. The table lists them here because retuning the feel means touching
+all six numbers, wherever each one lives.
+
+**P5-04 retuned this.** The rise was 400 ms and the departure 200 ms with a
+20 ms stagger; each item now moves slower while the tail of a long list
+arrives sooner. Nothing travels further — only the distances' timing changed.
 
 The caps matter: without them a 30-row shopping list would take 1.2 s just
 to stagger. Items past the cap share the last delay and arrive together.
@@ -87,6 +96,16 @@ the timing.
   160 ms cross-fade and commits the route immediately. Nothing travels.
 - The outgoing screen gets `pointer-events: none` the moment it starts to
   leave, so a double tap cannot queue a second navigation.
+- A navigation arriving while a screen is still leaving re-aims that screen
+  but keeps its original commit deadline (P5-04). The effect re-runs per
+  navigation and its cleanup cancels the pending timer, so a fresh
+  full-length hold meant each extra tap pushed the commit out by another
+  exit: the items had finished departing, the next screen was not mounted,
+  and quick tab presses left the stage blank with the entrance spent by the
+  time it arrived.
+- Marked items carry no `will-change` (P5-04). The mark stays for as long as
+  the item is on screen, so the hint never expired and a long list held a
+  promoted layer per row, which costs more frames than it saves.
 - Motion is **off** when `window.matchMedia` is missing, when it reports
   reduce, or where the Web Animations API is absent. jsdom has neither, so the
   route commits in the same tick and the suite went from 663 to 668 passing
