@@ -225,6 +225,8 @@ test('an empty list offers a way back to the plan', () => {
   state.items = [];
   renderAt('/plan/2026-09-13/shop?store=winco');
   expect(screen.getByText('Nothing to buy yet. Generate a list from the plan.')).toBeTruthy();
+  // Once, not once for the week and again for the open store tab.
+  expect(screen.queryByText(/Nothing on the list for/)).toBeNull();
   fireEvent.click(screen.getByRole('button', { name: 'Go to the plan' }));
   expect(screen.getAllByTestId('where').at(-1)!.textContent).toBe('/plan/2026-09-13');
 });

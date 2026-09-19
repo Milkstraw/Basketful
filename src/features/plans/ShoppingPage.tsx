@@ -508,6 +508,7 @@ export function ShoppingPage() {
 
   const allItems = items.data ?? [];
   const totalRemaining = allItems.filter((i) => !i.is_checked && !i.is_skipped).length;
+  const listEmpty = !allItems.length && !items.isError;
   const sourcesHref = (item: ShopItem) =>
     item.sources.length ? `/plan/${week}/shop/item/${item.id}` : null;
 
@@ -544,117 +545,146 @@ export function ShoppingPage() {
         }
       />
 
-      <div className="my-5 flex flex-col gap-2">
-        <p className="text-eyebrow text-muted">Shopping · {weekRangeLabel(week)}</p>
-        <h1 className="text-heading">
-          {totalRemaining} {totalRemaining === 1 ? 'thing' : 'things'}{' '}
-          <b className="font-bold">to buy</b>
-        </h1>
-      </div>
-
-      {items.isError && (
-        <div
-          role="alert"
-          className="mb-4 flex items-center justify-between gap-3 rounded-card bg-surface p-4 text-row"
-        >
-          The list could not be loaded.
-          <Button size="sm" variant="surface" onClick={() => items.refetch()}>
-            Retry
-          </Button>
+      {/*
+        Spec 12 / the Shop mockup: one column, 20 px between the header, the
+        store tabs, the quick-add and the aisle stack. These used to be loose
+        siblings with margins on some and nothing on others, so the tab row sat
+        flush against the card above it. `data-motion-group` keeps them seven
+        things rising rather than one block (P4-03).
+      */}
+      <div className="flex flex-col gap-5" data-motion-group>
+        <div className="flex flex-col gap-2">
+          <p className="text-eyebrow text-muted">Shopping · {weekRangeLabel(week)}</p>
+          <h1 className="text-heading">
+            {totalRemaining} {totalRemaining === 1 ? 'thing' : 'things'}{' '}
+            <b className="font-bold">to buy</b>
+          </h1>
         </div>
-      )}
 
-      {!allItems.length && !items.isError && (
-        <EmptyState
-          icon={<ShoppingBasket />}
-          action={
-            <Button variant="surface" onClick={() => navigate(`/plan/${week}`)}>
-              Go to the plan
+        {items.isError && (
+          <div
+            role="alert"
+            className="flex items-center justify-between gap-3 rounded-card bg-surface p-4 text-row"
+          >
+            The list could not be loaded.
+            <Button size="sm" variant="surface" onClick={() => items.refetch()}>
+              Retry
             </Button>
-          }
-        >
-          Nothing to buy yet. Generate a list from the plan.
-        </EmptyState>
-      )}
+          </div>
+        )}
 
-      {!!storeList.length && (
-        <div className="flex gap-2 overflow-x-auto pb-1">
-          {storeList.map((s) => {
-            const counts = storeCounts(allItems, s.id);
-            return (
-              <button
-                key={s.id}
-                type="button"
-                aria-pressed={s.id === selected?.id}
-                onClick={() => setSearchParams({ store: s.id })}
-                className={cn(
-                  'flex shrink-0 items-center gap-2 rounded-[22px] px-4 py-2.5 text-[14px] font-semibold whitespace-nowrap',
-                  s.id === selected?.id ? 'bg-ink text-surface' : 'bg-surface text-ink',
-                )}
-              >
-                {s.name}
-                <span
-                  className={cn('font-medium', s.id === selected?.id ? 'opacity-60' : 'text-muted')}
+        {!!storeList.length && (
+          <div className="flex gap-2 overflow-x-auto pb-1">
+            {storeList.map((s) => {
+              const counts = storeCounts(allItems, s.id);
+              return (
+                <button
+                  key={s.id}
+                  type="button"
+                  aria-pressed={s.id === selected?.id}
+                  onClick={() => setSearchParams({ store: s.id })}
+                  className={cn(
+                    'flex shrink-0 items-center gap-2 rounded-[22px] px-4 py-2.5 text-[14px] font-semibold whitespace-nowrap',
+                    s.id === selected?.id ? 'bg-ink text-surface' : 'bg-surface text-ink',
+                  )}
                 >
-                  {counts.remaining} of {counts.total}
-                </span>
-              </button>
-            );
-          })}
-        </div>
-      )}
-
-      {selected && (
-        <div className="mt-3 flex flex-col gap-3" data-motion-group>
-          <QuickAdd store={selected} planId={planId!} />
-
-          {!storeCounts(allItems, selected.id).total ? (
-            <EmptyState icon={<ShoppingBasket />}>
-              Nothing on the list for {selected.name} yet.
-            </EmptyState>
-          ) : (
-            <>
-              <StaplesSummary
-                items={allItems}
-                storeId={selected.id}
-                planId={planId!}
-                open={staplesOpen}
-                onToggle={() => setStaplesOpen((o) => !o)}
-                onOpenSheet={setEditing}
-                sourcesHref={sourcesHref}
-                system={system}
-              />
-              <div className="flex flex-col gap-3 pb-6" data-motion-group>
-                {aisleGroups(allItems, selected.id, selected.aisle_order).map((group) => (
-                  <div
-                    key={group.category}
+                  {s.name}
+                  <span
                     className={cn(
-                      'flex flex-col gap-1 rounded-card px-4.5 pt-4 pb-1.5',
-                      group.tint,
+                      'font-medium',
+                      s.id === selected?.id ? 'opacity-60' : 'text-muted',
                     )}
                   >
-                    <p className="pb-1 text-[13px] font-semibold tracking-[0.6px] text-ink/60 uppercase">
-                      {group.category}
-                    </p>
-                    <div className="flex flex-col divide-y divide-ink/8">
-                      {group.items.map((item) => (
-                        <ItemRow
-                          key={item.id}
-                          item={item}
-                          planId={planId!}
-                          onOpenSheet={() => setEditing(item)}
-                          sourcesHref={sourcesHref(item)}
-                          system={system}
-                        />
-                      ))}
+                    {counts.remaining} of {counts.total}
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+        )}
+
+        {selected && (
+          <div className="flex flex-col gap-3" data-motion-group>
+            <QuickAdd store={selected} planId={planId!} />
+
+            {/*
+            A week with no list at all said so twice: once for the week and
+            once for the open store. The week's own empty state is the one that
+            says what to do about it.
+          */}
+            {listEmpty ? (
+              <EmptyState
+                icon={<ShoppingBasket />}
+                action={
+                  <Button variant="surface" onClick={() => navigate(`/plan/${week}`)}>
+                    Go to the plan
+                  </Button>
+                }
+              >
+                Nothing to buy yet. Generate a list from the plan.
+              </EmptyState>
+            ) : !storeCounts(allItems, selected.id).total ? (
+              <EmptyState icon={<ShoppingBasket />}>
+                Nothing on the list for {selected.name} yet.
+              </EmptyState>
+            ) : (
+              <>
+                <StaplesSummary
+                  items={allItems}
+                  storeId={selected.id}
+                  planId={planId!}
+                  open={staplesOpen}
+                  onToggle={() => setStaplesOpen((o) => !o)}
+                  onOpenSheet={setEditing}
+                  sourcesHref={sourcesHref}
+                  system={system}
+                />
+                <div className="flex flex-col gap-3 pb-6" data-motion-group>
+                  {aisleGroups(allItems, selected.id, selected.aisle_order).map((group) => (
+                    <div
+                      key={group.category}
+                      className={cn(
+                        'flex flex-col gap-1 rounded-card px-4.5 pt-4 pb-1.5',
+                        group.tint,
+                      )}
+                    >
+                      <p className="pb-1 text-[13px] font-semibold tracking-[0.6px] text-ink/60 uppercase">
+                        {group.category}
+                      </p>
+                      <div className="flex flex-col divide-y divide-ink/8">
+                        {group.items.map((item) => (
+                          <ItemRow
+                            key={item.id}
+                            item={item}
+                            planId={planId!}
+                            onOpenSheet={() => setEditing(item)}
+                            sourcesHref={sourcesHref(item)}
+                            system={system}
+                          />
+                        ))}
+                      </div>
                     </div>
-                  </div>
-                ))}
-              </div>
-            </>
-          )}
-        </div>
-      )}
+                  ))}
+                </div>
+              </>
+            )}
+          </div>
+        )}
+
+        {/* No stores configured at all: the week's empty state still has to land. */}
+        {!selected && listEmpty && (
+          <EmptyState
+            icon={<ShoppingBasket />}
+            action={
+              <Button variant="surface" onClick={() => navigate(`/plan/${week}`)}>
+                Go to the plan
+              </Button>
+            }
+          >
+            Nothing to buy yet. Generate a list from the plan.
+          </EmptyState>
+        )}
+      </div>
 
       <ItemSheet
         key={editing?.id}
