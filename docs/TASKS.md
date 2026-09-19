@@ -243,20 +243,17 @@ for each; where it is silent the change says so in its commit message.
       before giving up, and sign out locally rather than globally. Done when
       `netlify/tests/auth.test.ts` and `src/features/recipes/importApi.test.ts`
       pass and an import failure names its own cause.
-
 - [x] **P5-02** Reach the list for any week: `activeListWeekStart` sends the
       Shop tab to next week when only next week has a list, the plan's top bar
       opens the list for the week on screen, and the shopping screen gets the
       plan's week chevrons. Done when `weeks.test.ts`, `PlanPage.test.tsx` and
       `ShoppingPage.test.tsx` cover all three.
-
 - [x] **P5-03** Shopping screen spacing: one 20 px column for the header,
       store tabs, quick-add and aisle stack, as the Shop mockup has it, instead
       of margins on some children and none on others; and one empty state for
       an empty week, not two. Done when the screen matches
       `docs/design/mockups/Shop.dc.html` at 390 px and `ShoppingPage.test.tsx`
       passes.
-
 - [x] **P5-04** Slower page transitions (rise 500 ms, departure 250 ms with a
       24 ms stagger), the outgoing screen keeps its first commit deadline
       across a second navigation, and marked items drop `will-change`. Done
