@@ -263,6 +263,50 @@ for each; where it is silent the change says so in its commit message.
       instead of standing open, so the sections below it are reachable, and is
       not fetched until it is opened. Open, its row counts the ingredients and
       staples it holds. Done when `CatalogSection.test.tsx` passes.
+- [x] **P5-06** A dropped realtime channel stopped being silent. `subscribe()`
+      was called without its status callback, so a websocket that died while
+      `navigator.onLine` stayed true left the shopping list looking synced
+      while the other phone ticked items off; nothing refetched until the app
+      was backgrounded or the network came back. Every rejoin now refetches,
+      and the items query polls while the channel is down. Done when
+      `shopApi.test.tsx` covers a rejoin refetching, each failure status
+      reporting the sync as down, and a rejoin mid-tap not overwriting the
+      optimistic value.
+- [ ] **P5-07** The day row's "+" gets its own screen (spec 4.5a) at
+      `/plan/:weekStart/add/:day`, outside `AppShell` so the nav pill goes, the
+      way `/recipes/:id/cook` already is. "Add to Mon 21" from `dayLabel`, an X
+      back to the plan, the library's search and filter with their state in the
+      URL, and a tap on a card adds the recipe with an "Added to Mon 21" toast
+      carrying Undo. An icon on the card opens the recipe instead, carrying the
+      day so its own button finishes. A day's add closes the screen; an
+      Unscheduled add leaves it open. The old `?pick=` mode of `LibraryPage`
+      goes, along with the picker heading and card link it needed. Done when
+      `AddRecipePage.test.tsx` covers add-on-tap, Undo, the icon route, the two
+      close behaviours and a filtered search, `PlanPage.test.tsx` still passes,
+      and `e2e/recipes.spec.ts` adds a recipe to a day in three taps.
+- [ ] **P5-08** The primary action moves out from under the fold (spec 4.3).
+      `RecipeForm` grows a bar stuck to the top of the form holding the primary
+      action, so an import that needs no edits saves in one tap: one action
+      lives there only, several keep the primary on top and the full row at the
+      bottom. Recipe detail's "Add to this week" does the same when it was
+      reached from the add screen. Top-anchored, not bottom, because the pill
+      nav owns the bottom (spec 12). Done when `RecipeForm.test.tsx` covers the
+      one-action and multi-action layouts, `ImportRecipePage.test.tsx` saves
+      without scrolling, `EditRecipePage.test.tsx` still picks the right action
+      per button, and the bar clears 48 px with a keyboard open at 390 px.
+- [ ] **P5-09** A failed save names its reason and marks the field (spec 4.3).
+      `Field` takes an error message and sets `aria-invalid`, which already
+      draws the `danger` ring, and `IngredientPreview` marks the offending row.
+      Submit validates first, stops, and scrolls the first bad field into view.
+      Quantity and unit are explicitly **not** required: both columns are
+      nullable and "Salt" is a real line. Server errors stop collapsing into
+      "Could not save the recipe. Try again." — the RPC's SQLSTATEs each get a
+      sentence, the way `STALE_SAVE` already does, and an unmapped error shows
+      its own message. Done when a test covers a blocked submit marking the
+      right field, a quantity-less row saving, and each mapped SQLSTATE
+      producing its own message. Needs the failing input first: nothing in the
+      schema or the RPC requires a quantity, so the reported trigger is not the
+      cause and reproducing it is part of the task.
 
 ## P6 — Session durability
 

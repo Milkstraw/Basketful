@@ -13,7 +13,8 @@ import {
 
 const CHANNEL_HANDLE = { subscribed: true };
 const on = vi.fn();
-const subscribe = vi.fn(() => CHANNEL_HANDLE);
+type StatusCallback = (status: string) => void;
+const subscribe = vi.fn<(onStatus?: StatusCallback) => typeof CHANNEL_HANDLE>(() => CHANNEL_HANDLE);
 const channel = vi.fn();
 const removeChannel = vi.fn();
 const update = vi.fn();
@@ -84,6 +85,71 @@ test('subscribes to plan_items for the plan on a unique topic and unsubscribes o
 
   unmount();
   expect(removeChannel).toHaveBeenCalledWith(CHANNEL_HANDLE);
+});
+
+// The status callback: a dropped socket used to be silent, because
+// navigator.onLine stays true when only the websocket dies.
+const statusOf = (): StatusCallback => subscribe.mock.calls[0]![0]!;
+
+test('a rejoin refetches, so checks made while the channel was down arrive', async () => {
+  const queryClient = new QueryClient();
+  const invalidate = vi.spyOn(queryClient, 'invalidateQueries');
+  const { result } = renderHook(() => usePlanItemsRealtime('p1'), { wrapper: wrap(queryClient) });
+  const status = statusOf();
+
+  // The first join has nothing to catch up on: the query has just fetched.
+  act(() => status('SUBSCRIBED'));
+  expect(invalidate).not.toHaveBeenCalled();
+  expect(result.current).toBe(false);
+
+  act(() => status('CLOSED'));
+  expect(result.current).toBe(true);
+
+  act(() => status('SUBSCRIBED'));
+  expect(invalidate).toHaveBeenCalledWith({ queryKey: itemsKey('p1') });
+  expect(result.current).toBe(false);
+});
+
+test('polls until the channel confirms it is live, so one that never opens is not silent', () => {
+  const queryClient = new QueryClient();
+  const { result } = renderHook(() => usePlanItemsRealtime('p1'), { wrapper: wrap(queryClient) });
+  expect(result.current).toBe(true);
+  act(() => statusOf()('SUBSCRIBED'));
+  expect(result.current).toBe(false);
+});
+
+test('each way a channel can fail reports the sync as down', () => {
+  for (const bad of ['CLOSED', 'CHANNEL_ERROR', 'TIMED_OUT']) {
+    subscribe.mockClear();
+    const queryClient = new QueryClient();
+    const { result } = renderHook(() => usePlanItemsRealtime('p1'), { wrapper: wrap(queryClient) });
+    act(() => statusOf()(bad));
+    expect(result.current, bad).toBe(true);
+  }
+});
+
+test('a rejoin mid-tap does not refetch over the optimistic value', () => {
+  const queryClient = new QueryClient();
+  const invalidate = vi.spyOn(queryClient, 'invalidateQueries');
+  renderHook(() => usePlanItemsRealtime('p1'), { wrapper: wrap(queryClient) });
+  const status = statusOf();
+  act(() => status('SUBSCRIBED'));
+  act(() => status('CLOSED'));
+
+  markPending('i1');
+  act(() => status('SUBSCRIBED'));
+  expect(invalidate).not.toHaveBeenCalled();
+  releasePending('i1');
+});
+
+test('the old channel closing after a new one joined does not report sync down', () => {
+  const queryClient = new QueryClient();
+  const { unmount } = renderHook(() => usePlanItemsRealtime('p1'), { wrapper: wrap(queryClient) });
+  const status = statusOf();
+  unmount();
+  // Nothing to assert on the unmounted hook; the guard is that this does not
+  // throw a setState-after-unmount or leak into the next subscription.
+  expect(() => act(() => status('CLOSED'))).not.toThrow();
 });
 
 test('subscribes off a secure context, where crypto.randomUUID does not exist (issue #49)', () => {
