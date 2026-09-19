@@ -41,9 +41,12 @@ Cases, Output / Deliverables, Implementation notes, Open questions.
 | [P7-01/02 — Admin foundation](P7-01-02-admin-foundation.md)              | P7-01, P7-02                 | —                                |
 | [P7-03/04 — Households and recipes](P7-03-04-admin-households-recipes.md) | P7-03, P7-04                | P7-01/02                         |
 | [P7-05/06 — The /admin screen](P7-05-06-admin-screen.md)                 | P7-05, P7-06                 | P7-01/02, P7-03/04               |
-| [P7-07 — Sign-up notification](P7-07-signup-notification.md)             | P7-07                        | P7-01/02                         |
+| [P7-07 — Sign-up notification](P7-07-signup-notification.md)             | P7-07 — **deferred**         | P7-01/02                         |
 | [P8-01/02 — Home page groundwork](P8-01-02-home-page-groundwork.md)      | P8-01, P8-02                 | —                                |
 | [P8-03/04 — The home page](P8-03-04-home-page.md)                        | P8-03, P8-04                 | P8-01/02                         |
 
 Four chains start with nothing blocking them: P5-07, P7-01/02, P8-01/02, and
 P6. They can be picked up in any order, or at the same time.
+
+P7-07 is written but **deliberately deferred** — pick it up when a sign-up is
+actually missed, not before.

@@ -39,7 +39,10 @@ members.
 first redesign leaves the landing page advertising a UI that no longer exists,
 and nobody re-shoots them. A Playwright script captures them into
 `public/screenshots/` from the demo household, **run on demand rather than in
-CI**. Generated ones break visibly instead.
+CI**. Generated ones break visibly instead. The images are committed and
+production serves those static files, never reading the demo household — which
+is why the demo household is local-only
+(`P8-01-02-home-page-groundwork.md`).
 
 **What exists**
 
@@ -50,7 +53,10 @@ CI**. Generated ones break visibly instead.
 - `e2e/recipes.spec.ts`, `e2e/shopping.spec.ts` — the existing flows, including
   how they sign in against the local stack (the dev-only anonymous test
   sign-in, `LOCAL_TEST_SIGNIN` in `AuthProvider.tsx`, joined to the seeded
-  household by `supabase/seed.sql`'s `dev_join_seed_household` trigger).
+  household by `supabase/seed.sql`'s `dev_join_seed_household` trigger). The
+  shots script does **not** use that sign-in: it signs in as the demo
+  household's own dev user with `signInWithPassword`, because the anonymous
+  user belongs to the other seeded household.
 - `public/sw.js` — navigations are **already network-first** with a cached-shell
   fallback, and the shell cache holds `'/'`. That mostly satisfies §15's
   "fetched network-first so a redesign is not stuck behind a cached app shell",
@@ -103,8 +109,10 @@ CI**. Generated ones break visibly instead.
 - [ ] Given the local stack and a dev server, when `npm run shots` runs, then
       `public/screenshots/` contains five images at phone width: library,
       import preview, plan, list, shopping mode.
-- [ ] Given the script, when it runs, then it captures from the **demo
-      household** of P8-02, not from the developer's own data.
+- [ ] Given the script, when it runs, then it signs in as the demo household's
+      dev user and captures that household's data, not the developer's own.
+- [ ] Given a `BASE_URL` pointing anywhere other than the local stack, when the
+      script runs, then it fails loudly rather than capturing real data.
 - [ ] Given a UI change, when `npm run shots` is re-run, then the images change
       and the diff is visible in git.
 - [ ] Given CI, when it runs, then `npm run shots` is **not** part of it.
@@ -154,12 +162,13 @@ CI**. Generated ones break visibly instead.
   stack up. Fail with a clear message when either is missing rather than
   capturing five screenshots of an error screen — a green run that wrote
   garbage is the worst outcome here.
-- **permissions/visibility:** the demo household has **no members** and RLS
-  keeps everyone out (P8-02), so the script cannot simply sign in as a demo
-  user — that is the whole point. Resolve this before writing the script; see
-  Open questions. Whatever the answer, it must not be a policy that makes the
-  demo readable in production, and it must not require the service-role key in
-  the browser.
+- **permissions/visibility:** the script signs in as the demo household's
+  dedicated local dev user (P8-02). That user and that household exist only on
+  the local stack, so nothing here creates a production surface and the
+  service-role key never goes near a browser. If the script is ever pointed at
+  a hosted `BASE_URL`, it will find no demo household and must fail loudly
+  rather than capturing somebody's real data — guard on the expected household
+  id.
   The page itself is public and must expose nothing: no household names, no
   emails, no real user's data — the screenshots are of the demo household and
   that is the only data on the page.
@@ -257,21 +266,15 @@ Manual
 
 ## Open questions
 
-- **How the capture script reads the demo household.** It has no members by
-  design, so there is no user to sign in as. Options:
-  1. A **local-stack-only** mechanism, the way `supabase/seed.sql`'s
-     `dev_join_seed_household` trigger already makes anonymous dev users
-     members of the seeded household — extend it (or add a sibling) to join
-     the demo household, in `seed.sql`, which never runs against the hosted
-     project. Cheapest, no production surface, and the script already runs
-     against the local stack.
-  2. Give the script a service-role session. Puts the key near a browser; no.
-  3. A production RLS carve-out. §15 rules this out.
-
-  **Option 1 is the assumption.** It keeps the demo household member-less in
-  production (P8-02's test still holds there) while letting the script in
-  locally. Confirm before building, and make sure P8-02's pgTAP test still
-  asserts zero members for the migration-created state.
+- ~~**How the capture script reads the demo household.**~~ **Answered:** the
+  demo household lives in `supabase/seed.sql`, local stack only, with its own
+  dedicated dev user as its single member (see
+  `P8-01-02-home-page-groundwork.md`). The script signs in as that user with
+  `signInWithPassword`. No service-role key near a browser, no production RLS
+  carve-out, and no demo rows in the hosted project at all. Note the user must
+  belong to **exactly one** household — `useHousehold()` does
+  `.limit(1).maybeSingle()` with no ordering, so a second membership makes the
+  screenshots nondeterministic.
 - **The demo week's date** (`P8-01-02`'s open question). If the plan screenshot
   must read "This week", the script shifts the demo plan's `week_start` before
   capturing and puts it back after — or the capture simply shows a dated week,

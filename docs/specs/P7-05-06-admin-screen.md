@@ -26,10 +26,22 @@ check did not exist and it would still be safe; then add the check so the row
 does not appear for everyone.
 
 **What the panel shows** (§14 item 4): counts of households, members, recipes
-and imports this week; the newest failed import with its URL and the reason its
-extractor gave; when the keep-alive last ran (P0-11), because a paused project
-and a broken refresh look identical from the outside; and the unexpected
-sign-out reports of P6-01 once they exist.
+and imports this week, and when the keep-alive last ran (P0-11), because a
+paused project and a broken refresh look identical from the outside.
+
+**What it deliberately does not show.** §14 item 4 also asked for the newest
+failed import with its URL and the reason its extractor gave. That line is
+**dropped from this task** and moved to §14's later ideas, beside the
+"import failures as a list" entry it is really a smaller version of. Nothing
+durable records a failed import today — `logEvent` writes to the Netlify
+function log, which SQL cannot read — so the line costs a new table written
+from the import function on every failure. The WP Recipe Maker quirks were
+found by complaint and that worked. Build the list properly when a broken
+domain actually costs something, not a one-row preview of it now.
+
+The unexpected-sign-out reports of P6-01 are out for the same reason: they go
+to Sentry and the console, not to Postgres. Revisit once P6 has landed and the
+owner has said where those reports should live.
 
 **What exists already**
 
@@ -57,9 +69,11 @@ sign-out reports of P6-01 once they exist.
 - `src/features/admin/AdminSection.tsx` — **new.** The Settings row.
 - `src/App.tsx` — the `/admin` route.
 - `src/app/pages.tsx` — render the Settings row.
-- `supabase/migrations/00XX_admin_system_state.sql` — **new.** One RPC for the
-  panel (P7-06).
+- `supabase/migrations/00XX_admin_system_state.sql` — **new.** The heartbeat
+  table and one RPC for the panel (P7-06).
 - `supabase/tests/00XX_admin_system_state.test.sql` — **new.**
+- `netlify/functions/keepalive.mts` — one upsert on its success path.
+- `netlify/tests/keepalive.test.ts` — **new**, if there is none.
 - `src/types/database.ts` — regenerated.
 
 ## Goal
@@ -78,7 +92,9 @@ sign-out reports of P6-01 once they exist.
   do not offer, that is a change to P7-01–P7-04, not a query written here.
 - No service-role key, no Netlify function. §14 is explicit about why.
 - Not a fifth nav tab.
-- No import-failure **list** (§14's later idea) — the newest failure only.
+- No import failures at all — neither the list (§14's later idea) nor the
+  newest-one preview (see Context for why it was dropped).
+- No P6-01 sign-out reports.
 - No read-only household viewer (§14's later idea).
 - No household deletion (§14's last idea, and not built in P7-03-04).
 - No charts. Counts as text.
@@ -128,24 +144,26 @@ sign-out reports of P6-01 once they exist.
 ### The panel (P7-06)
 
 - [ ] Given an admin, when the panel renders, then it shows counts of
-      households, members, recipes, and imports this week; the newest failed
-      import with its URL and the extractor's reason; and when the keep-alive
-      last ran.
+      households, members, recipes, and imports this week, and when the
+      keep-alive last ran.
 - [ ] Given the panel, when it loads, then it makes **one** RPC call, not five
       queries.
 - [ ] Given a non-admin calling that RPC directly, then it raises `42501`.
-- [ ] Given no failed imports, when the panel renders, then it says so rather
-      than rendering an empty row.
-- [ ] Given the P6-01 sign-out reports do not exist yet, when the panel
-      renders, then that line is absent — not a broken query.
+- [ ] Given `keepalive` has never run, when the panel renders, then it says so
+      rather than rendering an empty timestamp.
+- [ ] Given the keep-alive last ran more than 3 days ago, when the panel
+      renders, then that is visibly marked — a stale heartbeat is the whole
+      reason the line exists.
+- [ ] Given the keep-alive function runs, when it finishes a successful check,
+      then `system_heartbeat` carries its timestamp; a failed check does
+      **not** update it.
 - [ ] `supabase test db`, `npm run lint`, `npm run typecheck`, `npm test` pass.
 
 ## Edge Cases
 
 - **null/empty:** an empty queue, no households but the owner's, no audit rows,
-  no failed imports — each needs its own one-line empty state. A household with
-  no members (the P8 demo household will be one) must render without crashing
-  the membership area.
+  a heartbeat that has never run — each needs its own one-line empty state. A
+  household with no members must render without crashing the membership area.
 - **duplicates/idempotency:** approve is idempotent server-side; the UI must
   not double-fire on a double-tap — disable the control while its mutation is
   pending, the way the rest of the app does. Reject and Remove are behind
@@ -162,7 +180,27 @@ sign-out reports of P6-01 once they exist.
 
 ## Output / Deliverables
 
-**DB changes (P7-06)** — one migration, one function:
+**DB changes (P7-06)** — one migration, one table and one function.
+
+The heartbeat, so the keep-alive's last run is readable from SQL instead of
+only from the Netlify function log:
+
+```sql
+create table public.system_heartbeat (
+  name text primary key,
+  last_run_at timestamptz not null,
+  detail jsonb not null default '{}'::jsonb
+);
+alter table public.system_heartbeat enable row level security;
+-- No client policy. The keep-alive writes it with the service-role key;
+-- admin_system_state reads it as a definer function.
+```
+
+`netlify/functions/keepalive.mts` gains one upsert on the success path only —
+after `res.ok`, before its `logEvent` line. A failed check must leave the old
+timestamp alone, or a broken keep-alive would keep reporting itself healthy.
+
+Then the panel's function:
 
 ```
 admin_system_state() returns jsonb
@@ -178,8 +216,7 @@ object:
   "members": 5,
   "recipes": 142,
   "imports_this_week": 9,
-  "newest_failed_import": { "url": "…", "reason": "…", "at": "…" } // or null
-  // keepalive_last_run: see Open questions
+  "keepalive_last_run": "2026-09-18T09:00:04Z" // or null if it has never run
 }
 ```
 
@@ -218,16 +255,24 @@ Library, api module mocked:
       picked recipe and target
 - [ ] a `42501` from any action renders "not permitted", not a generic retry
 - [ ] a non-admin rendering `/admin` redirects and fires no admin query
-- [ ] the panel renders its counts from one mocked RPC result and says so when
-      there is no failed import
+- [ ] the panel renders its counts from one mocked RPC result, and says so
+      when the keep-alive has never run
+- [ ] a keep-alive timestamp older than 3 days renders as stale
 - [ ] the audit log renders newest first and requests a bounded page
 
 `supabase/tests/00XX_admin_system_state.test.sql`
 
 - [ ] a non-admin calling `admin_system_state()` raises `42501`
 - [ ] an admin gets counts matching the fixture data
-- [ ] the result contains no household-identifying rows beyond the newest
-      failed import's URL
+- [ ] the result contains counts and a timestamp only — no household names, no
+      emails, no rows from any household
+- [ ] an authenticated caller cannot select from or write to
+      `system_heartbeat` directly
+
+`netlify/tests/keepalive.test.ts`
+
+- [ ] a successful check upserts `system_heartbeat`
+- [ ] a non-2xx or a timeout leaves the previous timestamp alone
 
 Manual
 
@@ -239,8 +284,12 @@ Manual
 - The screen is additive and reverting it removes an entrance, not a
   capability — the RPCs remain and the dashboard still works. Safe to revert
   alone.
-- The panel's migration is one function; reverting means a forward migration
-  dropping it.
+- The panel's migration is one table and one function; reverting means a
+  forward migration dropping both. `system_heartbeat` holds one row of
+  operational data and nothing depends on it, so dropping it is safe.
+- The keep-alive's upsert is on its success path only. If it is reverted, the
+  panel's timestamp goes stale and reads as a warning — which is the correct
+  failure direction.
 - Nothing here writes data that the RPCs' own rollback notes do not already
   cover.
 
@@ -256,26 +305,28 @@ Manual
   rows, newest first, with a "load more") rather than adding paging later when
   it is slow.
 - `imports_this_week`: find out what actually records an import before writing
-  the count — check `recipes.import_snapshot` / `source_url` and the
-  `import-recipe` function's logging (`netlify/functions/lib/report.ts`,
-  `logEvent`). If nothing durable records a failed import, say so and see Open
-  questions.
+  the count — `recipes.import_snapshot` / `source_url` with a `created_at`
+  window is the likely source. This is the count of **successful** imports;
+  failures are deliberately not tracked (see Context).
+- The heartbeat upsert goes in `keepalive.mts` after `res.ok` and before its
+  `logEvent` line, so one run still produces one log line. Use
+  `on conflict (name) do update`, keyed `'keepalive'`.
 - Keep every `42501` message the same sentence across the screen; write it once
   in `adminApi.ts` next to the hooks, the way `P5-08-09` puts save messages in
   one module.
 
 ## Open questions
 
-- **Failed imports are not currently stored.** `logEvent` writes a line to the
-  function log, which SQL cannot read. Either (a) add a small
-  `import_failures` table written by the `import-recipe` function through the
-  service-role key, or (b) drop that line from the panel and note it. (a) is
-  more work than this task implies; (b) leaves a §14 requirement unmet. Raise
-  it with the owner and do not guess.
-- **Keep-alive last-run** has the same problem: it lives in the Netlify
-  function log. The cheapest honest answer is a one-row
-  `system_heartbeat` table the keep-alive updates, which is a two-line change
-  to `netlify/functions/keepalive.mts`. Confirm before building.
-- **P6-01's sign-out reports** go to Sentry or the console, not to Postgres, so
-  the panel cannot show them without the same kind of table. Leave that line
-  out until P6 lands and the owner says where the reports should live.
+All three of this spec's original questions are answered; kept here so the
+reasoning is not re-litigated.
+
+- ~~**Failed imports are not currently stored.**~~ **Answered:** dropped from
+  the panel and moved to §14's later ideas. Nothing durable records a failure,
+  so the line cost a new table written on every failed import. Build the
+  proper list when a broken domain actually costs something.
+- ~~**Keep-alive last-run has the same problem.**~~ **Answered:** built, via
+  the one-row `system_heartbeat` table above. It is cheap, and it is the line
+  that tells a paused project apart from a broken refresh — which P6 needs too.
+- ~~**P6-01's sign-out reports.**~~ **Answered:** out, for the same reason as
+  failed imports. Revisit after P6 lands, when the owner has said where those
+  reports should live.

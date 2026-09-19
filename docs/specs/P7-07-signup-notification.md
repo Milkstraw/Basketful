@@ -6,7 +6,19 @@
 | **Spec**          | `PLAN.md` §14 ("Ideas worth having", first), §5  |
 | **Depends on**    | `P7-01-02-admin-foundation.md` — the queue this notifies about is the one those RPCs drain. Can be built in parallel with `P7-05-06`. |
 | **Blocks**        | nothing                                          |
-| **Status**        | Not started                                      |
+| **Status**        | **Deferred.** Low value until a sign-up is actually missed — see below. |
+
+## Deferred, deliberately
+
+**Do not build this yet.** Decided with the owner: once `/admin` exists
+(`P7-05-06-admin-screen.md`) the queue is a screen already being opened, and a
+queue with two accounts in it is not one that gets forgotten. The trigger to
+pick this spec up is a real missed sign-up — somebody waiting on the approval
+screen longer than they should have. Until then it is a notification channel,
+an API key and a cron job bought against a problem that has not happened.
+
+The spec below is complete and the channel decision is made, so it can be
+built in an afternoon when that day comes.
 
 ## Context
 
@@ -47,7 +59,7 @@ notification must not be able to break the thing it is notifying about.
 - `netlify/tests/notify-pending.test.ts` — **new.**
 - `supabase/migrations/00XX_pending_notified.sql` — **new.** One column.
 - `supabase/tests/…` — extend the existing approvals test, or a new small file.
-- `README.md` — the new environment variable.
+- `README.md` — the two new environment variables.
 
 ## Goal
 
@@ -60,13 +72,12 @@ notification must not be able to break the thing it is notifying about.
 ## Non-goals
 
 - No in-app notification centre, no web push subscription management. One
-  channel, chosen in Open questions, and that is all.
+  channel — email via Resend (see Open questions) — and that is all.
 - No notification for anything other than "an account went pending". Not
   approvals, not new households, not failed imports.
-- No new dependency for sending. Use `fetch` against whatever the chosen
-  channel's HTTP API is; if the channel needs an SDK, that is a reason to pick
-  a different channel (`CLAUDE.md`: dependencies beyond §2 need a reason in the
-  commit message).
+- No new dependency for sending. One `fetch` to Resend's HTTP API; the SDK
+  adds nothing over it (`CLAUDE.md`: dependencies beyond §2 need a reason in
+  the commit message).
 - No templating engine. One subject line and three lines of body.
 - Not touching `add_pending_approval` or the sign-up path at all.
 
@@ -140,11 +151,15 @@ on `keepalive.mts`:
 
 - `export const config: Config = { schedule: '…' }` — hourly is plenty; the
   owner is not approving accounts at 3 a.m. See Open questions.
-- Read env, report `misconfigured` and return if absent.
+- Read `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`, `RESEND_API_KEY` and
+  `OWNER_NOTIFY_EMAIL`; report `misconfigured` and return if any is absent.
 - `GET /rest/v1/account_approvals?select=user_id,email,created_at&approved_at=is.null&notified_at=is.null&order=created_at.asc`
   with the service-role key, 8 s timeout.
 - Zero rows → one `logEvent` line, return.
-- Send. Non-2xx or throw → `reportError`, return **without** marking.
+- `POST https://api.resend.com/emails` with
+  `authorization: Bearer ${RESEND_API_KEY}`, `to: OWNER_NOTIFY_EMAIL`, a
+  subject naming the count, and a body of one line per account. Non-2xx or
+  throw → `reportError`, return **without** marking.
 - Success → `PATCH` those rows' `notified_at`, then one `logEvent` line with
   `outcome`, `notified`, `duration_ms`.
 
@@ -194,20 +209,18 @@ stubbed the way the existing function tests stub it:
 
 ## Open questions
 
-- **Which channel.** Options, cheapest first:
-  1. **Email via an HTTP API** (Resend, Postmark, SES). One `fetch`, one API
-     key in the Netlify functions env, goes to a phone the owner already
-     watches. Needs a new environment variable and a verified sender.
-  2. **Web push** to the installed PWA. No third party, but needs subscription
-     storage, VAPID keys, and a service-worker handler — far more than "one
-     email or push" implies.
-  3. **A message to an existing chat app** the owner already has a webhook for.
-     Cheapest of all if one exists.
+- ~~**Which channel.**~~ **Answered: email via Resend.** One `fetch` to
+  `https://api.resend.com/emails`, no SDK, and sending to the owner's own
+  account address needs no verified domain — so no DNS work to ship it. Two
+  environment variables in the Netlify **functions** env:
+  `RESEND_API_KEY` and `OWNER_NOTIFY_EMAIL`. Neither is hardcoded; if either is
+  missing the function reports `misconfigured` and returns.
 
-  §14 says "one email or push"; option 1 is the assumption. **The owner must
-  pick, and name the environment variable**, before this is built —
-  `CLAUDE.md`: if an environment variable is missing, stop and say which one
-  rather than hardcoding a value.
+  Rejected: **web push** (subscription storage, VAPID keys and a
+  service-worker handler, far more than "one email or push" implies), and
+  **Sentry as the notifier** — it looks free, but it groups identical errors,
+  so the second sign-up inside a window would silently not alert, and it
+  pollutes the error metrics with events that are not errors.
 - **Schedule.** Hourly is the assumption. Every 15 minutes is possible but the
   queue is drained by hand, so it buys nothing.
 - **One message for several accounts, or one each.** One each is simpler to

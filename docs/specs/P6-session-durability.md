@@ -100,6 +100,13 @@ ours", and P6-01 needs to make it explicit rather than infer it.
   short reuse interval, that alone can explain every report and changes what
   P6-02 and P6-03 have to survive.
 
+  **Record the values and change nothing yet.** Supabase's defaults (no
+  timeout, no time-box, rotation on, 10 s reuse interval) are fine as they
+  stand. Raising the reuse interval would blunt the frozen-webview race, but
+  P6-02 and P6-03 attack that race directly and P6-01 will say whether it is
+  actually happening. Widening a token-replay window on a hunch is the wrong
+  first move.
+
 ## Goal
 
 - An unexpected sign-out is reported, with enough context to tell the three
@@ -148,9 +155,15 @@ ours", and P6-01 needs to make it explicit rather than infer it.
       the device goes offline, when a refresh fails, then the shopping screen
       stays rendered with the existing `OfflineBanner` and the sign-in form is
       not shown.
-- [ ] Given the session drops while the device is **online** and the server
-      genuinely rejects the token, when that is established, then `SignInPage`
-      is shown.
+- [ ] Given the token endpoint answers **400 or 401** (a definitive rejection —
+      the refresh token is invalid, revoked, or already consumed), when that
+      answer arrives, then `SignInPage` is shown immediately, online or not.
+- [ ] Given the refresh fails **ambiguously** (network error, 5xx, timeout),
+      when it fails, then the reconnecting state is shown and kept — there is
+      no failure count and no timer that evicts the user.
+- [ ] Given the reconnecting state, when it renders, then it offers a manual
+      "Sign in again" control, so nobody is trapped without also being
+      evicted.
 - [ ] Given `signOut()` was called deliberately, when it completes, then
       `SignInPage` is shown immediately with no reconnecting state.
 - [ ] Given the session is lost and the cause is unknown, when the gate
@@ -289,10 +302,13 @@ Manual / device checks (owner or builder on the installed iPhone)
 - Entirely client-side. Reverting restores the old behaviour with no data
   consequences.
 - The risk of this change is the inverse failure: a genuinely signed-out user
-  stuck looking at a reconnecting state forever. Bound it — after a fixed
-  number of failed refreshes **while online**, fall through to `SignInPage`
-  with a message. Pick the bound, put it in a named constant, and say what it
-  is in the commit message.
+  stuck looking at a reconnecting state forever. The guard is **the status
+  code, not a counter**. A 400 or 401 from the token endpoint is the server
+  saying the refresh token is dead; that is definitive and goes straight to
+  `SignInPage`. Everything else — network error, 5xx, timeout — is ambiguous
+  and holds the reconnecting state indefinitely, with a manual "Sign in again"
+  control as the way out. A failure counter would guess at what the response
+  already states, and would evict somebody on a bad train.
 - If P6-02 has to be reverted in a hurry, P6-01's reporting is independent and
   should stay: it is the only source of data on the problem.
 
@@ -318,9 +334,14 @@ Manual / device checks (owner or builder on the installed iPhone)
 
 ## Open questions
 
-- **How long before giving up?** The bound in "Rollback notes" needs a number.
-  Suggest: three consecutive failed refreshes while `navigator.onLine` is true.
-  Confirm with the owner or pick it and say so.
+- ~~**How long before giving up?**~~ **Answered:** no bound and no counter.
+  400/401 from the token endpoint → `SignInPage` immediately; anything else →
+  reconnecting state held indefinitely with a manual "Sign in again" control.
+  The one thing to verify while building: that supabase-js actually surfaces
+  the status distinctly enough to branch on. If it collapses every refresh
+  failure into one opaque error, read the response yourself or treat
+  `AuthApiError` (which carries a status) as the definitive case and everything
+  else as ambiguous.
 - **Whether to show anything at all** when the app renders from a stale
   session and everything is working. Leaning no: silence is correct until a
   request actually fails, and the offline banner already covers the visible

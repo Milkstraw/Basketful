@@ -332,7 +332,10 @@ comes first and decides how much of the rest is needed:
       time-box, and note the refresh-token rotation and reuse-interval
       values. Rotation plus a webview iOS froze mid-refresh is the
       classic way to consume a refresh token and never receive the
-      replacement. Done when the four values are written into this task.
+      replacement. Record the values and change nothing yet: the defaults
+      are fine, P6-02 and P6-03 attack that race directly, and P6-01 will
+      say whether it is happening. Done when the four values are written
+      into this task.
 - [ ] **P6-01** Report unexpected sign-outs. `onAuthStateChange`
       (`src/features/auth/AuthProvider.tsx`) ignores the event name
       today; use it, and distinguish a `SIGNED_OUT` that followed our own
@@ -413,13 +416,20 @@ or by a hand-written migration.
       when `AdminPage.test.tsx` covers the queue and one action of each kind,
       and a non-admin visiting `/admin` directly sees the not-found redirect.
 - [ ] **P7-06** System state panel on `/admin`: counts of households, members,
-      recipes and imports this week; the newest failed import with its URL and
-      extractor reason; when the keep-alive last ran (P0-11). Done when the
-      panel renders from one RPC with a test, and reads nothing a non-admin
-      could read.
-- [ ] **P7-07** Notify the owner when an account goes pending, so the queue is
-      not something to remember to check. Done when a new sign-up produces one
-      notification and an already-approved sign-in produces none.
+      recipes and imports this week, and when the keep-alive last ran (P0-11),
+      via a one-row `system_heartbeat` table the keep-alive writes. The newest
+      failed import and the P6-01 sign-out reports moved to spec 14's later
+      ideas: neither is recorded anywhere SQL can read, so both cost a new
+      table written on every event. Done when the panel renders from one RPC
+      with a test, and reads nothing a non-admin could read.
+- [ ] **P7-07 (deferred)** Notify the owner when an account goes pending, so
+      the queue is not something to remember to check. **Put off deliberately**:
+      once `/admin` exists the queue is a screen already being opened, and a
+      queue with two accounts in it is not one that gets forgotten. Pick it up
+      when a sign-up is actually missed. The spec is written and the channel
+      decided (email via Resend, `RESEND_API_KEY` + `OWNER_NOTIFY_EMAIL`), so
+      it is an afternoon when that day comes. Done when a new sign-up produces
+      one notification and an already-approved sign-in produces none.
 
 ## P8 — Public home page
 
@@ -431,11 +441,17 @@ that its "request access" copy describes the queue P7-02 drains.
       `start_url` becomes `/recipes`, `id` stays `/`, `scope` stays `/`. Done
       when the installed iPhone app still opens on the library after the
       change, verified on the real device per P0-10a.
-- [ ] **P8-02** Migration seeding the demo household "The Sample Kitchen" with
-      no members, a week of `plan_days` and `plan_recipes` drawn from the
-      curated recipes, and a generated list. Done when a DB test proves no
-      real user can read any of its rows and that it has no
-      `household_members` row.
+- [ ] **P8-02** `supabase/seed.sql` seeds the demo household "The Sample
+      Kitchen" — a week of `plan_days` and `plan_recipes` drawn from the
+      curated recipes, a generated list, and one dedicated local dev member for
+      the capture script to sign in as. **Local stack only, not a migration**
+      (spec 15, amended): the hosted project never reads a demo row, so zero
+      demo rows in production beats zero-readable ones. Do not extend
+      `dev_join_seed_household` — `useHousehold()` does `.limit(1)
+      .maybeSingle()`, so a user in two households resolves to either. Done
+      when a DB test proves the other seeded household and `anon` can read none
+      of its rows, the demo member belongs to exactly one household, and
+      `npm run test:e2e` still passes.
 - [ ] **P8-03** Playwright capture script writing `public/screenshots/` from
       the demo household at phone width: library, import preview, plan, list,
       shopping mode. Run on demand, not in CI. Done when `npm run shots`
