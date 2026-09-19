@@ -5,7 +5,9 @@ import reactRefresh from 'eslint-plugin-react-refresh';
 import tseslint from 'typescript-eslint';
 
 export default tseslint.config(
-  { ignores: ['dist', 'playwright-report', 'test-results', 'docs/design/mockups'] },
+  // .claude holds Claude Code's nested worktrees, each with its own tsconfig.json;
+  // left unignored, typescript-eslint cannot tell which one is the project root.
+  { ignores: ['dist', 'playwright-report', 'test-results', 'docs/design/mockups', '.claude'] },
   {
     extends: [js.configs.recommended, ...tseslint.configs.recommended],
     files: ['**/*.{ts,tsx}'],
