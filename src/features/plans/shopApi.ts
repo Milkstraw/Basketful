@@ -6,6 +6,7 @@ import { useEffect } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
 import { supabase } from '@/lib/supabase';
+import { randomId } from '@/lib/id';
 import { reportError } from '@/lib/report';
 import type { Json } from '@/types/database';
 import type { ShopItem } from './shop';
@@ -68,22 +69,30 @@ export function usePlanItemsRealtime(planId: string | undefined) {
   const queryClient = useQueryClient();
   useEffect(() => {
     if (!planId) return;
-    // Unique topic per mount: supabase.channel() hands back a same-named channel
-    // that is still leaving after a quick remount, and subscribe() on it is a no-op.
-    const channel = supabase
-      .channel(`plan_items:${planId}:${crypto.randomUUID()}`)
-      .on(
-        'postgres_changes',
-        { event: '*', schema: 'public', table: 'plan_items', filter: `plan_id=eq.${planId}` },
-        () => {
-          if (pendingMutations.size > 0) return;
-          queryClient.invalidateQueries({ queryKey: itemsKey(planId) });
-        },
-      )
-      .subscribe();
-    return () => {
-      supabase.removeChannel(channel);
-    };
+    // Live sync is a convenience: the list works without it, so a failure here
+    // is reported and dropped rather than thrown. An effect that throws takes
+    // the whole screen down to the error boundary, which is the last thing you
+    // want mid-aisle.
+    try {
+      // Unique topic per mount: supabase.channel() hands back a same-named channel
+      // that is still leaving after a quick remount, and subscribe() on it is a no-op.
+      const channel = supabase
+        .channel(`plan_items:${planId}:${randomId()}`)
+        .on(
+          'postgres_changes',
+          { event: '*', schema: 'public', table: 'plan_items', filter: `plan_id=eq.${planId}` },
+          () => {
+            if (pendingMutations.size > 0) return;
+            queryClient.invalidateQueries({ queryKey: itemsKey(planId) });
+          },
+        )
+        .subscribe();
+      return () => {
+        supabase.removeChannel(channel);
+      };
+    } catch (error) {
+      reportError(error, { scope: 'plan items realtime', planId });
+    }
   }, [planId, queryClient]);
 }
 

@@ -6,7 +6,7 @@ import type { ReactNode } from 'react';
 import { ArrowLeft, BookOpen, CalendarDays, Settings, ShoppingBasket } from 'lucide-react';
 import { Link, Outlet, useNavigate } from 'react-router';
 import { Button } from '@/components/ui/button';
-import { LogoMark } from '@/components/LogoMark';
+import { BasketMark } from '@/components/LogoMark';
 import { OfflineBanner } from '@/components/OfflineBanner';
 import { TransitionStage, useCurrentPathname } from './PageTransition';
 import { TAB_PATHS, tabPath, type TabPath } from './motion';
@@ -53,7 +53,7 @@ export function TopBar({ back = false, actions }: { back?: boolean; actions?: Re
           <ArrowLeft />
         </Button>
       ) : (
-        <LogoMark />
+        <BasketMark />
       )}
       <div className="flex gap-2">{actions}</div>
     </header>
