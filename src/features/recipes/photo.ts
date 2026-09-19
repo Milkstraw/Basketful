@@ -7,6 +7,7 @@
 // fails the replace, and the recipe is never left pointing at a path that
 // was already removed.
 import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { randomId } from '@/lib/id';
 import { resizeToJpeg } from '@/lib/images/resize';
 import { reportError } from '@/lib/report';
 import { supabase } from '@/lib/supabase';
@@ -14,7 +15,7 @@ import { recipeKey } from './detailApi';
 import { RECIPE_IMAGES_BUCKET } from './images';
 
 function newPhotoPath(householdId: string, recipeId: string): string {
-  return `${householdId}/${recipeId}-${crypto.randomUUID()}.jpg`;
+  return `${householdId}/${recipeId}-${randomId()}.jpg`;
 }
 
 export interface UploadPhotoInput {

@@ -11,6 +11,8 @@ import { ImportRecipePage } from '@/features/recipes/ImportRecipePage';
 import { LibraryPage } from '@/features/recipes/LibraryPage';
 import { RecipeDetailPage } from '@/features/recipes/RecipeDetailPage';
 import { AppShell } from './app/AppShell';
+import { DatabaseGate } from './app/DatabaseGate';
+import { noteError } from './app/dbStatus';
 import { PageTransitions } from './app/PageTransition';
 import { ErrorBoundary } from './app/ErrorBoundary';
 import { ItemSourcesPage } from '@/features/plans/ItemSourcesPage';
@@ -21,14 +23,21 @@ import { reportError } from './lib/report';
 
 // Every failed query and mutation in the app reports from here, so a feature
 // never has to remember to log. TanStack still hands the error to the caller
-// for whatever the UI shows (spec 12: inline banner with retry).
+// for whatever the UI shows (spec 12: inline banner with retry). noteError is
+// the same seam used to spot a paused Supabase project, which no single
+// feature could recognise on its own.
 const queryClient = new QueryClient({
   queryCache: new QueryCache({
-    onError: (error, query) => reportError(error, { scope: 'query', queryKey: query.queryKey }),
+    onError: (error, query) => {
+      noteError(error);
+      reportError(error, { scope: 'query', queryKey: query.queryKey });
+    },
   }),
   mutationCache: new MutationCache({
-    onError: (error, _variables, _context, mutation) =>
-      reportError(error, { scope: 'mutation', mutationKey: mutation.options.mutationKey }),
+    onError: (error, _variables, _context, mutation) => {
+      noteError(error);
+      reportError(error, { scope: 'mutation', mutationKey: mutation.options.mutationKey });
+    },
   }),
 });
 const TokensPage = import.meta.env.DEV ? lazy(() => import('./app/TokensPage')) : () => null;
@@ -36,39 +45,41 @@ const TokensPage = import.meta.env.DEV ? lazy(() => import('./app/TokensPage')) 
 export function App() {
   return (
     <ErrorBoundary>
-      <QueryClientProvider client={queryClient}>
-        <AuthProvider>
-          <BrowserRouter>
-            <Suspense>
-              <PageTransitions>
-                {import.meta.env.DEV && <Route path="/_tokens" element={<TokensPage />} />}
-                <Route element={<AuthGate />}>
-                  <Route element={<AppShell />}>
-                    <Route path="/recipes" element={<LibraryPage />} />
-                    <Route path="/recipes/new" element={<NewRecipePage />} />
-                    <Route path="/recipes/import" element={<ImportRecipePage />} />
-                    <Route path="/recipes/:id" element={<RecipeDetailPage />} />
-                    <Route path="/recipes/:id/edit" element={<EditRecipePage />} />
-                    <Route path="/plan" element={<PlanRedirect />} />
-                    <Route path="/plan/:weekStart" element={<PlanPage />} />
-                    <Route path="/plan/:weekStart/shop" element={<ShoppingPage />} />
-                    <Route
-                      path="/plan/:weekStart/shop/item/:itemId"
-                      element={<ItemSourcesPage />}
-                    />
-                    <Route path="/shop" element={<ShopRedirect />} />
-                    <Route path="/settings" element={<SettingsPage />} />
+      <DatabaseGate>
+        <QueryClientProvider client={queryClient}>
+          <AuthProvider>
+            <BrowserRouter>
+              <Suspense>
+                <PageTransitions>
+                  {import.meta.env.DEV && <Route path="/_tokens" element={<TokensPage />} />}
+                  <Route element={<AuthGate />}>
+                    <Route element={<AppShell />}>
+                      <Route path="/recipes" element={<LibraryPage />} />
+                      <Route path="/recipes/new" element={<NewRecipePage />} />
+                      <Route path="/recipes/import" element={<ImportRecipePage />} />
+                      <Route path="/recipes/:id" element={<RecipeDetailPage />} />
+                      <Route path="/recipes/:id/edit" element={<EditRecipePage />} />
+                      <Route path="/plan" element={<PlanRedirect />} />
+                      <Route path="/plan/:weekStart" element={<PlanPage />} />
+                      <Route path="/plan/:weekStart/shop" element={<ShoppingPage />} />
+                      <Route
+                        path="/plan/:weekStart/shop/item/:itemId"
+                        element={<ItemSourcesPage />}
+                      />
+                      <Route path="/shop" element={<ShopRedirect />} />
+                      <Route path="/settings" element={<SettingsPage />} />
+                    </Route>
+                    {/* Full screen, no nav pill (spec screen 9). */}
+                    <Route path="/recipes/:id/cook" element={<CookModePage />} />
                   </Route>
-                  {/* Full screen, no nav pill (spec screen 9). */}
-                  <Route path="/recipes/:id/cook" element={<CookModePage />} />
-                </Route>
-                <Route path="*" element={<Navigate to="/recipes" replace />} />
-              </PageTransitions>
-            </Suspense>
-            <Toaster />
-          </BrowserRouter>
-        </AuthProvider>
-      </QueryClientProvider>
+                  <Route path="*" element={<Navigate to="/recipes" replace />} />
+                </PageTransitions>
+              </Suspense>
+              <Toaster />
+            </BrowserRouter>
+          </AuthProvider>
+        </QueryClientProvider>
+      </DatabaseGate>
     </ErrorBoundary>
   );
 }
