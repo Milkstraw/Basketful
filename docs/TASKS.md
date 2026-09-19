@@ -231,6 +231,62 @@ motion, so that file is the spec for this phase.
       every item at full opacity and no residual transform, and the
       reduced-motion run commits with no travel.
 
+## P5 — Session durability
+
+Nobody has reported being signed out yet; this phase exists because the
+current code turns any failed token refresh into a sign-in wall, which
+would land at the worst moment (mid-shop, bad signal). Spec §5 promises
+"you are not logging in in the store" and that promise is not currently
+kept under a network failure.
+
+Three different causes present identically as "signed out", so P5-01
+comes first and decides how much of the rest is needed:
+
+1. The Supabase project paused (free tier, 7 days idle) — refresh calls
+   fail against a sleeping project. **P0-11 is the fix and is still
+   open**; ship it before concluding anything from P5-01's data.
+2. A transient refresh failure treated as a sign-out by our own code.
+3. iOS evicting the installed app's storage. Real but rarest: a
+   home-screen app has its own container and is not subject to the
+   7-day script-writable cap that applies to Safari browsing.
+
+- [ ] **P5-00 (owner)** Confirm the Supabase auth settings are not
+      expiring sessions on their own: no inactivity timeout, no session
+      time-box, and note the refresh-token rotation and reuse-interval
+      values. Rotation plus a webview iOS froze mid-refresh is the
+      classic way to consume a refresh token and never receive the
+      replacement. Done when the four values are written into this task.
+- [ ] **P5-01** Report unexpected sign-outs. `onAuthStateChange`
+      (`src/features/auth/AuthProvider.tsx`) ignores the event name
+      today; use it, and distinguish a `SIGNED_OUT` that followed our own
+      `signOut()` from one that did not. Report the latter through
+      `reportError` with `navigator.onLine` and whether a token was still
+      in storage. Done when a hand-forced refresh failure produces one
+      report and a real sign-out produces none.
+- [ ] **P5-02** Stop conflating "refresh failed" with "signed out" — worth
+      doing whatever P5-01 says, because it is a bug on its own. Cold
+      start renders from the stored session rather than blocking on a
+      refresh that can fail (`AuthProvider`'s `getSession` `.catch`
+      currently resolves to signed-out); `AuthGate` holds the last-known
+      session and shows a reconnecting state, or the app with the existing
+      `OfflineBanner`, when the session drops while offline. Only a real
+      auth rejection or a deliberate sign-out reaches `SignInPage`. Done
+      when a Vitest covers both paths and the shopping screen survives
+      going offline with an expired access token.
+- [ ] **P5-03** Refresh on resume. iOS freezes the webview when the app is
+      backgrounded, so supabase-js's auto-refresh timer does not fire;
+      reopening after a day races the first query against a long-expired
+      token. Kick the refresh from a `visibilitychange` handler. Done when
+      a backgrounded-overnight relaunch issues no failed request.
+- [ ] **P5-04** Call `navigator.storage.persist()` once on load and log
+      the answer. One line, degrades to nothing where unsupported. Done
+      when the granted/denied result appears in the log on an installed
+      iPhone.
+- [ ] **P5-05** Return to the attempted route after re-auth. A sign-out
+      mid-shop currently lands back at `/` after signing in. Capture the
+      location in `AuthGate` and restore it. Done when signing in from a
+      deep link ends on that screen, covered by a Vitest.
+
 ## Later (do not build)
 
 Bookmarklet import, breakfast / lunch / dinner slots on a day row (today a
@@ -238,3 +294,7 @@ day holds one meal, dinner), photo-to-text, nutrition, per-user variant UI,
 a third store, Costco default seed list, a shared or community recipe
 library across households, and any monetization (affiliate links, premium
 tier, ads; spec §13).
+
+Native iOS is a `PLAN.md` §40 non-goal and the installed PWA covers it.
+`docs/native-ios.md` is the decision record: what a Capacitor wrap would
+cost, and the one signal (the share sheet) that should make us revisit.

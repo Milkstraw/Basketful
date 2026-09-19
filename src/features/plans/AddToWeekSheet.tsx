@@ -85,7 +85,7 @@ export function AddToWeekSheet({
                 onClick={() => onPick(week, d.day)}
                 className={cn(option, 'bg-bg-top disabled:opacity-60')}
               >
-                <span className="w-16 font-semibold">
+                <span className="w-18 shrink-0 font-semibold whitespace-nowrap">
                   {weekday} {date}
                 </span>
                 <span className="grow truncate text-[13px] text-muted">

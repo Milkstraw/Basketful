@@ -1,5 +1,5 @@
 import { act, render, screen } from '@testing-library/react';
-import { MemoryRouter, Route, useNavigate } from 'react-router';
+import { MemoryRouter, Route, useNavigate, useSearchParams } from 'react-router';
 import { beforeEach, expect, test, vi } from 'vitest';
 import { EXIT } from './motion';
 import { PageTransitions, TransitionStage } from './PageTransition';
@@ -137,6 +137,39 @@ test('a new screen starts scrolled to the top', async () => {
   } finally {
     scrollTo.mockRestore();
   }
+});
+
+test('a query-string change does not replay the entrance', async () => {
+  function Filters() {
+    const [params, setParams] = useSearchParams();
+    return (
+      <TransitionStage>
+        <h1>Recipes</h1>
+        <button type="button" onClick={() => setParams({ sort: 'title' })}>
+          Sort
+        </button>
+        <p>{params.get('sort') ?? 'none'}</p>
+      </TransitionStage>
+    );
+  }
+  render(
+    <MemoryRouter initialEntries={['/recipes']}>
+      <PageTransitions>
+        <Route path="/recipes" element={<Filters />} />
+      </PageTransitions>
+    </MemoryRouter>,
+  );
+  // The stage re-marks its items, restarting their animation, whenever this key
+  // changes. The router mints a fresh location.key for a query-only entry, so
+  // keying on that would replay the entrance on every filter chip.
+  const before = stage().dataset.motionKey;
+  expect(delays()).toEqual(['0ms', '40ms', '80ms']);
+
+  await act(async () => screen.getByRole('button', { name: 'Sort' }).click());
+
+  expect(screen.getByText('title')).toBeTruthy();
+  expect(stage().dataset.motionKey).toBe(before);
+  expect(delays()).toEqual(['0ms', '40ms', '80ms']);
 });
 
 beforeEach(() => {
