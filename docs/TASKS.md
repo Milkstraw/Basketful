@@ -287,6 +287,90 @@ comes first and decides how much of the rest is needed:
       location in `AuthGate` and restore it. Done when signing in from a
       deep link ends on that screen, covered by a Vitest.
 
+## P7 — Admin portal
+
+`PLAN.md` section 14 is the spec. Independent of the session-durability
+phase; either can go first.
+Every task here replaces something currently done in the Supabase dashboard
+or by a hand-written migration.
+
+- [ ] **P7-01** Migration: `platform_admins` (`user_id` primary key,
+      `created_at`), seeded with the owner's id, select-own RLS so a client
+      can tell whether to show the entrance; and `admin_audit_log` (actor,
+      action, target household, target user, `jsonb` detail, timestamp),
+      append-only, readable by admins only. Plus an `is_platform_admin()`
+      helper every later RPC calls. Done when a `supabase test db` test shows
+      an authenticated non-admin can neither read `platform_admins` rows
+      other than its own nor write either table.
+- [ ] **P7-02** RPCs for the account queue: `admin_list_pending()`,
+      `admin_approve_account(user_id)`, `admin_revoke_account(user_id)`,
+      `admin_reject_account(user_id)` (deletes the approval row and the
+      `auth.users` record). All `security definer`, revoked from `public` and
+      `anon`, each raising `42501` for a caller not in `platform_admins`, each
+      writing `admin_audit_log` in the same transaction. Done when a DB test
+      covers refusal for a non-admin on all four and approval flipping
+      `approved_at`.
+- [ ] **P7-03** RPCs for membership: `admin_add_member(user_id, household_id,
+      role)`, `admin_create_household_for(user_id, name)` (reusing
+      `seed_household` so the result matches `create_household`),
+      `admin_set_role(user_id, household_id, role)`,
+      `admin_remove_member(user_id, household_id)` which leaves household data
+      alone. Done when a DB test proves an admin-created household has the
+      same default store and catalog as a self-created one, and that removing
+      a member deletes no recipes.
+- [ ] **P7-04** RPCs for copying recipes: `admin_copy_recipe(recipe_id,
+      target_household_id)` writing the recipe, its original version and its
+      ingredients into the target the way `save_recipe_version` does, and
+      `admin_promote_recipe(recipe_id)` / `admin_demote_recipe(recipe_id)`
+      moving a **copy** to and from `household_id` null so it joins the
+      curated set of migration 0019. Refuses a variant of a locked original.
+      Done when a DB test shows the copy is editable in the target, the source
+      is byte-identical afterwards, a promoted recipe is readable by an
+      unrelated household through the existing "Basketful" filter, and the
+      source household keeps its own copy.
+- [ ] **P7-05** `/admin` screen and the Settings row that reveals it, both
+      gated on `platform_admins` in the client and enforced by the RPCs: the
+      pending queue with approve / revoke / reject, household membership with
+      the P7-03 actions, a recipe picker with copy and promote, and the audit
+      log. Section 12's tokens, 48 px targets, no emoji, Lucide icons. Done
+      when `AdminPage.test.tsx` covers the queue and one action of each kind,
+      and a non-admin visiting `/admin` directly sees the not-found redirect.
+- [ ] **P7-06** System state panel on `/admin`: counts of households, members,
+      recipes and imports this week; the newest failed import with its URL and
+      extractor reason; when the keep-alive last ran (P0-11). Done when the
+      panel renders from one RPC with a test, and reads nothing a non-admin
+      could read.
+- [ ] **P7-07** Notify the owner when an account goes pending, so the queue is
+      not something to remember to check. Done when a new sign-up produces one
+      notification and an already-approved sign-in produces none.
+
+## P8 — Public home page
+
+`PLAN.md` section 15 is the spec. Independent of every other phase, except
+that its "request access" copy describes the queue P7-02 drains.
+
+- [ ] **P8-01** Move the PWA entry point before the route exists, so no
+      install ever lands on the marketing page: `manifest.webmanifest`
+      `start_url` becomes `/recipes`, `id` stays `/`, `scope` stays `/`. Done
+      when the installed iPhone app still opens on the library after the
+      change, verified on the real device per P0-10a.
+- [ ] **P8-02** Migration seeding the demo household "The Sample Kitchen" with
+      no members, a week of `plan_days` and `plan_recipes` drawn from the
+      curated recipes, and a generated list. Done when a DB test proves no
+      real user can read any of its rows and that it has no
+      `household_members` row.
+- [ ] **P8-03** Playwright capture script writing `public/screenshots/` from
+      the demo household at phone width: library, import preview, plan, list,
+      shopping mode. Run on demand, not in CI. Done when `npm run shots`
+      regenerates all five against the local stack.
+- [ ] **P8-04** The page itself at `/`, outside `AuthGate`, with the four
+      content blocks of section 15 and "request access" as the call to action;
+      signed-in visitors redirect to `/recipes`; screenshots lazy-loaded;
+      network-first so a redesign is not stuck behind the cached shell. Done
+      when `HomePage.test.tsx` covers the signed-out and signed-in cases, the
+      page passes an axe check, and it reads correctly at 390 px and at
+      desktop width in both themes.
+
 ## Later (do not build)
 
 Bookmarklet import, breakfast / lunch / dinner slots on a day row (today a
