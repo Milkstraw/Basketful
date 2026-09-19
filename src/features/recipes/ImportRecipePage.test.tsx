@@ -41,6 +41,15 @@ vi.mock('./importApi', async (original) => ({
 }));
 const copyRecipeImage = vi.fn();
 vi.mock('./images', () => ({ copyRecipeImage: (...a: unknown[]) => copyRecipeImage(...a) }));
+const units = vi.hoisted(() => ({ system: 'us', pending: false }));
+vi.mock('./detailApi', async (original) => ({
+  ...(await original<typeof import('./detailApi')>()),
+  usePlanDefaults: () => ({
+    data: units.pending
+      ? undefined
+      : { defaultServings: 4, weekStartDow: 0, unitSystem: units.system },
+  }),
+}));
 
 const imported: ImportResult = {
   url: 'https://www.example.com/lentil-soup/',
@@ -68,6 +77,8 @@ const imported: ImportResult = {
 };
 
 beforeEach(() => {
+  units.system = 'us';
+  units.pending = false;
   rpc.mockReset().mockResolvedValue({
     data: [{ recipe_id: 'r1', version_id: 'v1', version_updated_at: 'now' }],
     error: null,
@@ -141,6 +152,73 @@ test('import a link, review the prefilled form, save with import fields, then co
     recipeId: 'r1',
     imageUrl: 'https://cdn.example.com/soup.jpg',
   });
+});
+
+test('a page giving both amounts saves the ones the importing user reads in', async () => {
+  // recipetineats.com and friends print metric and US side by side (spec 4.7).
+  units.system = 'metric';
+  api.importRecipe.mockResolvedValue({
+    ...imported,
+    recipes: [
+      { ...imported.recipes[0]!, ingredients: ['500 g / 1 lb beef', '1 cup / 250ml stock'] },
+    ],
+  });
+  renderPage();
+  await fetchLink();
+
+  fireEvent.click(await screen.findByRole('button', { name: 'Save recipe' }));
+  await screen.findByRole('heading', { name: 'Detail' });
+
+  expect(rpc.mock.calls[0]![1].p_ingredients).toMatchObject([
+    { quantity: 500, unit: 'g', name: 'beef' },
+    { quantity: 250, unit: 'ml', name: 'stock' },
+  ]);
+});
+
+test('the same page saves US amounts for a US reader', async () => {
+  api.importRecipe.mockResolvedValue({
+    ...imported,
+    recipes: [
+      { ...imported.recipes[0]!, ingredients: ['500 g / 1 lb beef', '1 cup / 250ml stock'] },
+    ],
+  });
+  renderPage();
+  await fetchLink();
+
+  fireEvent.click(await screen.findByRole('button', { name: 'Save recipe' }));
+  await screen.findByRole('heading', { name: 'Detail' });
+
+  expect(rpc.mock.calls[0]![1].p_ingredients).toMatchObject([
+    { quantity: 1, unit: 'lb', name: 'beef' },
+    { quantity: 1, unit: 'cup', name: 'stock' },
+  ]);
+});
+
+test('the setting arriving after the form re-reads the amounts', async () => {
+  // user_settings is a fetch, so the first parse can run before the answer lands.
+  units.pending = true;
+  units.system = 'metric';
+  api.importRecipe.mockResolvedValue({
+    ...imported,
+    recipes: [{ ...imported.recipes[0]!, ingredients: ['500 g / 1 lb beef'] }],
+  });
+  renderPage();
+  await fetchLink();
+  const title = await screen.findByLabelText('Title');
+  const amount = () =>
+    (screen.getByLabelText('Quantity for 500 g / 1 lb beef') as HTMLInputElement).value;
+  // Parsed as US while the setting was still unknown.
+  expect(amount()).toBe('1');
+
+  units.pending = false;
+  fireEvent.change(title, { target: { value: 'Beef' } });
+
+  expect(amount()).toBe('500');
+  fireEvent.click(screen.getByRole('button', { name: 'Save recipe' }));
+  await screen.findByRole('heading', { name: 'Detail' });
+  expect(rpc.mock.calls[0]![1].p_ingredients).toMatchObject([
+    { quantity: 500, unit: 'g', name: 'beef' },
+  ]);
 });
 
 test('"No image" saves without copying one', async () => {

@@ -103,11 +103,17 @@ describe('real pages with JSON-LD', () => {
     ]);
     // No stray bracket lands in a name or a note.
     expect(parsed.filter((l) => /[()]/.test(l.name))).toEqual([]);
+    // The page gives every amount twice; each user gets the author's own number
+    // in their system rather than a conversion of the other one.
     expect(parsed.find((l) => l.name === 'beef')).toMatchObject({
-      quantity: 500,
-      unit: 'g',
+      quantity: 1,
+      unit: 'lb',
       prep_note: 'ground / mince (Note 2)',
     });
+    const metric = parseIngredients(recipe!.ingredients, 'metric');
+    expect(metric.find((l) => l.name === 'beef')).toMatchObject({ quantity: 500, unit: 'g' });
+    expect(metric.find((l) => l.name === 'water')).toMatchObject({ quantity: 65, unit: 'ml' });
+    expect(parsed.find((l) => l.name === 'water')).toMatchObject({ quantity: 0.25, unit: 'cup' });
     expect(parsed.find((l) => l.name === 'Taco sauce')).toMatchObject({ is_optional: true });
   });
 
@@ -141,10 +147,20 @@ describe('real pages with JSON-LD', () => {
     });
     expect(recipe?.ingredients[0]).toBe('3 cups (360g) King Arthur Unbleached All-Purpose Flour');
     expect(recipe?.keywords).toEqual(['Sandwich bread', 'Tangzhong']);
-    // The parser takes the US amount; "(360g)" stays in the name until normalize drops it.
+    // Both amounts are the same flour, so each user gets the one they read in and
+    // the other leaves the name.
     const [flour] = parseIngredients(recipe!.ingredients);
-    expect(flour).toMatchObject({ quantity: 3, unit: 'cup' });
-    expect(flour?.name).toContain('Flour');
+    expect(flour).toMatchObject({
+      quantity: 3,
+      unit: 'cup',
+      name: 'King Arthur Unbleached All-Purpose Flour',
+    });
+    const [metricFlour] = parseIngredients(recipe!.ingredients, 'metric');
+    expect(metricFlour).toMatchObject({
+      quantity: 360,
+      unit: 'g',
+      name: 'King Arthur Unbleached All-Purpose Flour',
+    });
   });
 
   test('pinchofyum (Tasty Recipes): the full-size image wins over size-hinted thumbnails', () => {

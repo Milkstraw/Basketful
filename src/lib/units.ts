@@ -44,6 +44,10 @@ export function isMeasured(unit: string | null): boolean {
   return unit !== null && unit in UNITS;
 }
 
+/** Which system a unit belongs to. An unmeasured unit ("clove", none) counts as US. */
+export const systemOf = (unit: string | null): UnitSystem =>
+  isMeasured(unit) ? UNITS[unit!]!.system : 'us';
+
 export function sameKind(a: string | null, b: string | null): boolean {
   return isMeasured(a) && isMeasured(b) && UNITS[a!]!.kind === UNITS[b!]!.kind;
 }

@@ -1,5 +1,6 @@
-// P2-11: the per-user metric display setting (spec 4.7, 6). Stored
-// quantities never change; the list converts at display time.
+// P2-11: the per-user metric display setting (spec 4.7, 6). The list converts at
+// display time, so stored quantities never change; the one exception is an import
+// of a page that prints both systems, where this picks which amount is kept.
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
 import { useHousehold, useSession } from '@/features/auth/AuthProvider';
@@ -39,7 +40,8 @@ export function UnitsSection() {
     <section className="flex flex-col gap-3 rounded-card bg-surface p-5">
       <h2 className="text-card-title">Units</h2>
       <p className="text-row text-muted">
-        How amounts on the grocery list read for you. Recipes keep their own units.
+        How amounts on the grocery list read for you. Recipes keep their own units, except that a
+        page printing both metric and US is imported in the units you pick here.
       </p>
       <div
         role="radiogroup"

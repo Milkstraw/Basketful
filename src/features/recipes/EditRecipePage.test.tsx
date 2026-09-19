@@ -11,6 +11,7 @@ const createTag = vi.hoisted(() => vi.fn());
 const state = vi.hoisted(() => ({
   recipe: null as unknown,
   ingredients: {} as Record<string, unknown[]>,
+  unitSystem: 'us',
 }));
 
 vi.mock('./detailApi', () => ({
@@ -23,6 +24,10 @@ vi.mock('./detailApi', () => ({
     isError: false,
   }),
   useSaveVersion: () => ({ mutate: save, isPending: false }),
+  // RecipeForm reads the unit system from here to parse dual-amount lines.
+  usePlanDefaults: () => ({
+    data: { defaultServings: 4, weekStartDow: 0, unitSystem: state.unitSystem },
+  }),
 }));
 vi.mock('./api', () => ({
   useTagVocabulary: () => ({
@@ -104,6 +109,7 @@ function recipe(versions: DetailVersion[], over: Partial<RecipeDetail> = {}): Re
 
 beforeEach(() => {
   save.mockReset();
+  state.unitSystem = 'us';
   state.ingredients = {
     'v-original': [
       row({
@@ -173,6 +179,35 @@ test('own manual original: prefilled, both buttons, Update original guards on it
       { tag_id: 't-mexican', source: 'auto', is_suppressed: false },
     ]),
   );
+});
+
+test('a metric reader editing a saved recipe keeps the amounts as saved', () => {
+  // The unit choice applies when a page is read, not to a recipe already stored:
+  // re-parsing here would rewrite amounts, and corrections, the user never touched.
+  state.unitSystem = 'metric';
+  state.ingredients = {
+    'v-original': [
+      row({
+        position: 0,
+        raw_text: '500 g / 1 lb beef',
+        quantity: 1,
+        unit: 'lb',
+        name: 'ground beef',
+      }),
+    ],
+  };
+  state.recipe = recipe([version({})]);
+  renderPage();
+
+  expect((screen.getByLabelText('Name for 500 g / 1 lb beef') as HTMLInputElement).value).toBe(
+    'ground beef',
+  );
+  fireEvent.click(screen.getByRole('button', { name: 'Update original' }));
+  expect(lastSave().values.ingredients[0]).toMatchObject({
+    quantity: 1,
+    unit: 'lb',
+    name: 'ground beef',
+  });
 });
 
 test('Save as our version from an original with no variant yet', () => {

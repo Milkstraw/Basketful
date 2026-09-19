@@ -215,20 +215,77 @@ describe('trailing parentheticals', () => {
 });
 
 describe('dual metric and imperial amounts', () => {
-  test('the first amount wins, the alternate leaves the name', () => {
-    expect(parseIngredientLine('500 g / 1 lb   beef (, ground / mince (Note 2))')[0]).toMatchObject(
-      {
-        quantity: 500,
-        unit: 'g',
-        name: 'beef',
-        prep_note: 'ground / mince (Note 2)',
-      },
-    );
-    expect(parseIngredientLine('1/4 cup / 65ml  water')[0]).toMatchObject({
+  test("the amount in the reader's system wins, the other leaves the name", () => {
+    const beef = '500 g / 1 lb   beef (, ground / mince (Note 2))';
+    expect(parseIngredientLine(beef, 'us')[0]).toMatchObject({
+      quantity: 1,
+      unit: 'lb',
+      name: 'beef',
+      prep_note: 'ground / mince (Note 2)',
+    });
+    expect(parseIngredientLine(beef, 'metric')[0]).toMatchObject({
+      quantity: 500,
+      unit: 'g',
+      name: 'beef',
+    });
+  });
+
+  test('either order, and US when no system is given', () => {
+    expect(parseIngredientLine('1/4 cup / 65ml  water', 'us')[0]).toMatchObject({
       quantity: 0.25,
       unit: 'cup',
       name: 'water',
     });
+    expect(parseIngredientLine('1/4 cup / 65ml  water', 'metric')[0]).toMatchObject({
+      quantity: 65,
+      unit: 'ml',
+      name: 'water',
+    });
+    // Spec section 11: US by default, matching user_settings.unit_system.
+    expect(parseIngredientLine('1 lb / 500 g beef')[0]).toMatchObject({ quantity: 1, unit: 'lb' });
+    expect(parseIngredientLine('1 lb / 500 g beef', 'metric')[0]).toMatchObject({
+      quantity: 500,
+      unit: 'g',
+    });
+  });
+
+  test('a bracketed alternate counts too, and never stays in the name', () => {
+    const flour = '3 cups (360g) King Arthur Unbleached All-Purpose Flour';
+    expect(parseIngredientLine(flour, 'us')[0]).toMatchObject({
+      quantity: 3,
+      unit: 'cup',
+      name: 'King Arthur Unbleached All-Purpose Flour',
+    });
+    expect(parseIngredientLine(flour, 'metric')[0]).toMatchObject({
+      quantity: 360,
+      unit: 'g',
+      name: 'King Arthur Unbleached All-Purpose Flour',
+    });
+    expect(parseIngredientLine('1 tbsp (15 ml) vanilla', 'metric')[0]).toMatchObject({
+      quantity: 15,
+      unit: 'ml',
+      name: 'vanilla',
+    });
+  });
+
+  test('a bracketed package size is not an alternate amount', () => {
+    // Spec section 10: the size is a note and "can" is the unit, in either system.
+    for (const system of ['us', 'metric'] as const) {
+      expect(parseIngredientLine('1 (14 oz) can black beans, drained', system)[0]).toMatchObject({
+        quantity: 1,
+        unit: 'can',
+        name: 'black beans',
+      });
+    }
+  });
+
+  test('one amount alone is left as written, for display to convert', () => {
+    // Spec 4.7: nothing to choose between, so the stored unit does not change.
+    expect(parseIngredientLine('2 cups flour', 'metric')[0]).toMatchObject({
+      quantity: 2,
+      unit: 'cup',
+    });
+    expect(parseIngredientLine('500 g beef', 'us')[0]).toMatchObject({ quantity: 500, unit: 'g' });
   });
 
   test('a slash inside a name is left alone', () => {

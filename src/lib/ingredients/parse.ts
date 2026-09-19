@@ -1,6 +1,7 @@
 // Ingredient line parsing (spec 4.3, 6, 10). Pure: text in, rows out, shaped
 // like recipe_ingredients so the save RPC can take them as-is.
 import { parseIngredient, type Ingredient } from 'parse-ingredient';
+import { isMeasured, systemOf, type UnitSystem } from '@/lib/units';
 
 export interface ParsedLine {
   raw_text: string;
@@ -77,12 +78,23 @@ function takeTrailingParen(text: string): { text: string; note: string | null } 
   return { text, note: null };
 }
 
-// "500 g / 1 lb beef", "1/4 cup / 65ml water": the same amount twice, metric and
-// imperial. parse-ingredient takes the first and leaves "/ 1 lb beef" as the name.
-function dropAlternateMeasure(description: string): string {
-  if (!description.startsWith('/')) return description;
-  const alt = one(description.slice(1));
-  return alt && alt.quantity !== null && unitOf(alt) ? alt.description : description;
+// Recipe sites often give the same amount twice so the reader can take their
+// pick: "500 g / 1 lb beef" after a slash, "3 cups (360g) flour" in brackets.
+// parse-ingredient keeps the first and leaves the other in the name. Returns the
+// second amount and the name left over once it is out of the way.
+function takeAlternateAmount(description: string): { amount: Ingredient; rest: string } | null {
+  const paren = /^\(([^)]*)\)\s*/.exec(description);
+  // Reparse the line from the alternate on. parse-ingredient needs the name that
+  // follows an amount before it will place the unit ("360g" alone is quantity 360
+  // of nothing), so the bracket's contents are spliced in ahead of that name.
+  const text = description.startsWith('/')
+    ? description.slice(1)
+    : paren
+      ? `${paren[1]!.trim()} ${description.slice(paren[0].length)}`
+      : null;
+  if (text === null) return null;
+  const amount = one(text);
+  return amount?.quantity != null ? { amount, rest: amount.description } : null;
 }
 
 // parse-ingredient calls any line starting with "For " a header, which would
@@ -113,7 +125,7 @@ function splitDescription(description: string) {
 }
 
 /** Parses one line. Returns [] for a section header, two rows for "salt and pepper". */
-export function parseIngredientLine(line: string): ParsedLine[] {
+export function parseIngredientLine(line: string, system: UnitSystem = 'us'): ParsedLine[] {
   const raw = line.trim();
   let text = raw.replace(BULLET, '');
   if (!text) return [];
@@ -170,13 +182,15 @@ export function parseIngredientLine(line: string): ParsedLine[] {
 
   const ing = one(text);
   if (!ing) return [];
+  let quantity = ing.quantity;
+  let quantityMax = ing.quantity2;
   let unit = unitOf(ing);
-  let description = dropAlternateMeasure(ing.description);
+  let description = ing.description;
   const notes: string[] = [];
 
   // "1 (14 oz) can black beans": the size goes to the note, the unit after it counts.
   const paren = /^\(([^)]*)\)\s*/.exec(description);
-  if (paren && ing.quantity !== null && !unit) {
+  if (paren && quantity !== null && !unit) {
     notes.push(paren[1]!.trim());
     const after = one(`1 ${description.slice(paren[0].length)}`);
     if (after && unitOf(after)) {
@@ -186,6 +200,23 @@ export function parseIngredientLine(line: string): ParsedLine[] {
       description = description.slice(paren[0].length);
     }
   }
+  // Given the amount in both systems, keep the one the user reads in (spec 4.7).
+  // The site's own pairing beats converting: "500 g / 1 lb" is the author's
+  // shopping number, where converting 500 g ourselves would render 1.1 lb.
+  const alternate = quantity !== null && isMeasured(unit) ? takeAlternateAmount(description) : null;
+  const altUnit = alternate && unitOf(alternate.amount);
+  // Two measured units in different systems is the same amount said twice. A
+  // bracket holding anything else ("(2 packets)", "(Note 2)") is left alone.
+  if (alternate && isMeasured(altUnit) && systemOf(altUnit) !== systemOf(unit)) {
+    if (systemOf(altUnit) === system) {
+      quantity = alternate.amount.quantity;
+      quantityMax = alternate.amount.quantity2;
+      unit = altUnit;
+    }
+    // Either way the amount we did not take is a duplicate, not part of the name.
+    description = alternate.rest;
+  }
+
   if (ing.unitOfMeasureID && SIZE_WORDS.has(ing.unitOfMeasureID)) {
     description = `${ing.unitOfMeasure} ${description}`;
   }
@@ -193,8 +224,8 @@ export function parseIngredientLine(line: string): ParsedLine[] {
   if (EACH.test(description)) {
     const shared = {
       raw_text: raw,
-      quantity: ing.quantity,
-      quantity_max: ing.quantity2,
+      quantity,
+      quantity_max: quantityMax,
       unit,
       prep_note: isOptionalNote ? null : parenNote,
       is_optional: optional,
@@ -220,8 +251,8 @@ export function parseIngredientLine(line: string): ParsedLine[] {
   return [
     {
       raw_text: raw,
-      quantity: ing.quantity,
-      quantity_max: ing.quantity2,
+      quantity,
+      quantity_max: quantityMax,
       unit,
       name: split.name || raw,
       prep_note: notes.length ? notes.join(', ') : null,
@@ -231,7 +262,10 @@ export function parseIngredientLine(line: string): ParsedLine[] {
 }
 
 /** Parses a textarea or an import's ingredient list. Header lines set the section. */
-export function parseIngredients(input: string | string[]): ParsedIngredient[] {
+export function parseIngredients(
+  input: string | string[],
+  system: UnitSystem = 'us',
+): ParsedIngredient[] {
   const lines = Array.isArray(input) ? input : input.split(/\r?\n/);
   const out: ParsedIngredient[] = [];
   let section: string | null = null;
@@ -242,7 +276,7 @@ export function parseIngredients(input: string | string[]): ParsedIngredient[] {
       section = text.replace(/:\s*$/, '').trim() || null;
       continue;
     }
-    for (const parsed of parseIngredientLine(line)) {
+    for (const parsed of parseIngredientLine(line, system)) {
       out.push({ ...parsed, position: out.length, section });
     }
   }

@@ -768,6 +768,23 @@ household. Not a sync mechanism.
   "1 (14 oz) can black beans" (qty 1, unit "can", name "black beans", note
   "14 oz"), "salt and pepper" (two ingredients), inline section headers,
   metric units, non-English pages (import as-is; tagging will mostly miss).
+- **The amount given twice**, metric and US, either after a slash
+  ("500 g / 1 lb beef") or in brackets ("3 cups (360g) flour"): keep the one
+  matching the importing user's `unit_system` and drop the other, which is a
+  duplicate and never part of the name. The site's own pairing is the author's
+  shopping number, so taking it beats converting: converting 500 g renders
+  1.1 lb where the author wrote 1 lb. This is the one place the unit setting
+  reaches stored data, and only because there is a choice to make; a line with
+  one amount is stored as written and converted at display time (4.7). Two
+  measured units in different systems is the test, so "(2 packets)" and
+  "(Note 2)" are left to their own cases. Applies to the manual form too,
+  since a pasted line can carry both.
+- WP Recipe Maker, which a large share of food blogs run, puts the prep in a
+  trailing parenthetical and leaves the comma in: "1 onion (, finely chopped)",
+  "Shredded cheese ((Note 3))", "Taco sauce ((optional))". The parenthetical is
+  the prep note; one level of nesting unwraps, a genuinely nested note
+  ("2 cloves garlic (minced (or sub oil))") stays whole. "1 tsp EACH cumin,
+  paprika" is one amount shared by several ingredients, one row each.
 - Images: copied into storage at import (4.4a), so a site removing or
   moving its photo does not affect the app. A site that blocks image
   fetches with a 403 leaves the recipe imageless with a retry button; the
@@ -1060,6 +1077,9 @@ least one test.
 - "juice of 1 lemon" → name "lemon"
 - "For the sauce:" → section header, not an ingredient
 - "Optional: chopped cilantro" → is_optional true
+- "500 g / 1 lb beef" → qty 1 unit lb for a US reader, 500 g for a metric one; "3 cups (360g) flour" likewise, and "(360g)" never stays in the name
+- "1 onion (, finely chopped)" → name "onion", prep "finely chopped"; "Taco sauce ((optional))" → is_optional true
+- "1 tsp EACH cumin powder, paprika" → two ingredients, 1 tsp each
 
 **`lib/ingredients/normalize.ts`**
 
@@ -1144,7 +1164,9 @@ least one test.
 
 Decided:
 
-- US units by default; metric is a per-user display setting.
+- US units by default; metric is a per-user display setting. It also decides
+  which amount an import keeps when the page gives both (6), the only case
+  where it reaches stored data.
 - Week starts Sunday; configurable per user.
 - Calendar plan with per-day meal toggles and drag reordering.
 - Two stores, Winco (default) and Costco, with a catalog-learned store per

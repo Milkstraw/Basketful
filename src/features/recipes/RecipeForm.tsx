@@ -16,6 +16,7 @@ import { toast } from 'sonner';
 import { findExistingTag } from '@/features/tagging/custom';
 import { reportError } from '@/lib/report';
 import { useAliasIndex, useCreateTag, useTagVocabulary, type IngredientRow } from './api';
+import { usePlanDefaults } from './detailApi';
 import { IngredientPreview } from './IngredientPreview';
 import { TagPicker } from './TagPicker';
 
@@ -130,6 +131,9 @@ export function RecipeForm({
   const vocabulary = useTagVocabulary();
   const aliases = useAliasIndex();
   const createTag = useCreateTag();
+  // A page giving both metric and US amounts is read in the units this user chose
+  // (spec 4.7). Lines with one amount are stored as written either way.
+  const system = usePlanDefaults(householdId).data?.unitSystem ?? 'us';
 
   const initialIngredients = initial.ingredientRows
     ? rowsToText(initial.ingredientRows)
@@ -140,7 +144,7 @@ export function RecipeForm({
   const [cook, setCook] = useState(text(initial.cookMinutes));
   const [ingredientText, setIngredientText] = useState(initialIngredients);
   const [rows, setRows] = useState<IngredientRow[]>(
-    () => initial.ingredientRows ?? parseIngredients(initialIngredients),
+    () => initial.ingredientRows ?? parseIngredients(initialIngredients, system),
   );
   const [parsedText, setParsedText] = useState(initialIngredients);
   const [instructionText, setInstructionText] = useState(
@@ -152,11 +156,22 @@ export function RecipeForm({
   // Re-parse on blur; corrections in the preview last until the text changes.
   const reparse = () => {
     if (ingredientText === parsedText) return rows;
-    const next = parseIngredients(ingredientText);
+    const next = parseIngredients(ingredientText, system);
     setRows(next);
     setParsedText(ingredientText);
     return next;
   };
+
+  // The setting loads a beat after the first parse, so re-read the text once it
+  // arrives, while it is still the text these rows came from. An edit starts from
+  // rows already saved, corrections included; those are never re-parsed here.
+  const [parsedSystem, setParsedSystem] = useState(system);
+  if (system !== parsedSystem) {
+    setParsedSystem(system);
+    if (!initial.ingredientRows && ingredientText === parsedText) {
+      setRows(parseIngredients(ingredientText, system));
+    }
+  }
 
   const detected = useMemo(
     () => detectFor(title, normalizeRows(rows, aliases.data), vocabulary.data, structured),
