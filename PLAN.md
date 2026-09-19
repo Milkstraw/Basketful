@@ -363,6 +363,20 @@ of you see the same tags regardless of which version you're viewing.
   (qty / unit / name / prep) with inline correction. Saving creates the
   recipe, its `original` version, ingredients, and runs tagging.
 - Edit, duplicate ("Save as new recipe"), archive (soft), unarchive.
+- **The primary action does not live below the fold.** `RecipeForm` put its
+  buttons after every field, so saving an import that needed no edits meant
+  scrolling past the whole form to reach "Save recipe" — and the same for
+  manual entry and for edit. The primary action sits in a bar that sticks to
+  the top of the form, where a preview that is already right can be saved in
+  one tap. A form with one action has it only there; a form with several (edit
+  offers "Update original" and "Save as our version") keeps the primary one on
+  top and the full row at the bottom, because choosing between them is a
+  deliberate act that belongs after reading. The bar is top-anchored and not
+  bottom-anchored because the floating pill nav owns the bottom of the screen
+  (12), which is the same collision 13 notes for a banner.
+- The same applies to **"Add to this week"** on recipe detail, which sits below
+  the ingredients and steps. Arriving from the add screen of 4.5a, where the
+  intent is already "put this on Monday", it is on top.
 
 ### 4.4 URL import
 
@@ -476,7 +490,7 @@ is complete.
   that has recipes moves them to Unscheduled. Stored in `plan_days`.
 - **Adding a recipe**: from the library ("Add to this week" → pick a day or
   Unscheduled) or from the plan's own "+" on a day row, which opens the
-  library in picker mode. A day's "+" is there only until the day has its
+  **add screen** of 4.5a. A day's "+" is there only until the day has its
   meal, and a day that is off or already taken cannot be picked in either
   sheet. Set servings with the stepper below (default 4).
   The plan stores `version_id` = the adding user's active version (4.6)
@@ -535,6 +549,38 @@ is complete.
   out of date (see section 6, data integrity).
 - Marking a plan done increments `cooked_count` and sets `last_cooked_at` on
   every recipe in it (once per plan; idempotent).
+
+### 4.5a Add a recipe to a day
+
+The "+" on a day row used to open the library with `?pick=` parameters, which
+left the nav pill in place and made the card a link to the recipe. Choosing a
+meal therefore meant: tap "+", tap a card, read a whole recipe, scroll past
+every ingredient and step, and only then reach "Add to Mon 21" at the bottom.
+Four screens and a scroll to put a known recipe on a night.
+
+Its own screen instead, at `/plan/:weekStart/add/:day` (`day` is 0-6 or `u` for
+Unscheduled). Full screen with no nav pill, the way cook mode already is: this
+is one errand with one way out, and a tab bar during it only invites leaving it
+half-done.
+
+- **Header**: "Add to Mon 21", from the same `dayLabel` the picker heading uses
+  today, or "Add to Unscheduled". An X closes back to `/plan/:weekStart`.
+- **Search and filter** as the library has them (4.1), because choosing from a
+  hundred recipes without them is scrolling. Filter state stays in the URL like
+  the library's does.
+- **Tapping a card adds the recipe** and is the whole interaction. No opening
+  the recipe, no confirming, no servings step first: the servings stepper and
+  the version are already editable on the card in the plan afterwards, which is
+  where someone who cares is looking anyway.
+- **A one-tap add needs a one-tap undo.** Adding toasts "Added to Mon 21" with
+  Undo, the pattern archive already uses. A mis-tap on a dense grid is cheap to
+  make and must be cheap to take back.
+- **An icon on the card opens the recipe** for when the choice is not obvious,
+  at `/recipes/:id` with the day carried along, so its own add button finishes
+  the job. That path stays for the deliberate case; it stops being the only one.
+- **After a day's add the screen closes**, because a day holds one meal (1) and
+  the "+" that opened it is now gone. Adding to Unscheduled leaves it open,
+  since a pile takes more than one.
 
 ### 4.6 Recipe versions: original and edited
 
@@ -908,6 +954,9 @@ household. Not a sync mechanism.
    Unscheduled bucket, ad-hoc items with store picker, "Rearrange" (the
    drag-and-drop sheet of 4.5), "Generate / Regenerate list", "Go shopping".
 7. **Shopping** (`/plan/:weekStart/shop?store=`) — 4.8, store tabs.
+6a. **Add a recipe to a day** (`/plan/:weekStart/add/:day`) — 4.5a. Full
+   screen, no nav pill: "Add to Mon 21", search and filter, an X to close, and
+   a tap on a card adds it with an Undo toast.
 7a. **Item sources** (`/plan/:weekStart/shop/item/:itemId`) — 4.8.
 8. **Settings** (`/settings`) — week start, unit system, stores (add,
    rename, reorder, set default, per-store aisle order), staples list,
