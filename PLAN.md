@@ -377,6 +377,25 @@ of you see the same tags regardless of which version you're viewing.
 - The same applies to **"Add to this week"** on recipe detail, which sits below
   the ingredients and steps. Arriving from the add screen of 4.5a, where the
   intent is already "put this on Monday", it is on top.
+- **A save that fails says why, on the field that caused it.** Today every
+  failure collapses into one toast, "Could not save the recipe. Try again.",
+  because `onError` reports the error and then throws the text away. The same
+  generic line covers a stale save, a refused permission and a validation
+  problem, so there is nothing to act on and no way to tell which field is at
+  fault. Two halves:
+  - **Check before sending.** A missing title or an ingredient row with no name
+    is caught in the form, marked with `aria-invalid` on the field itself —
+    which already draws the `danger` ring — and named in a message beside it.
+    Submit does not proceed, and the first bad field is scrolled to and focused.
+    What is **not** a rule: a quantity or a unit. Both columns are nullable and
+    plenty of real lines have neither ("Salt", "Shredded cheese", "to taste"),
+    so nothing may reject a row for lacking them.
+  - **Pass the reason through when it comes from the database.** The RPC raises
+    with its own SQLSTATEs already (`BF409` for a stale save, `42501` for a
+    version the caller may not edit, `22023` for malformed input, `P0002` for a
+    missing recipe), and edit already maps `BF409` to a sentence of its own.
+    Every path gets that treatment instead of one catch-all, and an error with
+    no mapping shows its message rather than hiding it.
 
 ### 4.4 URL import
 
@@ -1353,7 +1372,7 @@ contrast):
 | card-lilac | #B7B9E8 | recipe card tint 5 (circle #A3A6DF) |
 | card-coral | #E2977F | recipe card tint 6 (circle #D5866D) |
 | warn | #B9541B | "optional" badge text (dashed #E4B79E outline) |
-| danger | #B3261E | delete, destructive confirms |
+| danger | #B3261E | delete, destructive confirms, invalid form fields (`aria-invalid` ring) |
 
 Text on every card tint is `ink` at 100% for titles and 70% for meta; the
 builder verifies 4.5:1 for body text on each tint (coral and lilac are the

@@ -294,6 +294,19 @@ for each; where it is silent the change says so in its commit message.
       one-action and multi-action layouts, `ImportRecipePage.test.tsx` saves
       without scrolling, `EditRecipePage.test.tsx` still picks the right action
       per button, and the bar clears 48 px with a keyboard open at 390 px.
+- [ ] **P5-09** A failed save names its reason and marks the field (spec 4.3).
+      `Field` takes an error message and sets `aria-invalid`, which already
+      draws the `danger` ring, and `IngredientPreview` marks the offending row.
+      Submit validates first, stops, and scrolls the first bad field into view.
+      Quantity and unit are explicitly **not** required: both columns are
+      nullable and "Salt" is a real line. Server errors stop collapsing into
+      "Could not save the recipe. Try again." — the RPC's SQLSTATEs each get a
+      sentence, the way `STALE_SAVE` already does, and an unmapped error shows
+      its own message. Done when a test covers a blocked submit marking the
+      right field, a quantity-less row saving, and each mapped SQLSTATE
+      producing its own message. Needs the failing input first: nothing in the
+      schema or the RPC requires a quantity, so the reported trigger is not the
+      cause and reproducing it is part of the task.
 
 ## P6 — Session durability
 
