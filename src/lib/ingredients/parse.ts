@@ -42,6 +42,48 @@ const SALT_AND_PEPPER = /^salt and (?:black )?pepper\b[,\s]*/i;
 const BULLET = /^[-*•]\s+/;
 // "For garnish: parsley" / "For serving, lime wedges" are ingredients with a note.
 const FOR_NOTE = /^(for [^,:]+)[,:]\s*(?=\S)/i;
+// "1 tsp EACH garlic powder, onion powder, oregano": one amount, several ingredients.
+const EACH = /^each(?:\s+of)?\s+/i;
+
+// WP Recipe Maker (a large share of food blogs) puts the prep in a trailing
+// parenthetical, sometimes nested: "1 onion (, finely chopped)",
+// "500 g beef (, ground (Note 2))", "Taco sauce ((optional))". Left in place the
+// parens end up glued to the name and their commas split the prep wrongly.
+function takeTrailingParen(text: string): { text: string; note: string | null } {
+  const trimmed = text.trimEnd();
+  if (!trimmed.endsWith(')')) return { text, note: null };
+  let depth = 0;
+  for (let i = trimmed.length - 1; i >= 0; i--) {
+    const c = trimmed[i];
+    if (c === ')') depth++;
+    else if (c === '(') depth--;
+    if (depth === 0) {
+      // A line that is nothing but a parenthetical has no name left; leave it.
+      const before = trimmed.slice(0, i).trim();
+      if (!before) return { text, note: null };
+      // "(, minced)": the comma belongs to the sentence the site cut it out of.
+      let note = trimmed
+        .slice(i + 1, -1)
+        .replace(/^[,\s]+/, '')
+        .trim();
+      // "((Note 2))": a note that is itself nothing but a parenthetical unwraps once.
+      // A scan finding no note there means the parens wrap the whole thing.
+      if (note.startsWith('(') && takeTrailingParen(note).note === null) {
+        note = note.slice(1, -1).trim();
+      }
+      return { text: before, note: note || null };
+    }
+  }
+  return { text, note: null };
+}
+
+// "500 g / 1 lb beef", "1/4 cup / 65ml water": the same amount twice, metric and
+// imperial. parse-ingredient takes the first and leaves "/ 1 lb beef" as the name.
+function dropAlternateMeasure(description: string): string {
+  if (!description.startsWith('/')) return description;
+  const alt = one(description.slice(1));
+  return alt && alt.quantity !== null && unitOf(alt) ? alt.description : description;
+}
 
 // parse-ingredient calls any line starting with "For " a header, which would
 // silently drop "For serving, lime wedges". A header ends with ":" or is a
@@ -78,6 +120,10 @@ export function parseIngredientLine(line: string): ParsedLine[] {
 
   if (isHeader(text)) return [];
 
+  const trailing = takeTrailingParen(text);
+  text = trailing.text;
+  const parenNote = trailing.note;
+
   let forNote: string | null = null;
   const forMatch = FOR_NOTE.exec(text);
   if (forMatch) {
@@ -94,10 +140,15 @@ export function parseIngredientLine(line: string): ParsedLine[] {
     optional = true;
     text = text.replace(OPTIONAL_PAREN, '');
   }
+  const isOptionalNote = parenNote !== null && /^optional$/i.test(parenNote);
+  if (isOptionalNote) optional = true;
 
   const saltAndPepper = SALT_AND_PEPPER.exec(text);
   if (saltAndPepper) {
-    const prep = text.slice(saltAndPepper[0].length).trim() || null;
+    const prep =
+      [text.slice(saltAndPepper[0].length).trim(), isOptionalNote ? '' : (parenNote ?? '')]
+        .filter(Boolean)
+        .join(', ') || null;
     return ['salt', 'pepper'].map((name) => ({
       raw_text: raw,
       quantity: null,
@@ -120,7 +171,7 @@ export function parseIngredientLine(line: string): ParsedLine[] {
   const ing = one(text);
   if (!ing) return [];
   let unit = unitOf(ing);
-  let description = ing.description;
+  let description = dropAlternateMeasure(ing.description);
   const notes: string[] = [];
 
   // "1 (14 oz) can black beans": the size goes to the note, the unit after it counts.
@@ -139,6 +190,23 @@ export function parseIngredientLine(line: string): ParsedLine[] {
     description = `${ing.unitOfMeasure} ${description}`;
   }
 
+  if (EACH.test(description)) {
+    const shared = {
+      raw_text: raw,
+      quantity: ing.quantity,
+      quantity_max: ing.quantity2,
+      unit,
+      prep_note: isOptionalNote ? null : parenNote,
+      is_optional: optional,
+    };
+    const names = description
+      .replace(EACH, '')
+      .split(/,|\band\b/)
+      .map((n) => n.trim())
+      .filter(Boolean);
+    if (names.length) return names.map((name) => ({ ...shared, name }));
+  }
+
   // "to taste" at the end of the description is prep, not name.
   const toTaste = /[,\s]+to taste$/i.exec(description);
   if (toTaste) description = `${description.slice(0, toTaste.index)}, to taste`;
@@ -146,6 +214,7 @@ export function parseIngredientLine(line: string): ParsedLine[] {
   const split = splitDescription(description);
   if (partOf) notes.unshift(partOf);
   if (split.prep) notes.push(split.prep);
+  if (parenNote && !isOptionalNote) notes.push(parenNote);
   if (forNote) notes.push(forNote);
 
   return [

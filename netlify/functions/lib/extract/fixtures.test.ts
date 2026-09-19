@@ -65,6 +65,52 @@ describe('real pages with JSON-LD', () => {
     expect(recipe?.recipeCategory).toEqual(['Entrée', 'Side', 'Soup']);
   });
 
+  test('recipetineats (WordPress Recipe Maker): trailing parentheticals, dual amounts, EACH', () => {
+    const [recipe] = extract(
+      'recipetineats-wprm.html',
+      'https://www.recipetineats.com/ground-beef-tacos-recipe/',
+    );
+    expect(recipe).toMatchObject({ title: 'Old School Beef Taco recipe', servings: 4 });
+    expect(recipe?.ingredients).toHaveLength(19);
+    // The prep sits in a trailing parenthetical and the amount is given twice.
+    expect(recipe?.ingredients[4]).toBe('500 g / 1 lb beef (, ground / mince (Note 2))');
+    const parsed = parseIngredients(recipe!.ingredients);
+    // EACH turns two lines into five rows, so 19 lines become 22.
+    expect(parsed).toHaveLength(22);
+    expect(parsed.map((l) => l.name)).toEqual([
+      'crispy taco shells',
+      'oil',
+      'garlic cloves',
+      'onion',
+      'beef',
+      'tomato paste',
+      'water',
+      'garlic powder',
+      'onion powder',
+      'dried oregano',
+      'cumin powder',
+      'paprika',
+      'cayenne pepper',
+      'salt',
+      'black pepper',
+      'Shredded cheese',
+      'Shredded iceberg lettuce',
+      'tomatoes',
+      'red or white onion',
+      'Sour cream',
+      'Taco sauce',
+      'Other: coriander/cilantro',
+    ]);
+    // No stray bracket lands in a name or a note.
+    expect(parsed.filter((l) => /[()]/.test(l.name))).toEqual([]);
+    expect(parsed.find((l) => l.name === 'beef')).toMatchObject({
+      quantity: 500,
+      unit: 'g',
+      prep_note: 'ground / mince (Note 2)',
+    });
+    expect(parsed.find((l) => l.name === 'Taco sauce')).toMatchObject({ is_optional: true });
+  });
+
   test('bonappetit: yield as a "Makes 16" string', () => {
     const [recipe] = extract('bonappetit.html', 'https://www.bonappetit.com/');
     expect(recipe).toMatchObject({

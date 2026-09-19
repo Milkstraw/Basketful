@@ -16,3 +16,4 @@ section 8, phase 1). Test data only; the pages belong to their publishers.
 | `kingarthurbaking.html` | https://www.kingarthurbaking.com/recipes/classic-sandwich-bread-recipe | JSON-LD |
 | `pinchofyum-tasty.html` | https://pinchofyum.com/the-best-soft-chocolate-chip-cookies | Tasty Recipes plugin |
 | `nytcooking.html` | https://cooking.nytimes.com/recipes/1015819-chocolate-chip-cookies | Fetched without an account |
+| `recipetineats-wprm.html` | https://www.recipetineats.com/ground-beef-tacos-recipe/ | WordPress Recipe Maker. Fetched 2026-09-19. The ingredient lines carry the prep in a trailing parenthetical (`1 onion (, finely chopped)`), dual metric/imperial amounts (`500 g / 1 lb beef`), and `EACH` for a shared amount |
