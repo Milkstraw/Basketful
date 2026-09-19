@@ -17,10 +17,15 @@ export interface CatalogItem {
 
 const catalogKey = (householdId: string | undefined) => ['catalog', householdId] as const;
 
-export function useCatalog(householdId: string | undefined) {
+/**
+ * `enabled` is how the Settings section keeps the catalog off the wire until
+ * someone opens it: it is the one query on that screen whose size grows with
+ * use, and nothing above the fold needs it.
+ */
+export function useCatalog(householdId: string | undefined, enabled = true) {
   return useQuery({
     queryKey: catalogKey(householdId),
-    enabled: !!householdId,
+    enabled: !!householdId && enabled,
     queryFn: async (): Promise<CatalogItem[]> => {
       const { data, error } = await supabase
         .from('ingredient_catalog')

@@ -26,7 +26,11 @@ import { useStores } from './storesApi';
 export function CatalogSection() {
   const household = useHousehold();
   const householdId = household.data?.household_id;
-  const catalog = useCatalog(householdId);
+  // Closed to begin with: the catalog grows a row per ingredient the household
+  // ever buys, and open it made every other setting a long scroll away. It is
+  // also not fetched until it is opened, so Settings costs one query less.
+  const [open, setOpen] = useState(false);
+  const catalog = useCatalog(householdId, open);
   const stores = useStores(householdId);
   const addItem = useAddCatalogItem(householdId);
   const updateItem = useUpdateCatalogItem(householdId);
@@ -36,9 +40,6 @@ export function CatalogSection() {
   const [name, setName] = useState('');
   const [staplesOnly, setStaplesOnly] = useState(false);
   const [editing, setEditing] = useState<CatalogItem | null>(null);
-  // Closed to begin with: the catalog grows a row per ingredient the household
-  // ever buys, and open it made every other setting a long scroll away.
-  const [open, setOpen] = useState(false);
 
   const fail = (message: string) => (error: unknown) => {
     reportError(error, { action: 'edit catalog' });
@@ -69,11 +70,15 @@ export function CatalogSection() {
   const all = catalog.data ?? [];
   const list = all.filter((i) => !staplesOnly || i.is_staple);
   const staples = all.filter((i) => i.is_staple).length;
-  const summary = catalog.isLoading
-    ? 'Loading…'
-    : `${all.length} ${all.length === 1 ? 'ingredient' : 'ingredients'} · ${staples} ${
-        staples === 1 ? 'staple' : 'staples'
-      }`;
+  // Nothing is known about the catalog until it is opened, so the closed row
+  // says what the button does rather than a count it would have to fetch for.
+  const summary = !open
+    ? 'Aliases, aisle, store, and purchase unit'
+    : catalog.isPending
+      ? 'Loading…'
+      : `${all.length} ${all.length === 1 ? 'ingredient' : 'ingredients'} · ${staples} ${
+          staples === 1 ? 'staple' : 'staples'
+        }`;
 
   return (
     <section className="flex flex-col gap-3 rounded-card bg-surface p-5">
@@ -127,7 +132,7 @@ export function CatalogSection() {
             ))}
           </div>
 
-          {catalog.isLoading ? (
+          {catalog.isPending ? (
             <div className="flex flex-col gap-1.5">
               <Skeleton className="h-12 w-full rounded-tab" />
               <Skeleton className="h-12 w-full rounded-tab" />
