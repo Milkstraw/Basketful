@@ -815,8 +815,9 @@ household. Not a sync mechanism.
   can see anything, per the next bullet.
 - Every new account (email or Google) starts **pending** in
   `account_approvals` (`0023_account_approvals.sql`). The owner approves one
-  by setting `approved_at` in the Supabase Table Editor; there is no in-app
-  approval yet. Existing household members were approved by the migration.
+  by setting `approved_at` in the Supabase Table Editor; the admin portal of
+  section 14 moves that into the app, along with placing an approved account
+  in a household. Existing household members were approved by the migration.
 - An authenticated user with no household membership sees nothing else but:
   "Waiting for approval" while pending, or "Set up your household" once
   approved. `create_household(name)` makes the household, adds the caller as
@@ -824,7 +825,8 @@ household. Not a sync mechanism.
   pending accounts and accounts already in a household. RLS guarantees the
   rest even if the UI is bypassed, and the Netlify functions that fetch pages
   or images refuse a token whose user has no household. Inviting members into
-  an existing household is later work.
+  an existing household is later work, and section 14 is where an admin does
+  it on their behalf in the meantime.
 
 ---
 
@@ -993,6 +995,14 @@ Mobile first at 390 px wide; the layout must also be usable at desktop width
    collapsible ingredient panel scaled to the chosen servings, step
    ingredients highlighted when a step mentions them (simple substring match
    on ingredient names). Exit returns to the detail page.
+
+10. **Home** (`/`) — public, outside `AuthGate`. What the app is, what it
+    does with screenshots of the demo household, what it is not, and
+    "request access". A signed-in visitor is sent to `/recipes`. Section 15.
+11. **Admin portal** (`/admin`) — the pending-account queue, household
+    membership, copying recipes between households and to the curated set,
+    and the system's state. Reached from a Settings row that only an admin
+    sees, and every action refused by RPC for anyone else. Section 14.
 
 ---
 
@@ -1578,3 +1588,156 @@ migration 0019 shows. Options 1 and 2 are independent of the rest of section 13 
 land whenever there is a user base to justify them. Option 3 is a cache
 with copy-on-write, never the source of truth, and is not designed until
 the four questions above are answered.
+
+---
+
+## 14. Admin portal
+
+Everything in this section is done by hand today, which is the reason to
+build it. Approving an account means editing `approved_at` in the Supabase
+Table Editor, as section 5 says. Putting a recipe into a household means
+writing a migration by hand, as
+`supabase/migrations/2026-09-19-mediterranean-chicken-quinoa-bowl.sql` did.
+Both need a laptop, the dashboard, and neither leaves a trace.
+
+Not a general multi-tenant admin console. One person operates it, the surface
+stays small, and every action it takes is one a migration or a dashboard edit
+already does.
+
+**Who is an admin.** A new `platform_admins` table (`user_id` primary key),
+seeded with the owner in its migration. `household_members.role` is not it and
+must not become it: a household owner gaining reach into other households is
+exactly what this has to avoid. The client reads its own row to decide whether
+to show the entrance, and that read is cosmetic. Every privileged action is a
+`security definer` RPC that raises `42501` unless the caller is in
+`platform_admins`, so bypassing the UI achieves nothing. This keeps the
+pattern the rest of the app uses, multi-table writes through RPC with RLS
+underneath, and keeps the service-role key out of it, which a
+Netlify-function design would not.
+
+**Every write is logged.** `admin_audit_log`: actor, action, target household
+or user, a `jsonb` detail, timestamp. Written inside the same RPC as the
+action so the two cannot diverge. These writes land in other people's data,
+and without the log there is no answer to "when did this recipe appear in our
+library". Append-only, with no update or delete policy; admins read it in the
+portal.
+
+**What it does**
+
+1. **Authorize accounts.** The queue is `account_approvals` rows with
+   `approved_at` null, oldest first, with email and sign-up time. Approve sets
+   `approved_at`. Revoke clears it, and that account falls back to "Waiting
+   for approval" on its next load. Reject deletes the row and the `auth.users`
+   record, for a stray Google sign-up that is never going to be a member.
+   Section 5's "there is no in-app approval yet" stops being true.
+2. **Assign households.** Two gaps in section 5 close here: adding an approved
+   user to an **existing** household, which section 5 calls later work, and
+   creating a household for someone rather than making them do it. The second
+   reuses `seed_household()` so an admin-made household is identical to a
+   self-made one. Also change a member's role between owner and member, and
+   remove a member, which leaves the household's data alone.
+3. **Copy recipes to others.** Two shapes, and the curated machinery of
+   migration 0019 is the model for both.
+   - **Copy into a household**: the recipe and its ingredients are written
+     into a target household as a new recipe with its own original version.
+     The copy is theirs to edit and the source is untouched. This is
+     `save_recipe_version`'s job with the target household supplied instead of
+     the caller's, and it is what the hand-written migration above did.
+   - **Promote to curated**: a copy gets `household_id` null and joins the
+     global set every household already reaches through the library's
+     "Basketful" filter and "Add to our library" (P3-09). Demote reverses it.
+     Promote copies rather than moves, so the household that wrote it keeps
+     its own.
+   Never copy a variant of a locked original, and never copy across without
+   naming the source household in the audit log.
+4. **See the state of the system.** Counts of households, members, recipes and
+   imports this week. The newest failed import with its URL and the reason its
+   extractor gave. The unexpected-sign-out reports of P6-01 once they exist.
+   When the keep-alive last ran (P0-11), because a paused project and a broken
+   refresh look identical from the outside.
+
+**Ideas worth having, in the order I would build them**
+
+- **Notify on sign-up.** A queue nobody looks at is not a queue. One email or
+  push when a row appears.
+- **Manage the curated set** from here instead of writing seed migrations:
+  which recipes are global, add, remove, reorder.
+- **Import failures as a list**, not one newest row. Today a site whose format
+  broke is found when somebody complains. A list of failures by domain is the
+  input to fixing extraction, which is how the WP Recipe Maker quirks in
+  section 6 were found.
+- **View a household read-only**, for "it looks wrong on her account". The one
+  feature here that reads private data for a reason other than an action the
+  owner asked for, so: read-only, logged, and never a way to write as somebody
+  else.
+- **Delete a household and its data**, behind a typed confirmation, for a
+  household made by mistake. Last, because it is the only irreversible thing
+  here.
+
+**Where it lives.** `/admin`, reached from a Settings row that appears only
+for an admin. Not a fifth tab: the nav is four tabs by section 12, and this is
+not a daily screen.
+
+**Done when** a non-admin authenticated caller is refused by every admin RPC
+in a `supabase test db` test, the owner can approve an account and place it in
+a household without opening the dashboard, a recipe copied into a household is
+editable there and unchanged at its source, and every action has written a row
+in `admin_audit_log`.
+
+---
+
+## 15. Public home page
+
+The site has no public face. Everything sits behind `AuthGate`, `/` resolves
+to `/recipes`, and a visitor who was sent the link meets a sign-in form with no
+explanation of what they are signing in to. Section 13 notes the same absence
+from the other end: "this app has no public content for its crawler".
+
+**What it is.** One page at `/`, outside `AuthGate`, saying what Basketful is,
+who it is for, and what using it looks like. A signed-in visitor at `/` goes to
+`/recipes` instead, so the page is only ever seen by people who are not
+members.
+
+**Content, in order**
+
+1. What it is, in a sentence naming the actual job: plan the week's meals, get
+   one grocery list split by store, shop from your phone.
+2. Three or four things it does, each with a screenshot: import a recipe from a
+   URL, plan the week, the merged list grouped by aisle, shopping mode with
+   both phones in sync.
+3. What it is not: no nutrition, no ads, no social feed, one meal a day.
+   Section 1's non-goals read as features on a landing page.
+4. Access. Sign-ups are open but every account waits for approval (section 5),
+   so the call to action is **request access**, not "sign up free" — otherwise
+   the page promises what the next screen takes away. This is the page that
+   fills the queue section 14 drains.
+
+**Screenshots of a demo household.** A migration seeds one household, "The
+Sample Kitchen", with no members, a week of plans and a generated list, built
+from the curated recipes that are already global so no new content is invented.
+No member means nobody can sign into it, and RLS keeps every real user out.
+
+A Playwright script then captures the screenshots into `public/screenshots/`,
+run on demand rather than in CI. Hand-captured images were the alternative and
+they rot: the first redesign leaves the landing page advertising a UI that no
+longer exists, and nobody re-shoots them. Generated ones break visibly instead.
+A live interactive demo would beat both and is not worth the RLS carve-out it
+needs.
+
+**The installed app must not land here.** `manifest.webmanifest` has
+`start_url: "/"`. Left alone, every launch of the installed iPhone app opens
+the marketing page. `start_url` becomes `/recipes`; `id` stays `/` so the
+install keeps its identity rather than registering as a new app; `scope` stays
+`/`, which P3-01 needed so iOS does not open non-entry routes in a browser
+view. The page is fetched network-first, so a redesign is not stuck behind a
+cached app shell.
+
+**Constraints.** Section 12's tokens, type and dark mode; Lucide icons and no
+emoji; usable at 390 px and at desktop width; screenshots lazy-loaded and sized
+so the page is not a several-megabyte download. No tracking, so no cookie
+banner to need consent for.
+
+**Done when** a signed-out visitor at `/` reads what the app is and sees
+current screenshots, a signed-in visitor at `/` lands on `/recipes`, the
+installed app still opens on the library, and re-running the capture script
+after a UI change updates the images.
