@@ -262,6 +262,10 @@ for each; where it is silent the change says so in its commit message.
       across a second navigation, and marked items drop `will-change`. Done
       when `PageTransition.test.tsx` covers the held deadline and
       `e2e/motion.spec.ts` passes, including a fast double tab switch.
+- [x] **P5-05** Settings: the ingredient catalog opens from its own button
+      instead of standing open, with a count of ingredients and staples on the
+      closed row, so the sections below it are reachable. Done when
+      `CatalogSection.test.tsx` passes.
 
 ## Later (do not build)
 
