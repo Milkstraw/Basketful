@@ -472,8 +472,9 @@ export function ShoppingPage() {
   const valid = isDateString(week);
   const plan = usePlan(valid ? householdId : undefined, week);
   const planId = plan.data?.id;
-  const items = usePlanItems(planId);
-  usePlanItemsRealtime(planId);
+  // Realtime first: while its channel is down the items query polls instead.
+  const syncDown = usePlanItemsRealtime(planId);
+  const items = usePlanItems(planId, syncDown);
   const stores = useStores(householdId);
   const system = usePlanDefaults(householdId).data?.unitSystem ?? 'us';
   const [editing, setEditing] = useState<ShopItem | null>(null);

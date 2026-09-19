@@ -263,6 +263,15 @@ for each; where it is silent the change says so in its commit message.
       instead of standing open, so the sections below it are reachable, and is
       not fetched until it is opened. Open, its row counts the ingredients and
       staples it holds. Done when `CatalogSection.test.tsx` passes.
+- [x] **P5-06** A dropped realtime channel stopped being silent. `subscribe()`
+      was called without its status callback, so a websocket that died while
+      `navigator.onLine` stayed true left the shopping list looking synced
+      while the other phone ticked items off; nothing refetched until the app
+      was backgrounded or the network came back. Every rejoin now refetches,
+      and the items query polls while the channel is down. Done when
+      `shopApi.test.tsx` covers a rejoin refetching, each failure status
+      reporting the sync as down, and a rejoin mid-tap not overwriting the
+      optimistic value.
 
 ## P6 — Session durability
 

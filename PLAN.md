@@ -689,6 +689,15 @@ added, removed, re-scaled, or its version changed on the plan.
   subscription: keep a set of item ids with a pending local mutation and
   ignore incoming events for those ids until the mutation settles,
   otherwise a fast double tap flickers or reverts.
+- **A dropped channel must not look like a synced one.** `navigator.onLine`
+  stays true when only the websocket dies, so neither the offline banner nor
+  a reconnect refetch notices, and the list sits there looking current while
+  the other phone ticks items off. Read the status `subscribe()` reports:
+  supabase-js rejoins by itself, so every rejoin refetches to pick up what was
+  missed, and while the channel is down the items query polls. No banner for
+  it — polling keeps the list right instead of explaining that it is wrong,
+  and the two cases that need a screen already have one (offline banner,
+  paused-project gate).
 - Each row: checkbox, "2 yellow onions" in cooking units, purchase hint if
   any, and, when the item came from at least one recipe, a small link icon at
   the end of the name. Tapping the row toggles checked; tapping the icon
@@ -857,7 +866,7 @@ household. Not a sync mechanism.
   referenced version's `updated_at` is newer than the plan's last generation.
 - Archived recipes stay attached to plans and history.
 - Concurrent check-offs: last write wins per item; realtime keeps screens in
-  sync.
+  sync, and 4.8 says what happens when the channel silently drops.
 
 **Ops**
 

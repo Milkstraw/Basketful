@@ -2,7 +2,7 @@
 // screen's writes. Category and store changes from the long-press sheet go
 // through the RPC below so the catalog write-back lands in the same
 // transaction as the item update (multi-table write, per CLAUDE.md).
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
 import { supabase } from '@/lib/supabase';
@@ -40,10 +40,28 @@ export function isNetworkError(error: unknown): boolean {
 
 export const itemsKey = (planId: string | undefined) => ['plans', 'items', planId] as const;
 
-export function usePlanItems(planId: string | undefined) {
+/**
+ * How often to refetch while the realtime channel is down. Long enough to be
+ * cheap on a phone in a store, short enough that two people cannot get far
+ * with different ideas of what is already in the basket.
+ * ponytail: a fixed interval, only while degraded. If rejoining turns out to
+ * be unreliable in the installed iOS app, the fix is an explicit rejoin on
+ * visibilitychange (the freeze behind P6-03), not a shorter interval.
+ */
+const SYNC_DOWN_POLL_MS = 20_000;
+
+/**
+ * The items of the plan. `syncDown` comes from usePlanItemsRealtime: while the
+ * channel is down this polls, so a list that cannot hear the other phone is
+ * stale for seconds rather than until something happens to refetch it. The
+ * interval is a function so a tap pauses it — a poll landing between the
+ * optimistic update and its commit would put the checkmark back.
+ */
+export function usePlanItems(planId: string | undefined, syncDown = false) {
   return useQuery({
     queryKey: itemsKey(planId),
     enabled: !!planId,
+    refetchInterval: () => (syncDown && pendingMutations.size === 0 ? SYNC_DOWN_POLL_MS : false),
     queryFn: async (): Promise<ShopItem[]> => {
       const { data, error } = await supabase
         .from('plan_items')
@@ -64,15 +82,27 @@ export function usePlanItems(planId: string | undefined) {
  * check from the other phone shows up here without a manual refresh. Events
  * that arrive while any write of ours is in flight are dropped; the last
  * settle refetches (see pendingMutations).
+ *
+ * Returns whether the channel is currently down, for usePlanItems to poll on.
+ * A dropped socket used to be silent: `navigator.onLine` stays true when only
+ * the websocket dies, so neither the offline banner nor react-query's reconnect
+ * refetch noticed, and the list sat there looking synced. supabase-js rejoins
+ * on its own, so every rejoin refetches to pick up what was missed.
  */
-export function usePlanItemsRealtime(planId: string | undefined) {
+export function usePlanItemsRealtime(planId: string | undefined): boolean {
   const queryClient = useQueryClient();
+  // Live only once the channel says so, so a channel that never opens polls
+  // like one that dropped. The poll interval is longer than the time it takes
+  // to join, so a healthy mount never actually fetches twice.
+  const [live, setLive] = useState(false);
   useEffect(() => {
     if (!planId) return;
     // Live sync is a convenience: the list works without it, so a failure here
     // is reported and dropped rather than thrown. An effect that throws takes
     // the whole screen down to the error boundary, which is the last thing you
     // want mid-aisle.
+    let cancelled = false;
+    let joined = false;
     try {
       // Unique topic per mount: supabase.channel() hands back a same-named channel
       // that is still leaving after a quick remount, and subscribe() on it is a no-op.
@@ -86,14 +116,31 @@ export function usePlanItemsRealtime(planId: string | undefined) {
             queryClient.invalidateQueries({ queryKey: itemsKey(planId) });
           },
         )
-        .subscribe();
+        .subscribe((status) => {
+          // The old channel's CLOSED can arrive after the new one has joined.
+          if (cancelled) return;
+          if (status === 'SUBSCRIBED') {
+            setLive(true);
+            // A rejoin means events were missed while it was down. The first
+            // join has nothing to catch up on: the query has just fetched.
+            if (joined && pendingMutations.size === 0) {
+              queryClient.invalidateQueries({ queryKey: itemsKey(planId) });
+            }
+            joined = true;
+          } else if (status === 'CLOSED' || status === 'CHANNEL_ERROR' || status === 'TIMED_OUT') {
+            setLive(false);
+          }
+        });
       return () => {
+        cancelled = true;
         supabase.removeChannel(channel);
       };
     } catch (error) {
+      // No setState here: `live` is already false, so the poll is already on.
       reportError(error, { scope: 'plan items realtime', planId });
     }
   }, [planId, queryClient]);
+  return !live;
 }
 
 export interface Store {
