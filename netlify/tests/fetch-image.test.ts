@@ -7,7 +7,12 @@ const PNG = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
 
 function handler(overrides: Partial<Deps> = {}) {
   const deps: Deps = {
-    getUserId: async (jwt) => (jwt === 'good' ? 'user-1' : null),
+    authenticate: async (jwt) =>
+      jwt === 'good'
+        ? { userId: 'user-1' }
+        : jwt === 'no-household'
+          ? { failure: 'no_household' }
+          : { failure: 'no_session' },
     fetchImage: vi.fn(async (url: string) => ({
       url,
       status: 200,

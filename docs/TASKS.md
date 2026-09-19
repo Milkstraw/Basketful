@@ -231,6 +231,19 @@ motion, so that file is the spec for this phase.
       every item at full opacity and no residual transform, and the
       reduced-motion run commits with no travel.
 
+## P5 — Fixes from use
+
+Found while using the deployed app, not planned work. `PLAN.md` is the spec
+for each; where it is silent the change says so in its commit message.
+
+- [x] **P5-01** Name the three ways a Netlify function refuses a caller
+      (`no_session`, `no_household`, `misconfigured`) instead of one
+      `unauthorized`, log the refusal, refuse a `SUPABASE_SERVICE_ROLE_KEY`
+      that is not a service-role key, retry once through a session refresh
+      before giving up, and sign out locally rather than globally. Done when
+      `netlify/tests/auth.test.ts` and `src/features/recipes/importApi.test.ts`
+      pass and an import failure names its own cause.
+
 ## Later (do not build)
 
 Bookmarklet import, breakfast / lunch / dinner slots on a day row (today a

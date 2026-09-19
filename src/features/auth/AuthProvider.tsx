@@ -109,8 +109,12 @@ export function signInAsLocalTestUser() {
   return supabase.auth.signInAnonymously();
 }
 
+// `scope: 'local'` on purpose: the default revokes the user's sessions
+// everywhere, so signing out on the laptop killed the phone's session while it
+// still held a signature-valid token — the app kept working and every Netlify
+// function answered 401 until that token expired.
 export async function signOut() {
-  const { error } = await supabase.auth.signOut();
+  const { error } = await supabase.auth.signOut({ scope: 'local' });
   if (error) reportError(error, { scope: 'auth.signOut' });
   return { error };
 }
