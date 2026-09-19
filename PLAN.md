@@ -519,6 +519,12 @@ is complete.
   home-screen shortcut) targets the current week's plan if its status is not
   `done`, otherwise next week's plan, created on demand. The target is shown
   in the quick-add box ("adding to next week") so it is never a surprise.
+  One addition (P5-02, from use): the Shop tab also opens next week when this
+  week has no generated list and next week has one. Planning next week and
+  generating its list otherwise left the tab on this week's empty list, with
+  nothing leading to the list just built. The plan screen's top bar opens the
+  list for the week on screen, whichever week that is, and the shopping screen
+  steps week to week like the plan does.
 - **How was it?** For each recipe on a day that has passed, the plan card
   shows thumbs up / down. Sets `recipes.rating` (household-level in v1).
   Also editable from the recipe detail. Library filter "Would make again".

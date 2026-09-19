@@ -3,7 +3,10 @@
 // pickers write back to the catalog through the `set_item_placement` RPC.
 import { useEffect, useRef, useState } from 'react';
 import {
+  CalendarDays,
   ChevronDown,
+  ChevronLeft,
+  ChevronRight,
   Home,
   Link2,
   MoreVertical,
@@ -34,7 +37,7 @@ import { reportError } from '@/lib/report';
 import { weekStart as weekStartOf } from '@/lib/servings';
 import type { UnitSystem } from '@/lib/units';
 import { cn } from '@/lib/utils';
-import { usePlan, usePlanStatus } from './api';
+import { usePlan, usePlanListState } from './api';
 import {
   DEFAULT_AISLE_ORDER,
   aisleGroups,
@@ -56,7 +59,7 @@ import {
   useUpdateItemQuantity,
   type Store,
 } from './shopApi';
-import { activeWeekStart, isDateString, weekRangeLabel } from './weeks';
+import { activeListWeekStart, addDays, isDateString, weekRangeLabel } from './weeks';
 
 const lastTabKey = (householdId: string) => `basketful:shop-tab:${householdId}`;
 
@@ -65,10 +68,14 @@ export function ShopRedirect() {
   const household = useHousehold();
   const defaults = usePlanDefaults(household.data?.household_id);
   const thisWeek = weekStartOf(new Date(), defaults.data?.weekStartDow ?? 0);
-  const status = usePlanStatus(defaults.data ? household.data?.household_id : undefined, thisWeek);
-  if (defaults.isError || status.isError) return <Navigate to={`/plan/${thisWeek}/shop`} replace />;
-  if (!defaults.data || status.isPending) return <ShopSkeleton />;
-  const week = activeWeekStart(new Date(), defaults.data.weekStartDow, status.data);
+  const householdId = defaults.data ? household.data?.household_id : undefined;
+  const current = usePlanListState(householdId, thisWeek);
+  const next = usePlanListState(householdId, addDays(thisWeek, 7));
+  if (defaults.isError || current.isError || next.isError) {
+    return <Navigate to={`/plan/${thisWeek}/shop`} replace />;
+  }
+  if (!defaults.data || current.isPending || next.isPending) return <ShopSkeleton />;
+  const week = activeListWeekStart(new Date(), defaults.data.weekStartDow, current.data, next.data);
   return <Navigate to={`/plan/${week}/shop`} replace />;
 }
 
@@ -508,14 +515,32 @@ export function ShoppingPage() {
     <>
       <TopBar
         actions={
-          <Button
-            variant="surface"
-            size="circle"
-            aria-label="Back to plan"
-            onClick={() => navigate(`/plan/${week}`)}
-          >
-            <ShoppingBasket />
-          </Button>
+          <>
+            <Button
+              variant="surface"
+              size="circle"
+              aria-label="Previous week"
+              onClick={() => navigate(`/plan/${addDays(week, -7)}/shop`)}
+            >
+              <ChevronLeft />
+            </Button>
+            <Button
+              variant="surface"
+              size="circle"
+              aria-label="Next week"
+              onClick={() => navigate(`/plan/${addDays(week, 7)}/shop`)}
+            >
+              <ChevronRight />
+            </Button>
+            <Button
+              variant="surface"
+              size="circle"
+              aria-label="Back to plan"
+              onClick={() => navigate(`/plan/${week}`)}
+            >
+              <CalendarDays />
+            </Button>
+          </>
         }
       />
 

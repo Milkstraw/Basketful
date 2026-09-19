@@ -284,6 +284,14 @@ test('Finish shopping appears once a list exists and offers the roll-over', () =
   expect(screen.queryByRole('button', { name: 'Finish shopping' })).toBeNull();
 });
 
+// The Shop tab opens the week it judges active, which is not always the week
+// being looked at, so the plan needs its own way through to its own list.
+test("the top bar opens this week's list, whichever week is on screen", () => {
+  renderAt('/plan/2026-09-20');
+  fireEvent.click(screen.getByRole('button', { name: "This week's list" }));
+  expect(screen.getAllByTestId('where')[0]!.textContent).toBe('/plan/2026-09-20/shop');
+});
+
 test('Generate list, then Regenerate with a warning once a used version changed', () => {
   renderAt('/plan/2026-09-13');
   fireEvent.click(screen.getByRole('button', { name: 'Generate list' }));

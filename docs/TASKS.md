@@ -244,6 +244,12 @@ for each; where it is silent the change says so in its commit message.
       `netlify/tests/auth.test.ts` and `src/features/recipes/importApi.test.ts`
       pass and an import failure names its own cause.
 
+- [x] **P5-02** Reach the list for any week: `activeListWeekStart` sends the
+      Shop tab to next week when only next week has a list, the plan's top bar
+      opens the list for the week on screen, and the shopping screen gets the
+      plan's week chevrons. Done when `weeks.test.ts`, `PlanPage.test.tsx` and
+      `ShoppingPage.test.tsx` cover all three.
+
 ## Later (do not build)
 
 Bookmarklet import, breakfast / lunch / dinner slots on a day row (today a

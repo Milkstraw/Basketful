@@ -64,6 +64,30 @@ export function activeWeekStart(
   return thisWeekStatus === 'done' ? addDays(current, 7) : current;
 }
 
+/** A week's plan as the Shop tab needs to see it. Null status: no plan yet. */
+export interface WeekListState {
+  status: string | null;
+  hasList: boolean;
+}
+
+/**
+ * The week the Shop tab opens. `activeWeekStart` plus one rule: a list built
+ * for next week while this week has none is the list you meant. Without it,
+ * planning next week and generating its list left the tab on this week's empty
+ * one, with no way through to the list just built.
+ */
+export function activeListWeekStart(
+  today: Date,
+  weekStartDow: number,
+  thisWeek: WeekListState,
+  nextWeek: WeekListState,
+): string {
+  const current = weekStart(today, weekStartDow);
+  if (thisWeek.status === 'done') return addDays(current, 7);
+  if (!thisWeek.hasList && nextWeek.hasList) return addDays(current, 7);
+  return current;
+}
+
 /** A plan day that is already over: its date is before today. */
 export function isPastDay(start: string, day: number, today: Date): boolean {
   return addDays(start, day) < localDate(today);

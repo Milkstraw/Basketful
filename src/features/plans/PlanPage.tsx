@@ -574,7 +574,10 @@ export function PlanPage() {
 
   const generate = () =>
     generateList.mutate(plan.data!.id, {
-      onSuccess: () => toast.success('List is ready'),
+      onSuccess: () =>
+        toast.success('List is ready', {
+          action: { label: 'Open', onClick: () => navigate(`/plan/${week}/shop`) },
+        }),
       onError: fail('generate list', 'Could not build the list. Try again.'),
     });
 
@@ -673,6 +676,19 @@ export function PlanPage() {
               onClick={() => navigate(`/plan/${addDays(week, 7)}`)}
             >
               <ChevronRight />
+            </Button>
+            {/*
+              4.7: the way through to this week's list. Without it the Shop tab
+              was the only route, and that opens the week it thinks is active,
+              which is not the week being looked at here.
+            */}
+            <Button
+              variant="surface"
+              size="circle"
+              aria-label="This week's list"
+              onClick={() => navigate(`/plan/${week}/shop`)}
+            >
+              <ShoppingBasket />
             </Button>
           </>
         }

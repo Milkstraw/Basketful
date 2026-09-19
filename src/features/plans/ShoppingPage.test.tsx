@@ -2,7 +2,7 @@ import { cleanup, fireEvent, render, screen, within } from '@testing-library/rea
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import type { ShopItem } from './shop';
-import { ShoppingPage } from './ShoppingPage';
+import { ShopRedirect, ShoppingPage } from './ShoppingPage';
 
 const mutations = vi.hoisted(() => ({
   toggleChecked: vi.fn(),
@@ -17,11 +17,18 @@ const state = vi.hoisted(() => ({
   plan: null as unknown,
   items: [] as ShopItem[],
   stores: [] as unknown[],
+  thisWeek: { status: null as string | null, hasList: false },
+  nextWeek: { status: null as string | null, hasList: false },
 }));
 
 vi.mock('./api', () => ({
   usePlan: () => ({ data: state.plan, isPending: false, isError: false }),
   usePlanStatus: () => ({ data: null, isPending: false, isError: false }),
+  usePlanListState: (_householdId: string | undefined, weekStart: string) => ({
+    data: weekStart === '2026-09-13' ? state.thisWeek : state.nextWeek,
+    isPending: false,
+    isError: false,
+  }),
 }));
 vi.mock('./shopApi', () => ({
   usePlanItems: () => ({ data: state.items, isPending: false, isError: false, refetch: vi.fn() }),
@@ -70,6 +77,7 @@ function renderAt(path: string) {
   render(
     <MemoryRouter initialEntries={[path]}>
       <Routes>
+        <Route path="/shop" element={<ShopRedirect />} />
         <Route path="/plan/:weekStart/shop" element={<ShoppingPage />} />
         <Route path="*" element={<Where />} />
       </Routes>
@@ -80,6 +88,8 @@ function renderAt(path: string) {
 
 beforeEach(() => {
   localStorage.clear();
+  state.thisWeek = { status: null, hasList: false };
+  state.nextWeek = { status: null, hasList: false };
   Object.values(mutations).forEach((m) => m.mockReset());
   mutations.setPlacement.mockResolvedValue(undefined);
   mutations.updateQuantity.mockResolvedValue(undefined);
@@ -217,4 +227,31 @@ test('an empty list offers a way back to the plan', () => {
   expect(screen.getByText('Nothing to buy yet. Generate a list from the plan.')).toBeTruthy();
   fireEvent.click(screen.getByRole('button', { name: 'Go to the plan' }));
   expect(screen.getAllByTestId('where').at(-1)!.textContent).toBe('/plan/2026-09-13');
+});
+
+// Today is in the week of Sep 13 (the suite's fake clock), so "next week" is
+// Sep 20. A list built for next week used to be unreachable: the tab opened
+// this week's empty list and nothing led anywhere else.
+test('the Shop tab opens next week when that is where the list is', () => {
+  state.nextWeek = { status: 'shopping', hasList: true };
+  renderAt('/shop');
+  expect(screen.getAllByTestId('where')[0]!.textContent).toMatch(/^\/plan\/2026-09-20\/shop/);
+});
+
+test('the Shop tab stays on this week when this week has the list', () => {
+  state.thisWeek = { status: 'shopping', hasList: true };
+  state.nextWeek = { status: 'shopping', hasList: true };
+  renderAt('/shop');
+  expect(screen.getAllByTestId('where')[0]!.textContent).toMatch(/^\/plan\/2026-09-13\/shop/);
+});
+
+test('the week chevrons walk the list a week at a time', () => {
+  renderAt('/plan/2026-09-13/shop?store=winco');
+  fireEvent.click(screen.getByRole('button', { name: 'Next week' }));
+  expect(screen.getAllByTestId('where')[0]!.textContent).toMatch(/^\/plan\/2026-09-20\/shop/);
+  cleanup();
+
+  renderAt('/plan/2026-09-13/shop?store=winco');
+  fireEvent.click(screen.getByRole('button', { name: 'Previous week' }));
+  expect(screen.getAllByTestId('where')[0]!.textContent).toMatch(/^\/plan\/2026-09-06\/shop/);
 });
