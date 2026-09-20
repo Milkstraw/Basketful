@@ -272,7 +272,7 @@ for each; where it is silent the change says so in its commit message.
       `shopApi.test.tsx` covers a rejoin refetching, each failure status
       reporting the sync as down, and a rejoin mid-tap not overwriting the
       optimistic value.
-- [ ] **P5-07** The day row's "+" gets its own screen (spec 4.5a) at
+- [x] **P5-07** The day row's "+" gets its own screen (spec 4.5a) at
       `/plan/:weekStart/add/:day`, outside `AppShell` so the nav pill goes, the
       way `/recipes/:id/cook` already is. "Add to Mon 21" from `dayLabel`, an X
       back to the plan, the library's search and filter with their state in the

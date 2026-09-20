@@ -283,8 +283,8 @@ export function RecipeDetailPage() {
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [addOpen, setAddOpen] = useState(false);
   const navigate = useNavigate();
-  // Picker mode (P2-03): the plan's "+" sends ?pick=<week start>&day=<n|u>.
-  const pickWeek = search.get('pick') ?? undefined;
+  // Arrived from the add screen (P5-07): ?week=<week start>&day=<n|u>, so Add finishes the job.
+  const pickWeek = search.get('week') ?? undefined;
   const pickDayParam = search.get('day') ?? '';
   const picking = isDateString(pickWeek) && /^([0-6]|u)$/.test(pickDayParam);
   const pickDay = pickDayParam === 'u' ? null : Number(pickDayParam);
@@ -424,7 +424,7 @@ export function RecipeDetailPage() {
           toast.success('Added to your library');
           // Picking for a plan day carries on from the copy.
           const pick = picking
-            ? `?${new URLSearchParams({ pick: pickWeek!, day: pickDayParam })}`
+            ? `?${new URLSearchParams({ week: pickWeek!, day: pickDayParam })}`
             : '';
           navigate(`/recipes/${copyId}${pick}`, { replace: true });
         },

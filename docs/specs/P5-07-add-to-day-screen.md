@@ -6,7 +6,7 @@
 | **Spec**          | `PLAN.md` §4.5a, §4.5, §4.1, §12                        |
 | **Depends on**    | nothing                                                 |
 | **Blocks**        | `P5-08-09-recipe-form-chrome.md` (its detail-page half) |
-| **Status**        | Not started                                             |
+| **Status**        | Done                                                    |
 
 ## Context
 

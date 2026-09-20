@@ -213,7 +213,7 @@ test('Add to this week picks a day in the sheet and sends the derived multiplier
 });
 
 test('picker mode adds straight to the day the plan asked for', () => {
-  renderPage('/recipes/r1?pick=2026-09-20&day=u');
+  renderPage('/recipes/r1?week=2026-09-20&day=u');
   fireEvent.click(screen.getByRole('button', { name: 'Add to Unscheduled' }));
   expect(mutations.addToWeek).toHaveBeenCalledWith(
     { recipeId: 'r1', versionId: 'v-original', weekStart: '2026-09-20', multiplier: 2, day: null },
