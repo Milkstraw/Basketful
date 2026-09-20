@@ -6,7 +6,7 @@
 | **Spec**          | `PLAN.md` §5, §6, §12 (offline state)                |
 | **Depends on**    | P0-11's code is written (`netlify/functions/keepalive.mts`); only the **owner's log check** is outstanding. See "Prerequisites". |
 | **Blocks**        | `P7-05-06-admin-screen.md` — §14's system-state panel wants the P6-01 reports once they exist. Not a hard block. |
-| **Status**        | P6-01 done                                           |
+| **Status**        | P6-01, P6-02 done                                    |
 
 ## Context
 
@@ -167,34 +167,34 @@ ours", and P6-01 needs to make it explicit rather than infer it.
 
 ### P6-02 — refresh failed ≠ signed out
 
-- [ ] Given a stored session and a `getSession()` that rejects, when the app
+- [x] Given a stored session and a `getSession()` that rejects, when the app
       cold-starts, then the app renders from the stored session rather than
       resolving to signed-out.
-- [ ] Given the user is on the shopping screen with an expired access token and
+- [x] Given the user is on the shopping screen with an expired access token and
       the device goes offline, when a refresh fails, then the shopping screen
       stays rendered with the existing `OfflineBanner` and the sign-in form is
       not shown.
-- [ ] Given the token endpoint answers **400 or 401** (a definitive rejection —
+- [x] Given the token endpoint answers **400 or 401** (a definitive rejection —
       the refresh token is invalid, revoked, or already consumed), when that
       answer arrives, then `SignInPage` is shown immediately, online or not.
-- [ ] Given the refresh fails **ambiguously** (network error, 5xx, timeout),
+- [x] Given the refresh fails **ambiguously** (network error, 5xx, timeout),
       when it fails, then the reconnecting state is shown and kept — there is
       no failure count and no timer that evicts the user.
-- [ ] Given the reconnecting state, when it renders, then it offers a manual
+- [x] Given the reconnecting state, when it renders, then it offers a manual
       "Sign in again" control, so nobody is trapped without also being
       evicted.
-- [ ] Given `signOut()` was called deliberately, when it completes, then
+- [x] Given `signOut()` was called deliberately, when it completes, then
       `SignInPage` is shown immediately with no reconnecting state.
-- [ ] Given the session is lost and the cause is unknown, when the gate
+- [x] Given the session is lost and the cause is unknown, when the gate
       renders, then the user sees a reconnecting state — not a blank screen and
       not the sign-in form.
-- [ ] Given the household query fails with a 401 or a network error, when
+- [x] Given the household query fails with a 401 or a network error, when
       `AuthGate` renders, then the `ErrorBoundary` is **not** reached — the
       current `throw household.error` becomes the reconnecting state for a
       transient failure, and only a genuine auth rejection reaches
       `SignInPage`. A non-auth error (a real 500, a broken policy) may still
       throw, since that is a fault worth surfacing.
-- [ ] Given the project is paused, when both gates would render, then
+- [x] Given the project is paused, when both gates would render, then
       `DatabaseGate`'s paused screen is what the user sees, and no reconnecting
       banner appears underneath it.
 

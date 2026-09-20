@@ -356,7 +356,7 @@ comes first and decides how much of the rest is needed:
       `reportError` with `navigator.onLine` and whether a token was still
       in storage. Done when a hand-forced refresh failure produces one
       report and a real sign-out produces none.
-- [ ] **P6-02** Stop conflating "refresh failed" with "signed out" — worth
+- [x] **P6-02** Stop conflating "refresh failed" with "signed out" — worth
       doing whatever P6-01 says, because it is a bug on its own. Cold
       start renders from the stored session rather than blocking on a
       refresh that can fail (`AuthProvider`'s `getSession` `.catch`
