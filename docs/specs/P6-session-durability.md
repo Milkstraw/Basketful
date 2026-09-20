@@ -6,7 +6,7 @@
 | **Spec**          | `PLAN.md` §5, §6, §12 (offline state)                |
 | **Depends on**    | P0-11's code is written (`netlify/functions/keepalive.mts`); only the **owner's log check** is outstanding. See "Prerequisites". |
 | **Blocks**        | `P7-05-06-admin-screen.md` — §14's system-state panel wants the P6-01 reports once they exist. Not a hard block. |
-| **Status**        | P6-01, P6-02, P6-03 done                             |
+| **Status**        | P6-01, P6-02, P6-03, P6-04 done                      |
 
 ## Context
 
@@ -210,10 +210,10 @@ ours", and P6-01 needs to make it explicit rather than infer it.
 
 ### P6-04 — persistent storage
 
-- [ ] Given a browser that supports it, when the app loads, then
+- [x] Given a browser that supports it, when the app loads, then
       `navigator.storage.persist()` is called exactly once and its
       granted/denied answer reaches the log.
-- [ ] Given a browser that does not support it, then nothing throws.
+- [x] Given a browser that does not support it, then nothing throws.
 
 ### P6-05 — return to the attempted route
 

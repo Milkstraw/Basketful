@@ -371,7 +371,7 @@ comes first and decides how much of the rest is needed:
       reopening after a day races the first query against a long-expired
       token. Kick the refresh from a `visibilitychange` handler. Done when
       a backgrounded-overnight relaunch issues no failed request.
-- [ ] **P6-04** Call `navigator.storage.persist()` once on load and log
+- [x] **P6-04** Call `navigator.storage.persist()` once on load and log
       the answer. One line, degrades to nothing where unsupported. Done
       when the granted/denied result appears in the log on an installed
       iPhone.
