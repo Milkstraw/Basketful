@@ -71,6 +71,7 @@ const imported: ImportResult = {
       recipeCuisine: ['American'],
       recipeCategory: [],
       suitableForDiet: [],
+      notes: 'Add the lemon last.',
       snapshot: { '@type': 'Recipe', name: 'Lentil Soup' },
     },
   ],
@@ -137,7 +138,13 @@ test('import a link, review the prefilled form, save with import fields, then co
   expect(args).toMatchObject({
     p_kind: 'original',
     p_household_id: 'h1',
-    p_version: { title: 'Weeknight Lentil Soup', servings: 4, prep_minutes: 10, cook_minutes: 30 },
+    p_version: {
+      title: 'Weeknight Lentil Soup',
+      servings: 4,
+      prep_minutes: 10,
+      cook_minutes: 30,
+      notes: 'Add the lemon last.',
+    },
     p_recipe: {
       source_url: 'https://www.example.com/lentil-soup/',
       source_url_normalized: 'example.com/lentil-soup',

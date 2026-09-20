@@ -8,6 +8,7 @@ import { extractJsonLd } from './jsonld';
 import { extractMicrodata } from './microdata';
 import type { ExtractedRecipe } from './types';
 import { resolveUrl } from './values';
+import { wprmNotes } from './wprm';
 
 export type { ExtractedRecipe, Step } from './types';
 
@@ -43,6 +44,7 @@ function nothing($: CheerioAPI): ExtractedRecipe {
     recipeCuisine: [],
     recipeCategory: [],
     suitableForDiet: [],
+    notes: null,
     snapshot: null,
   };
 }
@@ -57,5 +59,8 @@ export function extractRecipes(html: string, pageUrl: string): ExtractedRecipe[]
   const $ = load(html);
   if (!found.length) found.push(nothing($));
   const fallback = pageImage($, pageUrl);
-  return found.map((r) => (r.image ? r : { ...r, image: fallback }));
+  // Notes are an enrichment pass, kept even on a 'none' result. One recipe and
+  // one card only: with several recipes we cannot tell whose card is whose.
+  const notes = found.length === 1 ? wprmNotes($) : null;
+  return found.map((r) => ({ ...r, image: r.image ?? fallback, notes: r.notes ?? notes }));
 }
