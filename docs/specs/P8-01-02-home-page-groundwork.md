@@ -6,7 +6,7 @@
 | **Spec**          | `PLAN.md` §15 ("The installed app must not land here", "Screenshots of a demo household") |
 | **Depends on**    | nothing                                            |
 | **Blocks**        | `P8-03-04-home-page.md` — both halves              |
-| **Status**        | Not started                                        |
+| **Status**        | P8-01 built (device check pending); P8-02 not started |
 
 ## Context
 
