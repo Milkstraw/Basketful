@@ -4,6 +4,7 @@ import { BrowserRouter, Navigate, Outlet, Route } from 'react-router';
 import { Toaster } from '@/components/ui/sonner';
 import { AuthGate } from '@/features/auth/AuthGate';
 import { AuthProvider } from '@/features/auth/AuthProvider';
+import { AdminPage } from '@/features/admin/AdminPage';
 import { NewRecipePage } from '@/features/recipes/NewRecipePage';
 import { CookModePage } from '@/features/recipes/CookModePage';
 import { EditRecipePage } from '@/features/recipes/EditRecipePage';
@@ -80,6 +81,11 @@ export function App() {
                       />
                       <Route path="/shop" element={<ShopRedirect />} />
                       <Route path="/settings" element={<SettingsPage />} />
+                      {/* Pushed page with a back button, not a fifth tab (spec 12,
+                          14). The page gates itself on platform_admins and
+                          redirects anyone else, and every action it offers is an
+                          RPC that refuses a non-admin anyway. */}
+                      <Route path="/admin" element={<AdminPage />} />
                     </Route>
                     {/* Full screen, no nav pill (spec screen 9). */}
                     <Route path="/recipes/:id/cook" element={<CookModePage />} />

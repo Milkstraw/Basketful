@@ -387,7 +387,7 @@ phase; either can go first.
 Every task here replaces something currently done in the Supabase dashboard
 or by a hand-written migration.
 
-- [ ] **P7-01** Migration: `platform_admins` (`user_id` primary key,
+- [x] **P7-01** Migration: `platform_admins` (`user_id` primary key,
       `created_at`), seeded with the owner's id, select-own RLS so a client
       can tell whether to show the entrance; and `admin_audit_log` (actor,
       action, target household, target user, `jsonb` detail, timestamp),
@@ -395,7 +395,7 @@ or by a hand-written migration.
       helper every later RPC calls. Done when a `supabase test db` test shows
       an authenticated non-admin can neither read `platform_admins` rows
       other than its own nor write either table.
-- [ ] **P7-02** RPCs for the account queue: `admin_list_pending()`,
+- [x] **P7-02** RPCs for the account queue: `admin_list_pending()`,
       `admin_approve_account(user_id)`, `admin_revoke_account(user_id)`,
       `admin_reject_account(user_id)` (deletes the approval row and the
       `auth.users` record). All `security definer`, revoked from `public` and
@@ -403,7 +403,7 @@ or by a hand-written migration.
       writing `admin_audit_log` in the same transaction. Done when a DB test
       covers refusal for a non-admin on all four and approval flipping
       `approved_at`.
-- [ ] **P7-03** RPCs for membership: `admin_add_member(user_id, household_id,
+- [x] **P7-03** RPCs for membership: `admin_add_member(user_id, household_id,
       role)`, `admin_create_household_for(user_id, name)` (reusing
       `seed_household` so the result matches `create_household`),
       `admin_set_role(user_id, household_id, role)`,
@@ -411,7 +411,7 @@ or by a hand-written migration.
       alone. Done when a DB test proves an admin-created household has the
       same default store and catalog as a self-created one, and that removing
       a member deletes no recipes.
-- [ ] **P7-04** RPCs for copying recipes: `admin_copy_recipe(recipe_id,
+- [x] **P7-04** RPCs for copying recipes: `admin_copy_recipe(recipe_id,
       target_household_id)` writing the recipe, its original version and its
       ingredients into the target the way `save_recipe_version` does, and
       `admin_promote_recipe(recipe_id)` / `admin_demote_recipe(recipe_id)`
@@ -421,14 +421,14 @@ or by a hand-written migration.
       is byte-identical afterwards, a promoted recipe is readable by an
       unrelated household through the existing "Basketful" filter, and the
       source household keeps its own copy.
-- [ ] **P7-05** `/admin` screen and the Settings row that reveals it, both
+- [x] **P7-05** `/admin` screen and the Settings row that reveals it, both
       gated on `platform_admins` in the client and enforced by the RPCs: the
       pending queue with approve / revoke / reject, household membership with
       the P7-03 actions, a recipe picker with copy and promote, and the audit
       log. Section 12's tokens, 48 px targets, no emoji, Lucide icons. Done
       when `AdminPage.test.tsx` covers the queue and one action of each kind,
       and a non-admin visiting `/admin` directly sees the not-found redirect.
-- [ ] **P7-06** System state panel on `/admin`: counts of households, members,
+- [x] **P7-06** System state panel on `/admin`: counts of households, members,
       recipes and imports this week, and when the keep-alive last ran (P0-11),
       via a one-row `system_heartbeat` table the keep-alive writes. The newest
       failed import and the P6-01 sign-out reports moved to spec 14's later

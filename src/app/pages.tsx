@@ -2,6 +2,7 @@
 // Real screens replace these in phases 1 through 4.
 import { LogOut } from 'lucide-react';
 import { Button } from '@/components/ui/button';
+import { AdminSection } from '@/features/admin/AdminSection';
 import { signOut } from '@/features/auth/AuthProvider';
 import { CatalogSection } from '@/features/settings/CatalogSection';
 import { DefaultServingsSection } from '@/features/settings/DefaultServingsSection';
@@ -48,6 +49,7 @@ export function SettingsPage() {
         <CatalogSection />
         <ExportSection />
         <InstallSection />
+        <AdminSection />
         <SignOutSection />
       </div>
     </>
