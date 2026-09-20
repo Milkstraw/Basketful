@@ -459,7 +459,7 @@ that its "request access" copy describes the queue P7-02 drains.
       after the production deploy: whether an already-installed app kept the old
       `start_url` or needed a reinstall (a preview is a different origin, so it
       cannot answer this).
-- [ ] **P8-02** `supabase/seed.sql` seeds the demo household "The Sample
+- [x] **P8-02** `supabase/seed.sql` seeds the demo household "The Sample
       Kitchen" — a week of `plan_days` and `plan_recipes` drawn from the
       curated recipes, a generated list, and one dedicated local dev member for
       the capture script to sign in as. **Local stack only, not a migration**

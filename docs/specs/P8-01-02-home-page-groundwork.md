@@ -7,7 +7,7 @@
 | **Depends on**    | nothing                                            |
 | **Migration**     | none (seed.sql only)                               |
 | **Blocks**        | `P8-03-04-home-page.md` — both halves              |
-| **Status**        | P8-01 built (device check pending); P8-02 built (`db reset` and `test:e2e` runs pending) |
+| **Status**        | P8-01 done except the existing-install check (needs production); P8-02 done |
 
 ## Context
 
