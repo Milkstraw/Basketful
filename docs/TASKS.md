@@ -349,7 +349,7 @@ comes first and decides how much of the rest is needed:
       are fine, P6-02 and P6-03 attack that race directly, and P6-01 will
       say whether it is happening. Done when the four values are written
       into this task.
-- [ ] **P6-01** Report unexpected sign-outs. `onAuthStateChange`
+- [x] **P6-01** Report unexpected sign-outs. `onAuthStateChange`
       (`src/features/auth/AuthProvider.tsx`) ignores the event name
       today; use it, and distinguish a `SIGNED_OUT` that followed our own
       `signOut()` from one that did not. Report the latter through

@@ -3,9 +3,16 @@ import { useQuery } from '@tanstack/react-query';
 import type { Session } from '@supabase/supabase-js';
 import { supabase } from '@/lib/supabase';
 import { reportError } from '@/lib/report';
+import { hasStoredToken } from './storedSession';
 
 // undefined = still reading storage; null = signed out.
 const SessionContext = createContext<Session | null | undefined>(undefined);
+
+// Whether the SIGNED_OUT about to arrive is one we asked for. Module scope
+// because signOut() is a bare function, not a hook, and it has to be set
+// before the call is awaited: supabase-js drops the local session and emits
+// the event inside that await.
+let deliberateSignOut = false;
 
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [session, setSession] = useState<Session | null | undefined>(undefined);
@@ -22,7 +29,24 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         reportError(error, { scope: 'auth.getSession' });
         setSession(null);
       });
-    const { data } = supabase.auth.onAuthStateChange((_event, next) => setSession(next));
+    const { data } = supabase.auth.onAuthStateChange((event, next) => {
+      // P6-01: the only signal that tells the three causes of "signed out"
+      // apart is whether we asked for it. Everything else - a paused project,
+      // a refresh that lost the race, iOS evicting storage - arrives here as
+      // an unexplained SIGNED_OUT, so report it with the two facts that
+      // separate them. The token value itself never goes in the context.
+      if (event === 'SIGNED_OUT') {
+        if (!deliberateSignOut) {
+          reportError(new Error('unexpected sign-out'), {
+            scope: 'auth.signedOut',
+            online: navigator.onLine,
+            hadStoredToken: hasStoredToken(),
+          });
+        }
+        deliberateSignOut = false;
+      }
+      setSession(next);
+    });
     return () => data.subscription.unsubscribe();
   }, []);
   return <SessionContext.Provider value={session}>{children}</SessionContext.Provider>;
@@ -114,7 +138,15 @@ export function signInAsLocalTestUser() {
 // still held a signature-valid token — the app kept working and every Netlify
 // function answered 401 until that token expired.
 export async function signOut() {
-  const { error } = await supabase.auth.signOut({ scope: 'local' });
-  if (error) reportError(error, { scope: 'auth.signOut' });
-  return { error };
+  deliberateSignOut = true;
+  try {
+    const { error } = await supabase.auth.signOut({ scope: 'local' });
+    if (error) reportError(error, { scope: 'auth.signOut' });
+    return { error };
+  } finally {
+    // The listener has already run and cleared this by now (auth-js notifies
+    // subscribers inside the await). Clearing again is what keeps a signOut()
+    // that threw from latching the flag and swallowing the next real report.
+    deliberateSignOut = false;
+  }
 }

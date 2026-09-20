@@ -6,7 +6,7 @@
 | **Spec**          | `PLAN.md` §5, §6, §12 (offline state)                |
 | **Depends on**    | P0-11's code is written (`netlify/functions/keepalive.mts`); only the **owner's log check** is outstanding. See "Prerequisites". |
 | **Blocks**        | `P7-05-06-admin-screen.md` — §14's system-state panel wants the P6-01 reports once they exist. Not a hard block. |
-| **Status**        | Not started                                          |
+| **Status**        | P6-01 done                                           |
 
 ## Context
 
@@ -154,15 +154,15 @@ ours", and P6-01 needs to make it explicit rather than infer it.
 
 ### P6-01 — report unexpected sign-outs
 
-- [ ] Given `onAuthStateChange` fires `SIGNED_OUT` after the app called
+- [x] Given `onAuthStateChange` fires `SIGNED_OUT` after the app called
       `signOut()`, when the handler runs, then **no** error is reported.
-- [ ] Given `onAuthStateChange` fires `SIGNED_OUT` with no preceding
+- [x] Given `onAuthStateChange` fires `SIGNED_OUT` with no preceding
       `signOut()` call, when the handler runs, then exactly one `reportError`
       is emitted carrying `navigator.onLine` and whether a token was still in
       storage — and **never** the token itself.
-- [ ] Given `TOKEN_REFRESHED`, `INITIAL_SESSION` or `SIGNED_IN`, when they
+- [x] Given `TOKEN_REFRESHED`, `INITIAL_SESSION` or `SIGNED_IN`, when they
       fire, then nothing is reported.
-- [ ] Given a hand-forced refresh failure (see "Implementation notes" for how
+- [x] Given a hand-forced refresh failure (see "Implementation notes" for how
       to force one), when it happens, then it produces exactly one report.
 
 ### P6-02 — refresh failed ≠ signed out
