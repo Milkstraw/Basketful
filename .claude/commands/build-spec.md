@@ -31,6 +31,11 @@ yours to touch.
 Branch from `P5-P8`: `git switch -c <chain-first-task-id-lowercase> P5-P8`
 (for example `p7-01`). Never commit to `P5-P8` directly.
 
+**`main` is out of scope for this whole effort.** Do not branch from it, PR
+into it, merge it in, rebase onto it, or push to it. Every branch in phases
+5–8 starts at `P5-P8` and ends in a PR back to `P5-P8`. The owner merges
+`P5-P8` to `main` once, at the end.
+
 ## Per task, in order
 
 1. **Claim what is shared.** If the task adds a migration, take the next free
@@ -59,10 +64,18 @@ Branch from `P5-P8`: `git switch -c <chain-first-task-id-lowercase> P5-P8`
    70 characters, imperative, naming the task id.
 
 6. **PR into `P5-P8`.** Push only if step 3 passed — inside an `if`, not after
-   a `;`. Title names the task id. The body lists this task's acceptance
-   criteria verbatim, each with the test file or source line that satisfies it.
-   A criterion answered with prose instead of a test is the drift this is
-   here to catch.
+   a `;`. Pass the base explicitly, every time:
+
+   ```
+   gh pr create --base P5-P8 --head <your-branch>
+   ```
+
+   The repository's default branch is `main`, so a `gh pr create` without
+   `--base` opens against `main`. That is wrong for every task in phases 5–8.
+   Title names the task id. The body lists this task's acceptance criteria
+   verbatim, each with the test file or source line that satisfies it. A
+   criterion answered with prose instead of a test is the drift this is here
+   to catch.
 
 Then move to the next task in the chain. Do not start it before the previous
 PR is open.
