@@ -31,6 +31,19 @@ Cases, Output / Deliverables, Implementation notes, Open questions.
 - **Open questions** get answered before building, or the assumption made gets
   written down. Never silently guessed.
 
+## Working agreements
+
+Two things collide when specs are picked up in parallel rather than in order:
+
+- **Migration numbers.** Four specs say "next free number". Claim yours in the
+  spec's header table the moment you start (`Migration: 0024`), so the next
+  person reads it rather than guessing the same number. A collision is only
+  found at `supabase db reset`, by which point both branches have tests written
+  against it.
+- **`src/types/database.ts` is generated.** Three specs regenerate it. Never
+  resolve a merge conflict in it by hand — take either side, then re-run
+  `npm run db:types` and commit the result.
+
 ## Phase 5–8 specs
 
 | Spec                                                                     | Tasks                        | Depends on                       |

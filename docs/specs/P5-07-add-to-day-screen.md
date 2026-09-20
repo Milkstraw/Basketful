@@ -187,7 +187,15 @@ half-done.
 - None. `add_recipe_to_week(p_recipe_id, p_version_id, p_week_start,
   p_servings_multiplier, p_day)` already exists (migration 0009) and
   `useAddToWeek` passes `p_day` when given one.
-- Undo uses the existing `useRemovePlanRecipe` (`src/features/plans/api.ts:243`).
+- Undo uses the existing `useRemovePlanRecipe` (`src/features/plans/api.ts:243`),
+  which already calls `regenerateIfGenerated`, so an undo correctly un-does the
+  shopping list as well as the plan row.
+
+  **It needs a `plan_id` the add does not hand back.** `useRemovePlanRecipe`
+  takes `{ id, planId }`, but `useAddToWeek` returns only the new
+  `plan_recipes` id — it looks `plan_id` up internally and throws it away
+  (`src/features/recipes/detailApi.ts:252`). Return both from that mutation
+  rather than re-querying at undo time; it already has the row in hand.
 
 **Test checklist** — `src/features/recipes/AddRecipePage.test.tsx`, Vitest +
 Testing Library, mocking the api modules the way

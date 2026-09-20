@@ -46,12 +46,31 @@ const { data } = supabase.auth.onAuthStateChange((_event, next) => setSession(ne
 ```ts
 if (session === undefined) return null;
 if (session === null) return <SignInPage />;   // ← no distinction between "refresh failed" and "signed out"
+if (household.isPending) return null;
+if (household.isError) throw household.error;  // ← a 401 here is a crash screen, not a reconnecting state
 ```
 
 So: a refresh that fails because the radio dropped, or because the project is
 asleep, renders the sign-in form over a shopping list the user was halfway
 through. And because the event name is discarded, nothing anywhere can tell an
 unexpected sign-out from a deliberate one, which is why there is no data.
+
+**That `throw` is the path this phase most has to fix, and it is easy to
+miss.** Rendering from a stored session — the whole point of P6-02 — means the
+household query can come back 401 against a dead token. `throw` inside a render
+reaches `ErrorBoundary`, so the user gets "Something broke" rather than either
+the sign-in form or the reconnecting state. Every reconnecting path added below
+is worthless while this line stands: it turns the exact scenario P6 exists for
+into a crash.
+
+**Two "something is wrong" screens already compete.** `DatabaseGate`
+(`src/app/DatabaseGate.tsx`) renders a full-screen "Database paused" when
+`noteError` sees a paused project, and it sits **above** the router, so it wins
+over anything `AuthGate` would show. A paused project is also the cause that
+makes refreshes fail (cause 1), so the two will fire together. Decide the order
+explicitly: paused is the more specific and more actionable message, so it
+should keep winning — but the reconnecting state must not be a second,
+contradictory banner underneath it.
 
 `signOut()` already does the right thing (`scope: 'local'`, with the comment
 explaining why) — that is the only signal available for "this sign-out was
@@ -169,6 +188,15 @@ ours", and P6-01 needs to make it explicit rather than infer it.
 - [ ] Given the session is lost and the cause is unknown, when the gate
       renders, then the user sees a reconnecting state — not a blank screen and
       not the sign-in form.
+- [ ] Given the household query fails with a 401 or a network error, when
+      `AuthGate` renders, then the `ErrorBoundary` is **not** reached — the
+      current `throw household.error` becomes the reconnecting state for a
+      transient failure, and only a genuine auth rejection reaches
+      `SignInPage`. A non-auth error (a real 500, a broken policy) may still
+      throw, since that is a fault worth surfacing.
+- [ ] Given the project is paused, when both gates would render, then
+      `DatabaseGate`'s paused screen is what the user sees, and no reconnecting
+      banner appears underneath it.
 
 ### P6-03 — refresh on resume
 
@@ -331,6 +359,9 @@ Manual / device checks (owner or builder on the installed iPhone)
   which is what makes the cached shell work. Do not lower the stale time.
 - The reconnecting state belongs in `AuthGate`, not in every screen. `AppShell`
   already renders `OfflineBanner` once for the whole app — the same principle.
+- Handle `household.isError` **before** adding any reconnecting UI; the throw
+  is the load-bearing bug and a one-line fix, and every other change in P6-02
+  is invisible until it is gone.
 
 ## Open questions
 

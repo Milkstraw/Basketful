@@ -71,7 +71,8 @@ is why the demo household is local-only
 
 - `src/features/home/HomePage.tsx` — **new.**
 - `src/features/home/HomePage.test.tsx` — **new.**
-- `src/App.tsx` — the `/` route, outside `AuthGate`.
+- `src/App.tsx` — the `/` route, outside `AuthGate` **and** outside
+  `DatabaseGate`; see Output / Deliverables for the restructure.
 - `scripts/shots.ts` (or `e2e/shots.spec.ts`) — **new.** The capture script.
 - `package.json` — `"shots"` script.
 - `public/screenshots/` — **new**, five generated images, committed.
@@ -109,6 +110,10 @@ is why the demo household is local-only
 - [ ] Given the local stack and a dev server, when `npm run shots` runs, then
       `public/screenshots/` contains five images at phone width: library,
       import preview, plan, list, shopping mode.
+- [ ] Given the import-preview capture, when it runs, then it drives the URL
+      box with a **stubbed** `import-recipe` response and captures the filled
+      preview — the preview is a mid-flow state, not a page the seeded data
+      can be navigated to.
 - [ ] Given the script, when it runs, then it signs in as the demo household's
       dev user and captures that household's data, not the developer's own.
 - [ ] Given a `BASE_URL` pointing anywhere other than the local stack, when the
@@ -132,6 +137,10 @@ is why the demo household is local-only
       redirected to `/recipes`.
 - [ ] Given the page, when it renders, then it is **outside** `AuthGate` — no
       session query blocks the first paint for an anonymous visitor.
+- [ ] Given the Supabase project is paused, when a signed-out visitor loads
+      `/`, then they read the marketing page — **not** `DatabaseGate`'s
+      "Database paused" screen. The page needs no database and must never show
+      a stranger an operational error.
 - [ ] Given "request access", when it is tapped, then it leads to the existing
       sign-up path, and the copy says the account waits for approval before it
       is asked for.
@@ -177,15 +186,41 @@ is why the demo household is local-only
 
 **UI changes**
 
-- `src/App.tsx`:
+- `src/App.tsx` needs a small restructure, not just a route. Today the nesting
+  is:
+
+  ```
+  ErrorBoundary > DatabaseGate > QueryClientProvider > AuthProvider > BrowserRouter > routes
+  ```
+
+  `DatabaseGate` sits above the router, so its "Database paused" screen would
+  replace the marketing page for a stranger who clicked the link — on the one
+  page in the app that touches no database. Move the router up so the public
+  route renders outside it:
+
+  ```
+  ErrorBoundary > QueryClientProvider > AuthProvider > BrowserRouter
+      "/"            → HomePage                    (no DatabaseGate)
+      everything else → DatabaseGate > AuthGate > …
+  ```
+
+  This is safe because `src/lib/supabase.ts` substitutes placeholder URL and
+  key when the env vars are missing, specifically so nothing throws at module
+  scope — so `AuthProvider` outside `DatabaseGate` still constructs, and
+  `useSession()` only reads storage. Keep `DatabaseGate`'s **"Not configured"**
+  behaviour reaching everything if that is simpler: a build shipped without its
+  variables is broken for everybody and cannot happen on a correct deploy,
+  whereas **paused** is a transient runtime state the public must not see.
+
+  The route itself:
 
   ```tsx
-  {/* Public, outside AuthGate (spec 15). Signed-in visitors redirect to /recipes. */}
+  {/* Public, outside AuthGate and DatabaseGate (spec 15). */}
   <Route path="/" element={<HomePage />} />
   ```
 
-  It must sit **before** the catch-all and outside `<Route element={<AuthGate />}>`.
-  The catch-all `<Navigate to="/recipes" replace />` stays for everything else.
+  It sits **before** the catch-all; the catch-all
+  `<Navigate to="/recipes" replace />` stays for everything else.
 
 - `HomePage`: reads `useSession()`. `undefined` (still reading storage) renders
   the page rather than blocking — an anonymous visitor should not wait on a
@@ -214,6 +249,9 @@ is why the demo household is local-only
 - [ ] signed out: the four blocks render, in order, with "request access" as
       the call to action
 - [ ] signed in: renders a redirect to `/recipes`, and none of the page's copy
+- [ ] with the paused flag set (`src/app/dbStatus.ts` exposes `resetDbStatus`
+      for tests), `/` still renders the page while another route renders the
+      paused screen
 - [ ] session still loading: the page renders rather than blocking
 - [ ] each screenshot `img` has alt text, `loading="lazy"`, and explicit
       dimensions
@@ -242,6 +280,14 @@ Manual
   stuck one.
 
 ## Implementation notes
+
+- **Four of the five screenshots are a page you can navigate to; the import
+  preview is not.** It only exists after a fetch returns, so that capture has
+  to `page.route('**/.netlify/functions/import-recipe', …)` and fulfil a fixed
+  payload, exactly as `e2e/recipes.spec.ts` already does — copy that block
+  rather than inventing one, and use a recipe that is not in the demo
+  household so the preview does not trip the dedupe flow. A fixed payload also
+  makes that screenshot deterministic, which a live fetch would not be.
 
 - **Order:** the script before the page. Real screenshots make the page's
   layout decisions concrete, and a page built around placeholder boxes gets

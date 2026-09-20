@@ -196,6 +196,16 @@ half as the deliverable it is anyway.
   (`bg-cream`/`bg-surface` per §12 tokens — read `src/index.css` for the token
   in use) and the existing pill button inside it. Give it a small bottom
   padding so content scrolling under it does not touch the button.
+- **`Field` is not a recipe component.** It lives in `RecipeForm.tsx` but
+  `src/features/auth/SignInPage.tsx` (three fields) and
+  `src/features/auth/NoHouseholdPage.tsx` import it too, so anything added here
+  lands on the sign-in and create-household screens as well. That is probably
+  desirable — a sign-in form that marks a bad email is better than one that
+  does not — but it must be deliberate: render those two screens in a test
+  after the change and confirm nothing shifted. Widening the `children`
+  callback is safe (TypeScript accepts a one-argument function where a
+  two-argument one is expected), so no call site breaks.
+
 - `Field` gains an optional `error?: string`:
 
   ```tsx

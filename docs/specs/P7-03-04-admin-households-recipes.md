@@ -128,8 +128,8 @@ the source household in the audit log.
       `admin_remove_member(user_id, household_id)`, then the membership row is
       gone and **no recipe, plan, store or catalog row was deleted**.
 - [ ] Given the last member of a household, when an admin removes them, then
-      the household still exists with its data and no member — the same state
-      the P8 demo household is in. It is not an error.
+      the household still exists with its data and no member. It is not an
+      error: the data is still there for whoever is added next.
 
 ### Recipes (P7-04)
 
@@ -137,8 +137,15 @@ the source household in the audit log.
       `admin_promote_recipe` or `admin_demote_recipe`, then each raises `42501`.
 - [ ] Given a recipe in household A, when an admin calls
       `admin_copy_recipe(recipe_id, B)`, then household B has a new recipe with
-      its own `original` version and the same ingredients in the same order,
-      and a member of B can edit it.
+      its own `original` version and the same ingredients in the same order.
+- [ ] Given the copied recipe was **manual** at its source (no `source_url`),
+      when a member of B opens it, then they can edit the original directly —
+      which requires `created_by` to name somebody in B, not the admin (see
+      Implementation notes).
+- [ ] Given the copied recipe was **imported** at its source, when a member of
+      B opens it, then the original is locked and editing produces a variant —
+      exactly how that household's own imports already behave. This is correct,
+      not a defect.
 - [ ] Given the same copy, when household A's recipe, its versions and its
       ingredients are compared before and after, then they are identical —
       including `updated_at`.
@@ -232,7 +239,11 @@ place to get `save_recipe_version`'s parameter shape right.
 - [ ] `admin_remove_member` deletes the membership and **zero** recipes, plans,
       stores or catalog rows (count before and after)
 - [ ] `admin_set_role` with a bad role raises `22023`
-- [ ] a copy into B is readable and updatable by a member of B
+- [ ] a copy of a **manual** recipe into B is readable and updatable by a
+      member of B, and its `created_by` is a member of B rather than the admin
+- [ ] a copy of an **imported** recipe into B lands with `is_locked` true and
+      refuses a direct update, while `save_recipe_version` still accepts a
+      variant of it from a member of B
 - [ ] the source recipe, version and ingredient rows are identical after a copy
       (compare `to_jsonb` of the rows before and after, `updated_at` included)
 - [ ] copying a variant of a locked original raises `42501` and writes nothing
@@ -256,6 +267,37 @@ place to get `save_recipe_version`'s parameter shape right.
   one row that `admin_add_member` can put back.
 
 ## Implementation notes
+
+- **Two traps in `save_recipe_version` that decide whether the copy is usable.**
+  Both were found by reading it rather than by running it; check them first.
+
+  1. **`created_by` is `auth.uid()`** ([0006:54, 68](../../supabase/migrations/0006_save_recipe_version.sql)).
+     An admin-made copy is therefore authored by the **admin**, and
+     `version_editable` (0019) requires `kind = 'variant' or created_by =
+     auth.uid()` — so nobody in the target household could edit the original
+     they were just given. Fix it in `admin_copy_recipe` with one `update
+     public.recipe_versions set created_by = <an owner of the target household>`
+     after the call. Adding a `p_created_by` parameter to
+     `save_recipe_version` would also work and is a bigger blast radius for no
+     gain; prefer the update, and comment why it is there.
+  2. **`is_locked` is `(p_recipe ->> 'source_url') is not null`**
+     ([0006:68](../../supabase/migrations/0006_save_recipe_version.sql)). Copying
+     an **imported** recipe lands a locked original, which 0002's trigger
+     refuses to update. Do not work around this: it is the same rule the
+     household's own imports live under, and the target edits by making a
+     variant. Carry `source_url` so provenance survives, and let the lock
+     follow.
+
+- **The definer wrapper is what makes any of this possible, and it is
+  load-bearing.** `save_recipe_version` is `security invoker`, and 0019's
+  comment says a caller who is not a member of the target "fails the recipes
+  insert" — which is precisely what admin copy must not do. It works because a
+  `security definer` function runs as its owner, and a table owner bypasses RLS
+  unless the table is declared `force row level security`. No table in this
+  repo is. **If one ever is, every admin write breaks with an error that will
+  not obviously point back here** — so say so in a comment on the admin
+  function, and add a DB test asserting an admin can write into a household it
+  is not a member of, which is the behaviour that would silently regress.
 
 - **Read `add_curated_recipe` in 0019 first.** It is 40 lines and it is
   essentially this task, written for the caller instead of for an admin. The

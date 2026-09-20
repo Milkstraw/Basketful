@@ -56,6 +56,36 @@ there is no answer to "when did this recipe appear in our library".
 - `supabase/tests/00XX_admin_foundation.test.sql` — **new.**
 - `src/types/database.ts` — regenerated (`npm run db:types`).
 
+## Prerequisite: put `supabase test db` in CI
+
+**Recommended before this task, not after.** `.github/workflows/ci.yml` runs
+`npm run lint`, `npm run typecheck` and `npm test` — and nothing else. Every
+pgTAP file in `supabase/tests/` is a local-only check that no push enforces.
+
+That is survivable for the tests written so far, which cover household
+isolation on tables whose policies rarely change. It stops being survivable
+here: P7 adds a dozen `security definer` functions that write into households
+the caller is not a member of, and the **only** thing standing between a
+non-admin and other people's data is a `throws_ok(…, '42501', …)` line that CI
+never runs. A refactor that drops one guard would go green.
+
+The shape:
+
+- A second job in the existing workflow, running **in parallel** with the
+  current one so the fast feedback loop stays fast.
+- `supabase start` with every service excluded except the database — the tests
+  only need Postgres and its `auth` schema, and excluding gotrue, realtime,
+  storage, imgproxy, kong and studio takes the startup from minutes to
+  seconds. Check `supabase start --help` for the current `-x` list rather than
+  copying a stale one.
+- Then `npm run test:db`.
+- The Supabase CLI is already a devDependency, so `npm ci` supplies it and
+  GitHub's Ubuntu runners already have Docker.
+
+Run it on every push rather than only when `supabase/**` changes: a migration
+merged without its test running is exactly the failure this prevents, and
+path filters are how that leaks back in.
+
 ## Goal
 
 - A `platform_admins` table that decides who may act, separate from household
