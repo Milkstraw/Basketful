@@ -82,7 +82,7 @@ test('two onion recipes share one row, sources, and a synced check', async ({
 
   // Both into a fresh week, then generate.
   for (const id of [importedId, manualId]) {
-    await page.goto(`/recipes/${id}?pick=${week}&day=u`);
+    await page.goto(`/recipes/${id}?week=${week}&day=u`);
     await page.getByRole('button', { name: 'Add to Unscheduled' }).click();
     await expect(page).toHaveURL(new RegExp(`/plan/${week}$`));
   }

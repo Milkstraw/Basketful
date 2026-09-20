@@ -272,7 +272,7 @@ for each; where it is silent the change says so in its commit message.
       `shopApi.test.tsx` covers a rejoin refetching, each failure status
       reporting the sync as down, and a rejoin mid-tap not overwriting the
       optimistic value.
-- [ ] **P5-07** The day row's "+" gets its own screen (spec 4.5a) at
+- [x] **P5-07** The day row's "+" gets its own screen (spec 4.5a) at
       `/plan/:weekStart/add/:day`, outside `AppShell` so the nav pill goes, the
       way `/recipes/:id/cook` already is. "Add to Mon 21" from `dayLabel`, an X
       back to the plan, the library's search and filter with their state in the
@@ -284,7 +284,7 @@ for each; where it is silent the change says so in its commit message.
       `AddRecipePage.test.tsx` covers add-on-tap, Undo, the icon route, the two
       close behaviours and a filtered search, `PlanPage.test.tsx` still passes,
       and `e2e/recipes.spec.ts` adds a recipe to a day in three taps.
-- [ ] **P5-08** The primary action moves out from under the fold (spec 4.3).
+- [x] **P5-08** The primary action moves out from under the fold (spec 4.3).
       `RecipeForm` grows a bar stuck to the top of the form holding the primary
       action, so an import that needs no edits saves in one tap: one action
       lives there only, several keep the primary on top and the full row at the
@@ -294,7 +294,7 @@ for each; where it is silent the change says so in its commit message.
       one-action and multi-action layouts, `ImportRecipePage.test.tsx` saves
       without scrolling, `EditRecipePage.test.tsx` still picks the right action
       per button, and the bar clears 48 px with a keyboard open at 390 px.
-- [ ] **P5-09** A failed save names its reason and marks the field (spec 4.3).
+- [x] **P5-09** A failed save names its reason and marks the field (spec 4.3).
       `Field` takes an error message and sets `aria-invalid`, which already
       draws the `danger` ring, and `IngredientPreview` marks the offending row.
       Submit validates first, stops, and scrolls the first bad field into view.

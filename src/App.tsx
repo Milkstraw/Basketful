@@ -10,6 +10,7 @@ import { CookModePage } from '@/features/recipes/CookModePage';
 import { EditRecipePage } from '@/features/recipes/EditRecipePage';
 import { ImportRecipePage } from '@/features/recipes/ImportRecipePage';
 import { LibraryPage } from '@/features/recipes/LibraryPage';
+import { AddRecipePage } from '@/features/recipes/AddRecipePage';
 import { RecipeDetailPage } from '@/features/recipes/RecipeDetailPage';
 import { AppShell } from './app/AppShell';
 import { DatabaseGate } from './app/DatabaseGate';
@@ -87,7 +88,8 @@ export function App() {
                           RPC that refuses a non-admin anyway. */}
                       <Route path="/admin" element={<AdminPage />} />
                     </Route>
-                    {/* Full screen, no nav pill (spec screen 9). */}
+                    {/* Full screen, no nav pill (spec screen 9; add-to-a-day is spec 4.5a). */}
+                    <Route path="/plan/:weekStart/add/:day" element={<AddRecipePage />} />
                     <Route path="/recipes/:id/cook" element={<CookModePage />} />
                   </Route>
                 </Route>

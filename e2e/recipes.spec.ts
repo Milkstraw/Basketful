@@ -74,3 +74,29 @@ test('import, edit as our version, and filter', async ({ page }) => {
   await expect(page).toHaveURL(/cuisine=mexican/);
   await expect(page.getByRole('link', { name: new RegExp(title) })).toBeVisible();
 });
+
+// Spec 4.5a: a known recipe onto a night in three taps, no scrolling.
+test('add a recipe to a day from the plan', async ({ page }) => {
+  const title = `Smoke Add-To-Day ${Date.now()}`;
+  await page.goto('/');
+  const signIn = page.getByRole('button', { name: 'Sign in as local test user' });
+  await signIn.click();
+  await expect(signIn).toBeHidden();
+
+  await page.goto('/recipes/new');
+  await page.getByLabel('Title').fill(title);
+  await page.getByLabel('Servings').fill('4');
+  await page.getByLabel('Ingredients').fill('1 onion');
+  await page.getByRole('button', { name: 'Save recipe' }).click();
+  await expect(page.getByRole('heading', { name: title })).toBeVisible();
+
+  await page.goto('/plan');
+  await page
+    .getByRole('button', { name: /^Add a recipe to / })
+    .first()
+    .click();
+  await expect(page).toHaveURL(/\/plan\/\d{4}-\d{2}-\d{2}\/add\/[0-6]$/);
+  await page.getByRole('button', { name: new RegExp(title) }).click();
+  await expect(page).toHaveURL(/\/plan\/\d{4}-\d{2}-\d{2}$/);
+  await expect(page.getByText(title)).toBeVisible();
+});

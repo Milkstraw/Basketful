@@ -17,6 +17,8 @@ const tables: Record<string, unknown[]> = {
 };
 
 const rpc = vi.fn();
+const toastError = vi.hoisted(() => vi.fn());
+vi.mock('sonner', () => ({ toast: { success: vi.fn(), error: toastError } }));
 vi.mock('@/lib/supabase', () => ({
   supabase: {
     from: (table: string) => ({
@@ -111,15 +113,15 @@ test('saving creates the recipe, ingredients, and tags in one RPC call', async (
   expect(args.p_tags.map((t: { tag_id: string }) => t.tag_id)).not.toContain('t-df');
 });
 
-test('Save is disabled until there is a title, and a failed save stays on the form', async () => {
-  rpc.mockResolvedValue({ data: null, error: new Error('boom') });
+test('a failed save stays on the form and shows a message for its code', async () => {
+  rpc.mockResolvedValue({ data: null, error: Object.assign(new Error('boom'), { code: 'P0002' }) });
   renderPage();
   const save = screen.getByRole('button', { name: 'Save recipe' });
-  expect((save as HTMLButtonElement).disabled).toBe(true);
   fireEvent.change(screen.getByLabelText('Title'), { target: { value: 'Toast' } });
   vi.spyOn(console, 'error').mockImplementation(() => {});
   fireEvent.click(save);
   await waitFor(() => expect(rpc).toHaveBeenCalled());
   await waitFor(() => expect(screen.getByRole('button', { name: 'Save recipe' })).toBeTruthy());
   expect(screen.queryByRole('heading', { name: 'Detail' })).toBeNull();
+  expect(toastError).toHaveBeenCalledWith('This recipe no longer exists.');
 });
