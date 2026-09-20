@@ -6,7 +6,7 @@
 | **Spec**          | `PLAN.md` §5, §6, §12 (offline state)                |
 | **Depends on**    | P0-11's code is written (`netlify/functions/keepalive.mts`); only the **owner's log check** is outstanding. See "Prerequisites". |
 | **Blocks**        | `P7-05-06-admin-screen.md` — §14's system-state panel wants the P6-01 reports once they exist. Not a hard block. |
-| **Status**        | P6-01, P6-02 done                                    |
+| **Status**        | P6-01, P6-02, P6-03 done                             |
 
 ## Context
 
@@ -200,12 +200,12 @@ ours", and P6-01 needs to make it explicit rather than infer it.
 
 ### P6-03 — refresh on resume
 
-- [ ] Given the app was backgrounded overnight, when it becomes visible again,
+- [x] Given the app was backgrounded overnight, when it becomes visible again,
       then a refresh is kicked from a `visibilitychange` handler before the
       first data query runs, and no request goes out with the expired token.
-- [ ] Given the tab becomes visible while a refresh is already in flight, then
+- [x] Given the tab becomes visible while a refresh is already in flight, then
       a second refresh is not started.
-- [ ] Given the app becomes visible while offline, then the resume refresh
+- [x] Given the app becomes visible while offline, then the resume refresh
       fails quietly — no sign-out, no error toast.
 
 ### P6-04 — persistent storage

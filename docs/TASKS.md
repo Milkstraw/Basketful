@@ -366,7 +366,7 @@ comes first and decides how much of the rest is needed:
       auth rejection or a deliberate sign-out reaches `SignInPage`. Done
       when a Vitest covers both paths and the shopping screen survives
       going offline with an expired access token.
-- [ ] **P6-03** Refresh on resume. iOS freezes the webview when the app is
+- [x] **P6-03** Refresh on resume. iOS freezes the webview when the app is
       backgrounded, so supabase-js's auto-refresh timer does not fire;
       reopening after a day races the first query against a long-expired
       token. Kick the refresh from a `visibilitychange` handler. Done when

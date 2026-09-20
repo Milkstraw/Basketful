@@ -25,6 +25,28 @@ const AuthContext = createContext<Auth>({ session: undefined, lost: false });
 // the event inside that await.
 let deliberateSignOut = false;
 
+// iOS fires visibilitychange freely, and a second refresh racing the first is
+// the classic way to consume a rotated refresh token and never receive its
+// replacement. supabase-js serialises internally; this keeps us from queueing
+// behind it in the first place.
+let resumeRefreshInFlight = false;
+
+async function refreshOnResume(): Promise<void> {
+  if (document.visibilityState !== 'visible' || resumeRefreshInFlight) return;
+  resumeRefreshInFlight = true;
+  try {
+    // refreshSession() reports a definitive rejection the same way the timer
+    // does - through onAuthStateChange - so there is nothing to do with the
+    // answer here. Everything else is a frozen webview waking on a dead radio,
+    // which is not a fault and must not become a toast or a sign-out.
+    await supabase.auth.refreshSession();
+  } catch {
+    // Same: quiet by design.
+  } finally {
+    resumeRefreshInFlight = false;
+  }
+}
+
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [auth, setAuth] = useState<Auth>({ session: undefined, lost: false });
   useEffect(() => {
@@ -83,9 +105,23 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       // storage is how the two are told apart.
       settle(next, next === null && hasStoredToken());
     });
+    // P6-03: iOS freezes the webview when the app is backgrounded, so
+    // supabase-js's auto-refresh timer never fires while it is away. Reopening
+    // after a day would otherwise race the first query against a token that
+    // expired overnight.
+    //
+    // What keeps the expired token off the wire is not the order of these
+    // listeners - react-query's focus handler is registered first, by the
+    // queries mounted below us - but the auth lock: every PostgREST request
+    // awaits auth.getSession() to build its Authorization header, and that
+    // serialises behind a refresh already in flight. Starting the refresh on
+    // the same event is what puts it in front of the refetch wave rather than
+    // behind it.
+    document.addEventListener('visibilitychange', refreshOnResume);
     return () => {
       cancelled = true;
       data.subscription.unsubscribe();
+      document.removeEventListener('visibilitychange', refreshOnResume);
     };
   }, []);
   return <AuthContext.Provider value={auth}>{children}</AuthContext.Provider>;

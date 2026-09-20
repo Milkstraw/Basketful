@@ -127,3 +127,64 @@ test('a signOut() that throws does not swallow the next unexpected sign-out', as
   const [error] = report.reportError.mock.calls[0] as [Error];
   expect(error.message).toBe('unexpected sign-out');
 });
+
+function show(state: 'visible' | 'hidden') {
+  Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => state });
+  document.dispatchEvent(new Event('visibilitychange'));
+}
+
+test('becoming visible refreshes once, and a second event mid-flight does not', async () => {
+  let release!: (value: { data: { session: Session | null }; error: null }) => void;
+  auth.refreshSession.mockReturnValue(
+    new Promise((resolve) => {
+      release = resolve;
+    }),
+  );
+  await mount();
+
+  act(() => show('visible'));
+  expect(auth.refreshSession).toHaveBeenCalledTimes(1);
+
+  // iOS fires visibilitychange freely; the second must not race the first into
+  // consuming its rotated refresh token.
+  act(() => show('visible'));
+  act(() => show('visible'));
+  expect(auth.refreshSession).toHaveBeenCalledTimes(1);
+
+  await act(async () => {
+    release({ data: { session: SESSION }, error: null });
+    await Promise.resolve();
+  });
+  act(() => show('visible'));
+  expect(auth.refreshSession).toHaveBeenCalledTimes(2);
+});
+
+test('going away does not refresh', async () => {
+  await mount();
+  act(() => show('hidden'));
+  expect(auth.refreshSession).not.toHaveBeenCalled();
+});
+
+test('a resume refresh that fails offline is quiet: no report, no sign-out', async () => {
+  auth.refreshSession.mockRejectedValue(new Error('Failed to fetch'));
+  await mount();
+  await waitFor(() => expect(screen.getByText('user u1')).toBeTruthy());
+  await act(async () => {
+    show('visible');
+    await Promise.resolve();
+  });
+  expect(report.reportError).not.toHaveBeenCalled();
+  expect(screen.getByText('user u1')).toBeTruthy();
+});
+
+test('the listener comes off on unmount', async () => {
+  const { unmount } = render(
+    <AuthProvider>
+      <Probe />
+    </AuthProvider>,
+  );
+  await waitFor(() => expect(auth.onAuthStateChange).toHaveBeenCalled());
+  unmount();
+  act(() => show('visible'));
+  expect(auth.refreshSession).not.toHaveBeenCalled();
+});
