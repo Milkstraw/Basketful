@@ -50,6 +50,7 @@ Two things collide when specs are picked up in parallel rather than in order:
 | ------------------------------------------------------------------------ | ---------------------------- | -------------------------------- |
 | [P5-07 — Add-to-day screen](P5-07-add-to-day-screen.md)                  | P5-07                        | —                                |
 | [P5-08/09 — Recipe form chrome](P5-08-09-recipe-form-chrome.md)          | P5-08, P5-09                 | P5-07 (detail-page half only)    |
+| [P5-10 — Import recipe notes](P5-10-import-recipe-notes.md)             | P5-10                        | —                                |
 | [P6 — Session durability](P6-session-durability.md)                      | P6-00…P6-05                  | P0-11 log check (owner)          |
 | [P7-01/02 — Admin foundation](P7-01-02-admin-foundation.md)              | P7-01, P7-02                 | —                                |
 | [P7-03/04 — Households and recipes](P7-03-04-admin-households-recipes.md) | P7-03, P7-04                | P7-01/02                         |
@@ -58,8 +59,8 @@ Two things collide when specs are picked up in parallel rather than in order:
 | [P8-01/02 — Home page groundwork](P8-01-02-home-page-groundwork.md)      | P8-01, P8-02                 | —                                |
 | [P8-03/04 — The home page](P8-03-04-home-page.md)                        | P8-03, P8-04                 | P8-01/02                         |
 
-Four chains start with nothing blocking them: P5-07, P7-01/02, P8-01/02, and
-P6. They can be picked up in any order, or at the same time.
+Five chains start with nothing blocking them: P5-07, P5-10, P7-01/02, P8-01/02,
+and P6. They can be picked up in any order, or at the same time.
 
 P7-07 is written but **deliberately deferred** — pick it up when a sign-up is
 actually missed, not before.

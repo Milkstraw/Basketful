@@ -307,6 +307,19 @@ for each; where it is silent the change says so in its commit message.
       producing its own message. Needs the failing input first: nothing in the
       schema or the RPC requires a quantity, so the reported trigger is not the
       cause and reproducing it is part of the task.
+- [ ] **P5-10** An import keeps the recipe card's notes (spec 4.4). Notes are
+      not in schema.org, so no tier can find them: a new pure
+      `extract/wprm.ts` reads `div.wprm-recipe-notes` inside the card's own
+      container with cheerio, `ExtractedRecipe` grows `notes`, and
+      `ImportRecipePage` passes it to the form, whose textarea and whose
+      `recipe_versions.notes` column already exist. Scoped to the container so
+      a roundup cannot attach one card's notes to another's recipe, and to one
+      card per page for now. Card ingredients are explicitly **not** scraped —
+      both WPRM fixtures carry the same lines in JSON-LD, in a cleaner form
+      `parse.ts` already handles. Done when `wprm.test.ts` covers nested
+      markup, no card, and several cards, the two WPRM fixtures produce notes
+      while the other eight produce `null`, and `ImportRecipePage.test.tsx`
+      prefills and saves them.
 
 ## P6 — Session durability
 
