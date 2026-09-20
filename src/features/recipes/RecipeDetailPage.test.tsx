@@ -378,3 +378,18 @@ test('Card color: the sheet shows the six colors with the current one checked, a
   fireEvent.click(within(group).getByRole('radio', { name: 'Coral' }));
   expect(mutations.setTint).toHaveBeenCalledWith(5, expect.anything());
 });
+
+test('arriving from the add screen puts the Add button above the ingredients; otherwise it stays below', () => {
+  const above = () => {
+    const add = screen.getByRole('button', { name: /^Add to / });
+    return !!(
+      add.compareDocumentPosition(screen.getByRole('heading', { name: 'Ingredients' })) &
+      Node.DOCUMENT_POSITION_FOLLOWING
+    );
+  };
+  renderPage('/recipes/r1?week=2026-09-20&day=u');
+  expect(above()).toBe(true);
+  cleanup();
+  renderPage('/recipes/r1');
+  expect(above()).toBe(false);
+});

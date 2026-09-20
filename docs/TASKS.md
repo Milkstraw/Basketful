@@ -284,7 +284,7 @@ for each; where it is silent the change says so in its commit message.
       `AddRecipePage.test.tsx` covers add-on-tap, Undo, the icon route, the two
       close behaviours and a filtered search, `PlanPage.test.tsx` still passes,
       and `e2e/recipes.spec.ts` adds a recipe to a day in three taps.
-- [ ] **P5-08** The primary action moves out from under the fold (spec 4.3).
+- [x] **P5-08** The primary action moves out from under the fold (spec 4.3).
       `RecipeForm` grows a bar stuck to the top of the form holding the primary
       action, so an import that needs no edits saves in one tap: one action
       lives there only, several keep the primary on top and the full row at the

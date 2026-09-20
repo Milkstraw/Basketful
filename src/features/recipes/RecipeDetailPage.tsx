@@ -460,6 +460,20 @@ export function RecipeDetailPage() {
     );
   };
 
+  const addToWeekButton = (
+    <Button
+      className="w-full grow"
+      onClick={() => (picking ? add(pickWeek!, pickDay) : setAddOpen(true))}
+      disabled={addToWeek.isPending || !defaults.data}
+    >
+      {addToWeek.isPending
+        ? 'Adding…'
+        : picking
+          ? `Add to ${pickDay === null ? 'Unscheduled' : Object.values(dayLabel(pickWeek!, pickDay)).join(' ')}`
+          : 'Add to this week'}
+    </Button>
+  );
+
   return (
     <>
       <TopBar
@@ -607,6 +621,10 @@ export function RecipeDetailPage() {
       )}
 
       <div className="mt-5 flex flex-col gap-5 pb-6">
+        {/* Arrived from the add screen the intent is already "put this on that day", so it leads (P5-08). */}
+        {picking && !curated && (
+          <div className="sticky top-0 z-10 -mx-1 bg-bg-top px-1 pb-2">{addToWeekButton}</div>
+        )}
         <Hero recipe={data} />
 
         <div className="flex flex-col gap-2">
@@ -711,17 +729,7 @@ export function RecipeDetailPage() {
           </div>
         ) : (
           <div className="flex gap-2.5">
-            <Button
-              className="grow"
-              onClick={() => (picking ? add(pickWeek!, pickDay) : setAddOpen(true))}
-              disabled={addToWeek.isPending || !defaults.data}
-            >
-              {addToWeek.isPending
-                ? 'Adding…'
-                : picking
-                  ? `Add to ${pickDay === null ? 'Unscheduled' : Object.values(dayLabel(pickWeek!, pickDay)).join(' ')}`
-                  : 'Add to this week'}
-            </Button>
+            {!picking && addToWeekButton}
             <Button variant="surface" size="icon" aria-label="Cook mode" asChild>
               <Link to={`/recipes/${data.id}/cook?version=${version.id}&servings=${servings}`}>
                 <ChefHat />

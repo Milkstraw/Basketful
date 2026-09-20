@@ -195,6 +195,8 @@ export function RecipeForm({
   };
 
   const buttons = actions ?? [{ id: 'save', label: submitLabel }];
+  const primary = buttons[0]!;
+  const showBottomRow = buttons.length > 1;
 
   const submitWith = (actionId: string) => {
     if (disabled || pending || !title.trim()) return;
@@ -217,11 +219,18 @@ export function RecipeForm({
 
   const submit = (e: React.FormEvent) => {
     e.preventDefault();
-    submitWith(buttons[0]!.id);
+    submitWith(primary.id);
   };
 
   return (
     <form onSubmit={submit} className="flex flex-col gap-6">
+      {/* Stuck to the top, not the bottom: the pill nav owns the bottom (spec 12). */}
+      <div className="sticky top-0 z-10 -mx-1 bg-bg-top px-1 pb-2">
+        <Button type="submit" className="w-full" disabled={!title.trim() || disabled || pending}>
+          {pending ? 'Saving…' : primary.label}
+        </Button>
+      </div>
+
       <Field label="Title">
         {(id) => (
           <Input id={id} required value={title} onChange={(e) => setTitle(e.target.value)} />
@@ -310,19 +319,21 @@ export function RecipeForm({
         )}
       </section>
 
-      <div className="flex flex-col gap-3">
-        {buttons.map((action, i) => (
-          <Button
-            key={action.id}
-            type={i === 0 ? 'submit' : 'button'}
-            variant={action.variant ?? (i === 0 ? 'default' : 'surface')}
-            disabled={!title.trim() || disabled || pending}
-            onClick={i === 0 ? undefined : () => submitWith(action.id)}
-          >
-            {pending ? 'Saving…' : action.label}
-          </Button>
-        ))}
-      </div>
+      {showBottomRow && (
+        <div className="flex flex-col gap-3">
+          {buttons.map((action, i) => (
+            <Button
+              key={action.id}
+              type="button"
+              variant={action.variant ?? (i === 0 ? 'default' : 'surface')}
+              disabled={!title.trim() || disabled || pending}
+              onClick={() => submitWith(action.id)}
+            >
+              {pending ? 'Saving…' : action.label}
+            </Button>
+          ))}
+        </div>
+      )}
     </form>
   );
 }

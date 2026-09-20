@@ -120,6 +120,13 @@ test('import a link, review the prefilled form, save with import fields, then co
   expect((screen.getByLabelText('Ingredients') as HTMLTextAreaElement).value).toBe(
     '1 cup lentils\n4 cups stock',
   );
+  // The save control comes before the ingredients: no scrolling to save an import.
+  expect(
+    screen
+      .getByRole('button', { name: 'Save recipe' })
+      .compareDocumentPosition(screen.getByLabelText('Ingredients')) &
+      Node.DOCUMENT_POSITION_FOLLOWING,
+  ).toBeTruthy();
   expect(screen.getByText('example.com')).toBeTruthy();
   // Dedupe looks up both the link as typed and the final URL.
   expect(api.findExistingRecipe).toHaveBeenCalledWith('h1', ['example.com/lentil-soup']);
