@@ -49,6 +49,36 @@ export type Database = {
         };
         Relationships: [];
       };
+      admin_audit_log: {
+        Row: {
+          action: string;
+          actor_user_id: string;
+          created_at: string;
+          detail: Json;
+          id: string;
+          target_household_id: string | null;
+          target_user_id: string | null;
+        };
+        Insert: {
+          action: string;
+          actor_user_id: string;
+          created_at?: string;
+          detail?: Json;
+          id?: string;
+          target_household_id?: string | null;
+          target_user_id?: string | null;
+        };
+        Update: {
+          action?: string;
+          actor_user_id?: string;
+          created_at?: string;
+          detail?: Json;
+          id?: string;
+          target_household_id?: string | null;
+          target_user_id?: string | null;
+        };
+        Relationships: [];
+      };
       household_members: {
         Row: {
           created_at: string;
@@ -373,6 +403,21 @@ export type Database = {
             referencedColumns: ['id'];
           },
         ];
+      };
+      platform_admins: {
+        Row: {
+          created_at: string;
+          user_id: string;
+        };
+        Insert: {
+          created_at?: string;
+          user_id: string;
+        };
+        Update: {
+          created_at?: string;
+          user_id?: string;
+        };
+        Relationships: [];
       };
       recipe_ingredients: {
         Row: {
@@ -785,6 +830,26 @@ export type Database = {
         };
         Returns: string;
       };
+      admin_approve_account: { Args: { p_user_id: string }; Returns: undefined };
+      admin_list_pending: {
+        Args: never;
+        Returns: {
+          created_at: string;
+          email: string;
+          user_id: string;
+        }[];
+      };
+      admin_log: {
+        Args: {
+          p_action: string;
+          p_detail: Json;
+          p_household: string;
+          p_user: string;
+        };
+        Returns: undefined;
+      };
+      admin_reject_account: { Args: { p_user_id: string }; Returns: undefined };
+      admin_revoke_account: { Args: { p_user_id: string }; Returns: undefined };
       copy_last_week: {
         Args: { p_household_id: string; p_week_start: string };
         Returns: string;
@@ -808,6 +873,7 @@ export type Database = {
         Returns: Json;
       };
       is_household_member: { Args: { household_id: string }; Returns: boolean };
+      is_platform_admin: { Args: never; Returns: boolean };
       move_plan_recipe: {
         Args: {
           p_day: number;

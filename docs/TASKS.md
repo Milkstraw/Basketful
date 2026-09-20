@@ -387,7 +387,7 @@ phase; either can go first.
 Every task here replaces something currently done in the Supabase dashboard
 or by a hand-written migration.
 
-- [ ] **P7-01** Migration: `platform_admins` (`user_id` primary key,
+- [x] **P7-01** Migration: `platform_admins` (`user_id` primary key,
       `created_at`), seeded with the owner's id, select-own RLS so a client
       can tell whether to show the entrance; and `admin_audit_log` (actor,
       action, target household, target user, `jsonb` detail, timestamp),
@@ -395,7 +395,7 @@ or by a hand-written migration.
       helper every later RPC calls. Done when a `supabase test db` test shows
       an authenticated non-admin can neither read `platform_admins` rows
       other than its own nor write either table.
-- [ ] **P7-02** RPCs for the account queue: `admin_list_pending()`,
+- [x] **P7-02** RPCs for the account queue: `admin_list_pending()`,
       `admin_approve_account(user_id)`, `admin_revoke_account(user_id)`,
       `admin_reject_account(user_id)` (deletes the approval row and the
       `auth.users` record). All `security definer`, revoked from `public` and

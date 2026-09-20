@@ -6,7 +6,8 @@
 | **Spec**          | `PLAN.md` §14, §5                             |
 | **Depends on**    | nothing                                       |
 | **Blocks**        | `P7-03-04-admin-households-recipes.md`, `P7-05-06-admin-screen.md`, `P7-07-signup-notification.md` |
-| **Status**        | Not started                                   |
+| **Migration**     | 0024                                          |
+| **Status**        | Done                                          |
 
 ## Context
 
@@ -127,55 +128,55 @@ it locally or make the suite hermetic as its own task.
 
 ### Tables and helper (P7-01)
 
-- [ ] Given the migration ran, when `platform_admins` is inspected, then it has
+- [x] Given the migration ran, when `platform_admins` is inspected, then it has
       `user_id uuid primary key references auth.users(id) on delete cascade`
       and `created_at timestamptz not null default now()`, RLS enabled, and one
       row for the owner.
-- [ ] Given an authenticated non-admin, when they `select * from platform_admins`,
+- [x] Given an authenticated non-admin, when they `select * from platform_admins`,
       then they see **zero** rows (select-own policy), not the admin's row.
-- [ ] Given an authenticated admin, when they select from `platform_admins`,
+- [x] Given an authenticated admin, when they select from `platform_admins`,
       then they see exactly their own row.
-- [ ] Given any authenticated user, when they insert, update or delete a
+- [x] Given any authenticated user, when they insert, update or delete a
       `platform_admins` row, then it is refused.
-- [ ] Given `admin_audit_log`, when it is inspected, then it has: `id`,
+- [x] Given `admin_audit_log`, when it is inspected, then it has: `id`,
       `actor_user_id`, `action text`, `target_household_id uuid null`,
       `target_user_id uuid null`, `detail jsonb`, `created_at timestamptz`,
       RLS enabled, a select policy for admins only, and **no** insert, update
       or delete policy.
-- [ ] Given an authenticated non-admin, when they select from
+- [x] Given an authenticated non-admin, when they select from
       `admin_audit_log`, then they see zero rows.
-- [ ] Given `is_platform_admin()`, when called by an admin it returns true, by
+- [x] Given `is_platform_admin()`, when called by an admin it returns true, by
       anyone else false, and by `anon` false rather than raising.
 
 ### The account queue (P7-02)
 
-- [ ] Given a non-admin authenticated caller, when they call any of
+- [x] Given a non-admin authenticated caller, when they call any of
       `admin_list_pending`, `admin_approve_account`, `admin_revoke_account`,
       `admin_reject_account`, then each raises SQLSTATE `42501`.
-- [ ] Given `anon`, when it calls any of the four, then execute is not granted
+- [x] Given `anon`, when it calls any of the four, then execute is not granted
       and the call fails.
-- [ ] Given pending accounts, when an admin calls `admin_list_pending()`, then
+- [x] Given pending accounts, when an admin calls `admin_list_pending()`, then
       it returns `user_id`, `email` and `created_at` for rows with
       `approved_at is null`, **oldest first**, and nothing else.
-- [ ] Given a pending account, when an admin calls
+- [x] Given a pending account, when an admin calls
       `admin_approve_account(user_id)`, then `approved_at` is set and one
       `admin_audit_log` row is written **in the same transaction** with
       `action = 'approve_account'` and that user as the target.
-- [ ] Given an approved account, when an admin calls
+- [x] Given an approved account, when an admin calls
       `admin_revoke_account(user_id)`, then `approved_at` becomes null, the
       account falls back to "waiting for approval" on its next load, and a log
       row is written.
-- [ ] Given a stray sign-up, when an admin calls
+- [x] Given a stray sign-up, when an admin calls
       `admin_reject_account(user_id)`, then both the `account_approvals` row
       and the `auth.users` record are deleted, and a log row survives naming
       the deleted user's id and email.
-- [ ] Given any of the four succeed, when the transaction is inspected, then
+- [x] Given any of the four succeed, when the transaction is inspected, then
       the action and its log row committed together — a failure in either rolls
       back both.
-- [ ] `supabase test db` passes, including every existing file.
-- [ ] `npm run db:types` has been run and `src/types/database.ts` is committed
+- [x] `supabase test db` passes, including every existing file.
+- [x] `npm run db:types` has been run and `src/types/database.ts` is committed
       with the migration.
-- [ ] `npm run lint && npm run typecheck && npm test` pass.
+- [x] `npm run lint && npm run typecheck && npm test` pass.
 
 ## Edge Cases
 
@@ -250,21 +251,21 @@ create table public.admin_audit_log (
 **Test checklist** — `supabase/tests/00XX_admin_foundation.test.sql`, pgTAP,
 modelled on `0023_account_approvals.test.sql`:
 
-- [ ] a non-admin sees zero `platform_admins` rows; an admin sees exactly one
+- [x] a non-admin sees zero `platform_admins` rows; an admin sees exactly one
       (their own)
-- [ ] a non-admin sees zero `admin_audit_log` rows
-- [ ] insert / update / delete on either table is refused for `authenticated`
-- [ ] `is_platform_admin()` true for the admin, false for a member, false for
+- [x] a non-admin sees zero `admin_audit_log` rows
+- [x] insert / update / delete on either table is refused for `authenticated`
+- [x] `is_platform_admin()` true for the admin, false for a member, false for
       `anon`
-- [ ] `throws_ok(… , '42501', …)` for a non-admin on **all four** RPCs
-- [ ] approve sets `approved_at` and writes one log row with the right action
+- [x] `throws_ok(… , '42501', …)` for a non-admin on **all four** RPCs
+- [x] approve sets `approved_at` and writes one log row with the right action
       and target
-- [ ] approve twice leaves `approved_at` unchanged
-- [ ] revoke clears `approved_at` and logs
-- [ ] reject removes the `account_approvals` row **and** the `auth.users` row,
+- [x] approve twice leaves `approved_at` unchanged
+- [x] revoke clears `approved_at` and logs
+- [x] reject removes the `account_approvals` row **and** the `auth.users` row,
       and the log row survives with the email in `detail`
-- [ ] `admin_list_pending()` returns only unapproved rows, oldest first
-- [ ] a missing `user_id` raises `P0002` on approve, revoke and reject
+- [x] `admin_list_pending()` returns only unapproved rows, oldest first
+- [x] a missing `user_id` raises `P0002` on approve, revoke and reject
 
 **Rollback notes**
 
