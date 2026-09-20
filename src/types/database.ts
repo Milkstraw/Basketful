@@ -858,6 +858,16 @@ export type Database = {
         Returns: string;
       };
       admin_demote_recipe: { Args: { p_recipe_id: string }; Returns: undefined };
+      admin_list_members: {
+        Args: never;
+        Returns: {
+          email: string;
+          household_id: string;
+          household_name: string;
+          role: string;
+          user_id: string;
+        }[];
+      };
       admin_list_pending: {
         Args: never;
         Returns: {

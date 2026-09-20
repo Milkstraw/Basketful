@@ -421,7 +421,7 @@ or by a hand-written migration.
       is byte-identical afterwards, a promoted recipe is readable by an
       unrelated household through the existing "Basketful" filter, and the
       source household keeps its own copy.
-- [ ] **P7-05** `/admin` screen and the Settings row that reveals it, both
+- [x] **P7-05** `/admin` screen and the Settings row that reveals it, both
       gated on `platform_admins` in the client and enforced by the RPCs: the
       pending queue with approve / revoke / reject, household membership with
       the P7-03 actions, a recipe picker with copy and promote, and the audit

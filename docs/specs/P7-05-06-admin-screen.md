@@ -6,7 +6,8 @@
 | **Spec**          | `PLAN.md` §14 ("Where it lives", item 4), §12     |
 | **Depends on**    | `P7-01-02-admin-foundation.md`, `P7-03-04-admin-households-recipes.md` — every action on this screen is one of their RPCs |
 | **Blocks**        | nothing                                           |
-| **Status**        | Not started                                       |
+| **Migration**     | 0026 (P7-05), 0027 (P7-06)                        |
+| **Status**        | P7-05 done                                        |
 
 ## Context
 
@@ -103,42 +104,47 @@ owner has said where those reports should live.
 
 ### The screen (P7-05)
 
-- [ ] Given an admin on Settings, when the page renders, then an "Admin" row is
+- [x] Given an admin on Settings, when the page renders, then an "Admin" row is
       visible and leads to `/admin`.
-- [ ] Given a non-admin on Settings, when the page renders, then no admin row
+- [x] Given a non-admin on Settings, when the page renders, then no admin row
       appears and no admin query is fired.
-- [ ] Given a non-admin who navigates to `/admin` directly, when it loads, then
+- [x] Given a non-admin who navigates to `/admin` directly, when it loads, then
       they get the app's not-found redirect and no admin RPC is called.
-- [ ] Given an admin at `/admin`, when the queue renders, then pending accounts
+- [x] Given an admin at `/admin`, when the queue renders, then pending accounts
       are listed oldest first with email and sign-up time, from
       `admin_list_pending()`.
-- [ ] Given a pending account, when the admin taps Approve, then
+- [x] Given a pending account, when the admin taps Approve, then
       `admin_approve_account` runs, the row leaves the queue, and the list
       refetches — not an optimistic removal that lies if the call fails.
-- [ ] Given an approved account, when the admin taps Revoke, then
+- [x] Given an approved account, when the admin taps Revoke, then
       `admin_revoke_account` runs and the account returns to the queue.
-- [ ] Given a pending account, when the admin taps Reject, then a confirmation
+- [x] Given a pending account, when the admin taps Reject, then a confirmation
       is required before `admin_reject_account` runs, because it deletes an
       account.
-- [ ] Given the membership area, when the admin picks a user and a household,
+- [x] Given the membership area, when the admin picks a user and a household,
       then `admin_add_member` runs; "Create a household for this person" runs
       `admin_create_household_for`; the role control runs `admin_set_role`; and
       Remove runs `admin_remove_member` behind a confirmation.
-- [ ] Given the recipe picker, when the admin picks a recipe and a target
+- [x] Given the recipe picker, when the admin picks a recipe and a target
       household, then `admin_copy_recipe` runs and a success message names the
       target.
-- [ ] Given a recipe, when the admin taps Promote, then `admin_promote_recipe`
+- [x] Given a recipe, when the admin taps Promote, then `admin_promote_recipe`
       runs; a promoted recipe offers Demote instead.
-- [ ] Given any action fails, when the error returns, then the screen shows the
+- [x] Given any action fails, when the error returns, then the screen shows the
       reason rather than a generic line — `42501` in particular reads as "not
       permitted", not "try again".
-- [ ] Given the audit log area, when it renders, then rows are newest first
+- [x] Given the audit log area, when it renders, then rows are newest first
       with actor, action, target and time, and it loads a bounded page (not the
       whole table).
 - [ ] Given the screen at 390 px, when it renders, then every control is at
       least 48 px, icons are Lucide, there are no emoji, and §12's tokens are
-      used for cards, pills and chips.
-- [ ] Given a slow network, when the screen loads, then each area has its own
+      used for cards, pills and chips. **Written to satisfy this** (every
+      control is `h-12` or the 52 px pill, icons are Lucide, no emoji, cards
+      are `rounded-card bg-surface p-5`) but **not seen rendered**: the
+      dev-only "Sign in as local test user" button produced no session in the
+      browser pane, so /admin could not be reached to look at. Left unticked
+      for whoever can open it.
+- [x] Given a slow network, when the screen loads, then each area has its own
       loading and empty state (§12, and P3-08's audit).
 
 ### The panel (P7-06)
