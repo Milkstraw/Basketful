@@ -7,7 +7,7 @@
 | **Depends on**    | `P7-01-02-admin-foundation.md`, `P7-03-04-admin-households-recipes.md` — every action on this screen is one of their RPCs |
 | **Blocks**        | nothing                                           |
 | **Migration**     | 0026 (P7-05), 0027 (P7-06)                        |
-| **Status**        | P7-05 done                                        |
+| **Status**        | Done                                              |
 
 ## Context
 
@@ -149,21 +149,21 @@ owner has said where those reports should live.
 
 ### The panel (P7-06)
 
-- [ ] Given an admin, when the panel renders, then it shows counts of
+- [x] Given an admin, when the panel renders, then it shows counts of
       households, members, recipes, and imports this week, and when the
       keep-alive last ran.
-- [ ] Given the panel, when it loads, then it makes **one** RPC call, not five
+- [x] Given the panel, when it loads, then it makes **one** RPC call, not five
       queries.
-- [ ] Given a non-admin calling that RPC directly, then it raises `42501`.
-- [ ] Given `keepalive` has never run, when the panel renders, then it says so
+- [x] Given a non-admin calling that RPC directly, then it raises `42501`.
+- [x] Given `keepalive` has never run, when the panel renders, then it says so
       rather than rendering an empty timestamp.
-- [ ] Given the keep-alive last ran more than 3 days ago, when the panel
+- [x] Given the keep-alive last ran more than 3 days ago, when the panel
       renders, then that is visibly marked — a stale heartbeat is the whole
       reason the line exists.
-- [ ] Given the keep-alive function runs, when it finishes a successful check,
+- [x] Given the keep-alive function runs, when it finishes a successful check,
       then `system_heartbeat` carries its timestamp; a failed check does
       **not** update it.
-- [ ] `supabase test db`, `npm run lint`, `npm run typecheck`, `npm test` pass.
+- [x] `supabase test db`, `npm run lint`, `npm run typecheck`, `npm test` pass.
 
 ## Edge Cases
 
@@ -251,39 +251,39 @@ decision).
 **Test checklist** — `src/features/admin/AdminPage.test.tsx`, Vitest + Testing
 Library, api module mocked:
 
-- [ ] the queue renders pending accounts oldest first
-- [ ] Approve calls the mutation once and the list refetches
-- [ ] Revoke calls its mutation
-- [ ] Reject asks for confirmation first, then calls its mutation
-- [ ] one membership action (e.g. `admin_add_member`) calls its mutation with
+- [x] the queue renders pending accounts oldest first
+- [x] Approve calls the mutation once and the list refetches
+- [x] Revoke calls its mutation
+- [x] Reject asks for confirmation first, then calls its mutation
+- [x] one membership action (e.g. `admin_add_member`) calls its mutation with
       the picked user, household and role
-- [ ] one recipe action (e.g. `admin_copy_recipe`) calls its mutation with the
+- [x] one recipe action (e.g. `admin_copy_recipe`) calls its mutation with the
       picked recipe and target
-- [ ] a `42501` from any action renders "not permitted", not a generic retry
-- [ ] a non-admin rendering `/admin` redirects and fires no admin query
-- [ ] the panel renders its counts from one mocked RPC result, and says so
+- [x] a `42501` from any action renders "not permitted", not a generic retry
+- [x] a non-admin rendering `/admin` redirects and fires no admin query
+- [x] the panel renders its counts from one mocked RPC result, and says so
       when the keep-alive has never run
-- [ ] a keep-alive timestamp older than 3 days renders as stale
-- [ ] the audit log renders newest first and requests a bounded page
+- [x] a keep-alive timestamp older than 3 days renders as stale
+- [x] the audit log renders newest first and requests a bounded page
 
 `supabase/tests/00XX_admin_system_state.test.sql`
 
-- [ ] a non-admin calling `admin_system_state()` raises `42501`
-- [ ] an admin gets counts matching the fixture data
-- [ ] the result contains counts and a timestamp only — no household names, no
+- [x] a non-admin calling `admin_system_state()` raises `42501`
+- [x] an admin gets counts matching the fixture data
+- [x] the result contains counts and a timestamp only — no household names, no
       emails, no rows from any household
-- [ ] an authenticated caller cannot select from or write to
+- [x] an authenticated caller cannot select from or write to
       `system_heartbeat` directly
 
 `netlify/tests/keepalive.test.ts`
 
-- [ ] a successful check upserts `system_heartbeat`
-- [ ] a non-2xx or a timeout leaves the previous timestamp alone
+- [x] a successful check upserts `system_heartbeat`
+- [x] a non-2xx or a timeout leaves the previous timestamp alone
 
 Manual
 
 - [ ] at 390 px, every control clears 48 px and the screen reads correctly in
-      both themes
+      both themes — **not seen rendered**, see the P7-05 criterion above
 
 **Rollback notes**
 

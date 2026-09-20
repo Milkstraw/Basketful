@@ -143,11 +143,49 @@ export function useCuratedSources(enabled: boolean) {
   });
 }
 
+export interface SystemState {
+  households: number;
+  members: number;
+  recipes: number;
+  imports_this_week: number;
+  keepalive_last_run: string | null;
+}
+
+/**
+ * A stale heartbeat is the whole reason the line exists (spec 14 item 4),
+ * which fixes the threshold at three days.
+ *
+ * Note that keepalive.mts is scheduled every third day, so a healthy heartbeat
+ * is very nearly three days old just before each run and the panel can say
+ * "stale" for those last minutes. Left at three days because the spec names
+ * that number; four would drop the false positive and still catch a missed
+ * run well inside Supabase's seven-day pause.
+ */
+export const HEARTBEAT_STALE_MS = 3 * 24 * 60 * 60 * 1000;
+
+/**
+ * One call for the whole panel, not five queries. Counts only - it is the one
+ * read in P7 that crosses every household without an action to justify it, so
+ * the RPC is where that limit is enforced.
+ */
+export function useSystemState(enabled: boolean) {
+  return useQuery({
+    queryKey: ['admin', 'state'],
+    enabled,
+    queryFn: async (): Promise<SystemState> => {
+      const { data, error } = await supabase.rpc('admin_system_state');
+      if (error) throw error;
+      return data as unknown as SystemState;
+    },
+  });
+}
+
 /**
  * Refetch after every mutation rather than editing the cache by hand: the
  * queue moves under the admin (a new sign-up, a second admin) and a list that
- * lies when a call fails is worse than a half-second wait. Every action also
- * writes an audit row, so 'audit' is always invalidated.
+ * lies when a call fails is worse than a half-second wait. Every action writes
+ * an audit row and can move one of the panel's counts, so 'audit' and 'state'
+ * are always invalidated.
  *
  * PromiseLike rather than Promise: a supabase builder is thenable but is not
  * a Promise, so it is passed straight through instead of being wrapped.
@@ -163,7 +201,7 @@ function useAdminMutation<V>(
       if (error) throw error;
     },
     onSettled: () => {
-      for (const key of [...keys, 'audit']) {
+      for (const key of [...keys, 'audit', 'state']) {
         void queryClient.invalidateQueries({ queryKey: ['admin', key] });
       }
     },

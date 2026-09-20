@@ -428,7 +428,7 @@ or by a hand-written migration.
       log. Section 12's tokens, 48 px targets, no emoji, Lucide icons. Done
       when `AdminPage.test.tsx` covers the queue and one action of each kind,
       and a non-admin visiting `/admin` directly sees the not-found redirect.
-- [ ] **P7-06** System state panel on `/admin`: counts of households, members,
+- [x] **P7-06** System state panel on `/admin`: counts of households, members,
       recipes and imports this week, and when the keep-alive last ran (P0-11),
       via a one-row `system_heartbeat` table the keep-alive writes. The newest
       failed import and the P6-01 sign-out reports moved to spec 14's later

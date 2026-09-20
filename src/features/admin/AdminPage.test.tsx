@@ -16,6 +16,9 @@ const state = vi.hoisted(() => ({
   /** The bounded page the audit log asked for. */
   auditLimits: [] as number[],
   calls: {} as Record<string, unknown[]>,
+  systemState: null as Record<string, unknown> | null,
+  /** How many times the panel asked for its one RPC. */
+  stateCalls: 0,
 }));
 
 vi.mock('./adminApi', async (importOriginal) => {
@@ -46,6 +49,13 @@ vi.mock('./adminApi', async (importOriginal) => {
       data: state.isAdmin,
       isPending: state.isAdmin === undefined,
     }),
+    HEARTBEAT_STALE_MS: real.HEARTBEAT_STALE_MS,
+    useSystemState: (enabled: boolean) => {
+      state.enabledBy.push(enabled);
+      state.stateCalls += 1;
+      if (!enabled) return { data: undefined, isPending: true };
+      return { data: state.systemState, isPending: false };
+    },
     usePendingAccounts: read(() => state.pending),
     useAdminMembers: read(() => state.members),
     useCuratedSources: read(() => state.curated),
@@ -83,6 +93,14 @@ beforeEach(() => {
   state.enabledBy = [];
   state.auditLimits = [];
   state.calls = {};
+  state.stateCalls = 0;
+  state.systemState = {
+    households: 3,
+    members: 5,
+    recipes: 142,
+    imports_this_week: 1,
+    keepalive_last_run: new Date().toISOString(),
+  };
   state.curated = ['r2'];
   state.library = [
     { id: 'r1', title: 'Pancakes', global: false },
@@ -254,4 +272,33 @@ test('each area has its own empty state', () => {
   expect(screen.getByText('No households yet.')).toBeTruthy();
   expect(screen.getByText('Every approved account is in a household.')).toBeTruthy();
   expect(screen.getByText('Nothing has been done yet.')).toBeTruthy();
+});
+
+test('the panel renders its counts from one RPC result', () => {
+  show();
+  expect(
+    screen.getByText(/3 households · 5 members · 142 recipes · 1 import this week/),
+  ).toBeTruthy();
+  // One call, not five queries.
+  expect(state.stateCalls).toBe(1);
+});
+
+test('a keep-alive that has never run says so rather than showing an empty time', () => {
+  state.systemState = { ...state.systemState!, keepalive_last_run: null };
+  show();
+  expect(screen.getByText('The keep-alive has never run.')).toBeTruthy();
+});
+
+// A paused project and a broken refresh look identical from the outside.
+test('a keep-alive older than three days is marked stale', () => {
+  const fresh = new Date(Date.now() - 2 * 24 * 60 * 60 * 1000).toISOString();
+  state.systemState = { ...state.systemState!, keepalive_last_run: fresh };
+  const { unmount } = show();
+  expect(screen.queryByText(/stale/)).toBeNull();
+  unmount();
+
+  const old = new Date(Date.now() - 4 * 24 * 60 * 60 * 1000).toISOString();
+  state.systemState = { ...state.systemState!, keepalive_last_run: old };
+  show();
+  expect(screen.getByText(/that is stale/)).toBeTruthy();
 });

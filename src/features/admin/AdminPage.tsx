@@ -8,7 +8,7 @@
 // they buy is that a non-admin fires no admin query.
 import { useState } from 'react';
 import { Navigate } from 'react-router';
-import { Check, Inbox, ScrollText, Trash2, UserPlus, X } from 'lucide-react';
+import { AlertTriangle, Check, Inbox, ScrollText, Trash2, UserPlus, X } from 'lucide-react';
 import { TopBar } from '@/app/AppShell';
 import { EmptyState } from '@/components/EmptyState';
 import { Button } from '@/components/ui/button';
@@ -40,6 +40,8 @@ import {
   useRemoveMember,
   useRevokeAccount,
   useSetRole,
+  useSystemState,
+  HEARTBEAT_STALE_MS,
   type AuditRow,
   type MemberRow,
 } from './adminApi';
@@ -48,6 +50,24 @@ const AUDIT_PAGE = 50;
 
 const when = (iso: string) =>
   new Date(iso).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' });
+
+const count = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`;
+
+/**
+ * A paused project and a broken refresh look identical from the outside, so a
+ * heartbeat that has not run in three days is marked rather than just printed.
+ */
+function heartbeat(lastRun: string | null) {
+  if (!lastRun) return <Note>The keep-alive has never run.</Note>;
+  const stale = Date.now() - new Date(lastRun).getTime() > HEARTBEAT_STALE_MS;
+  if (!stale) return <Note>Keep-alive last ran {when(lastRun)}.</Note>;
+  return (
+    <p className="flex items-center gap-2 text-row text-danger">
+      <AlertTriangle className="size-5 shrink-0" />
+      Keep-alive last ran {when(lastRun)} — that is stale.
+    </p>
+  );
+}
 
 function Section({ title, children }: { title: string; children: React.ReactNode }) {
   return (
@@ -93,6 +113,7 @@ export function AdminPage() {
   const curated = useCuratedSources(isAdmin);
   const [auditLimit, setAuditLimit] = useState(AUDIT_PAGE);
   const audit = useAuditLog(isAdmin, auditLimit);
+  const state = useSystemState(isAdmin);
   const library = useLibrary();
 
   const approve = useApproveAccount();
@@ -167,6 +188,23 @@ export function AdminPage() {
       )}
 
       <div className="flex flex-col gap-5" data-motion-group>
+        <Section title="System state">
+          {state.isPending ? (
+            <Loading label="Loading system state" />
+          ) : state.data ? (
+            <>
+              <p className="text-row">
+                {count(state.data.households, 'household')} · {count(state.data.members, 'member')}{' '}
+                · {count(state.data.recipes, 'recipe')} ·{' '}
+                {count(state.data.imports_this_week, 'import')} this week
+              </p>
+              {heartbeat(state.data.keepalive_last_run)}
+            </>
+          ) : (
+            <Note>Could not read the system state.</Note>
+          )}
+        </Section>
+
         <Section title="Waiting for approval">
           {pending.isPending ? (
             <Loading label="Loading the queue" />

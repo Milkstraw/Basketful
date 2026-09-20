@@ -753,6 +753,24 @@ export type Database = {
           },
         ];
       };
+      system_heartbeat: {
+        Row: {
+          detail: Json;
+          last_run_at: string;
+          name: string;
+        };
+        Insert: {
+          detail?: Json;
+          last_run_at: string;
+          name: string;
+        };
+        Update: {
+          detail?: Json;
+          last_run_at?: string;
+          name?: string;
+        };
+        Relationships: [];
+      };
       tags: {
         Row: {
           created_at: string;
@@ -896,6 +914,7 @@ export type Database = {
         Args: { p_household_id: string; p_role: string; p_user_id: string };
         Returns: undefined;
       };
+      admin_system_state: { Args: never; Returns: Json };
       copy_last_week: {
         Args: { p_household_id: string; p_week_start: string };
         Returns: string;
