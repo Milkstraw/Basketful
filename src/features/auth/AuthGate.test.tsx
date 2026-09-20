@@ -1,8 +1,8 @@
 // P6-02: which of the three screens the gate owes you when the session cannot
 // be verified. Supabase is mocked; nothing here talks to a network.
-import { act, render, screen, waitFor } from '@testing-library/react';
+import { act, cleanup, render, screen, waitFor } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { MemoryRouter, Route, Routes } from 'react-router';
+import { MemoryRouter, Navigate, Route, Routes, useLocation } from 'react-router';
 import type { AuthChangeEvent, Session } from '@supabase/supabase-js';
 import { beforeEach, expect, test, vi } from 'vitest';
 import { ErrorBoundary } from '@/app/ErrorBoundary';
@@ -41,6 +41,7 @@ let emit: (event: AuthChangeEvent, session: Session | null) => void;
 beforeEach(() => {
   vi.clearAllMocks();
   localStorage.clear();
+  sessionStorage.clear();
   auth.getSession.mockResolvedValue({ data: { session: SESSION }, error: null });
   auth.signOut.mockImplementation(() => {
     emit('SIGNED_OUT', null);
@@ -57,24 +58,33 @@ beforeEach(() => {
   });
 });
 
-function mount() {
+/** Says where the router ended up, so a restore can be asserted on. */
+function Screen({ name }: { name: string }) {
+  return (
+    <>
+      <OfflineBanner />
+      <p>the app</p>
+      <p>
+        {name} at {useLocation().pathname}
+      </p>
+    </>
+  );
+}
+
+// The shape of App.tsx's table, cut down: one deep route and the catch-all
+// that sends everything else to the default.
+function mount(initialEntry = '/recipes') {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   render(
     <ErrorBoundary>
       <QueryClientProvider client={client}>
         <AuthProvider>
-          <MemoryRouter initialEntries={['/recipes']}>
+          <MemoryRouter initialEntries={[initialEntry]}>
             <Routes>
               <Route element={<AuthGate />}>
-                <Route
-                  path="*"
-                  element={
-                    <>
-                      <OfflineBanner />
-                      <p>the app</p>
-                    </>
-                  }
-                />
+                <Route path="/recipes" element={<Screen name="recipes" />} />
+                <Route path="/plan/:weekStart/shop" element={<Screen name="shop" />} />
+                <Route path="*" element={<Navigate to="/recipes" replace />} />
               </Route>
             </Routes>
           </MemoryRouter>
@@ -214,4 +224,75 @@ test('a paused project keeps its own screen, with no reconnecting state under it
   await waitFor(() => expect(screen.getByRole('alert').textContent).toContain('Database paused'));
   expect(reconnecting()).toBeNull();
   expect(signIn()).toBeNull();
+});
+
+// --- P6-05: return to the attempted route ------------------------------------
+
+const ATTEMPTED = 'basketful.attempted-route';
+const DEEP = '/plan/2026-09-20/shop';
+
+test('a signed-out visit to a deep link lands there after signing in', async () => {
+  auth.getSession.mockResolvedValue({ data: { session: null }, error: null });
+  mount(DEEP);
+  await waitFor(() => expect(signIn()).toBeTruthy());
+  expect(sessionStorage.getItem(ATTEMPTED)).toBe(DEEP);
+
+  act(() => emit('SIGNED_IN', SESSION));
+  await waitFor(() => expect(screen.getByText(`shop at ${DEEP}`)).toBeTruthy());
+});
+
+test('the deep link survives a round trip that lands back on the origin', async () => {
+  // What Google OAuth does: redirectTo is window.location.origin, so the path
+  // is gone from the URL by the time the session arrives.
+  auth.getSession.mockResolvedValue({ data: { session: null }, error: null });
+  mount(DEEP);
+  await waitFor(() => expect(signIn()).toBeTruthy());
+  cleanup();
+
+  // Back from the provider, signed in, on the origin with the path gone.
+  auth.getSession.mockResolvedValue({ data: { session: SESSION }, error: null });
+  mount('/');
+  await waitFor(() => expect(screen.getByText(`shop at ${DEEP}`)).toBeTruthy());
+});
+
+test('a sign-out mid-shop and a sign-in after it restore the shopping screen', async () => {
+  mount(DEEP);
+  await waitFor(() => expect(screen.getByText(`shop at ${DEEP}`)).toBeTruthy());
+  await act(() => signOut());
+  expect(signIn()).toBeTruthy();
+
+  act(() => emit('SIGNED_IN', SESSION));
+  await waitFor(() => expect(screen.getByText(`shop at ${DEEP}`)).toBeTruthy());
+});
+
+test('a sign-in from the root lands on the default screen, as today', async () => {
+  auth.getSession.mockResolvedValue({ data: { session: null }, error: null });
+  mount('/');
+  await waitFor(() => expect(signIn()).toBeTruthy());
+  expect(sessionStorage.getItem(ATTEMPTED)).toBeNull();
+
+  act(() => emit('SIGNED_IN', SESSION));
+  await waitFor(() => expect(screen.getByText('recipes at /recipes')).toBeTruthy());
+});
+
+test('a captured route that is not an in-app path falls back to the default', async () => {
+  sessionStorage.setItem(ATTEMPTED, 'https://evil.example/steal');
+  mount('/');
+  await waitFor(() => expect(screen.getByText('recipes at /recipes')).toBeTruthy());
+});
+
+test('a captured route that is not a known route reaches the default in one hop', async () => {
+  sessionStorage.setItem(ATTEMPTED, '/gone');
+  mount('/');
+  await waitFor(() => expect(screen.getByText('recipes at /recipes')).toBeTruthy());
+  expect(sessionStorage.getItem(ATTEMPTED)).toBeNull();
+});
+
+test('the reconnecting state does not consume the route it may still need', async () => {
+  sessionStorage.setItem(ATTEMPTED, DEEP);
+  localStorage.setItem(STORAGE_KEY, '{corrupt');
+  auth.getSession.mockResolvedValue({ data: { session: null }, error: { message: 'unreachable' } });
+  mount('/');
+  await waitFor(() => expect(reconnecting()).toBeTruthy());
+  expect(sessionStorage.getItem(ATTEMPTED)).toBe(DEEP);
 });

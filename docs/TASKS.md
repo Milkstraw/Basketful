@@ -375,7 +375,7 @@ comes first and decides how much of the rest is needed:
       the answer. One line, degrades to nothing where unsupported. Done
       when the granted/denied result appears in the log on an installed
       iPhone.
-- [ ] **P6-05** Return to the attempted route after re-auth. A sign-out
+- [x] **P6-05** Return to the attempted route after re-auth. A sign-out
       mid-shop currently lands back at `/` after signing in. Capture the
       location in `AuthGate` and restore it. Done when signing in from a
       deep link ends on that screen, covered by a Vitest.

@@ -1,11 +1,12 @@
 import { useEffect } from 'react';
-import { Outlet } from 'react-router';
+import { Outlet, useLocation, useNavigate } from 'react-router';
 import { RefreshCw } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { supabase } from '@/lib/supabase';
 import { signOut, useHousehold, useSession, useSessionLost } from './AuthProvider';
 import { NoHouseholdPage } from './NoHouseholdPage';
 import { SignInPage } from './SignInPage';
+import { rememberRoute, takeRoute } from './attemptedRoute';
 import { isTransientFailure } from './transientFailure';
 
 /**
@@ -63,6 +64,27 @@ export function AuthGate() {
   const session = useSession();
   const lost = useSessionLost();
   const household = useHousehold();
+  const location = useLocation();
+  const navigate = useNavigate();
+  const signedOut = session === null && !lost;
+
+  // P6-05. A sign-out mid-shop used to land back at `/` after signing in, and
+  // the Google round trip loses the path outright - it returns to the origin.
+  // Capturing it here rather than in SignInPage covers both, since every way
+  // in renders through this gate.
+  useEffect(() => {
+    if (signedOut) rememberRoute(location.pathname + location.search);
+  }, [signedOut, location.pathname, location.search]);
+
+  useEffect(() => {
+    if (!session) return;
+    // Reads and clears, so a second pass (StrictMode, a token refresh) finds
+    // nothing and leaves the user where they are. An unknown path is not a
+    // loop: the catch-all route sends it to the default in one hop.
+    const to = takeRoute();
+    if (to) void navigate(to, { replace: true });
+  }, [session, navigate]);
+
   if (session === undefined) return null;
   if (session === null) {
     return lost ? <ReconnectingPage onRetry={() => void household.refetch()} /> : <SignInPage />;

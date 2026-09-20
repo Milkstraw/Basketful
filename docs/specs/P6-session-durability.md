@@ -6,7 +6,7 @@
 | **Spec**          | `PLAN.md` §5, §6, §12 (offline state)                |
 | **Depends on**    | P0-11's code is written (`netlify/functions/keepalive.mts`); only the **owner's log check** is outstanding. See "Prerequisites". |
 | **Blocks**        | `P7-05-06-admin-screen.md` — §14's system-state panel wants the P6-01 reports once they exist. Not a hard block. |
-| **Status**        | P6-01, P6-02, P6-03, P6-04 done                      |
+| **Status**        | Done (P6-01…P6-05); P6-00 is an owner task           |
 
 ## Context
 
@@ -217,18 +217,18 @@ ours", and P6-01 needs to make it explicit rather than infer it.
 
 ### P6-05 — return to the attempted route
 
-- [ ] Given a signed-out visit to `/plan/2026-09-20/shop`, when the user signs
+- [x] Given a signed-out visit to `/plan/2026-09-20/shop`, when the user signs
       in, then they land on `/plan/2026-09-20/shop`.
-- [ ] Given a sign-out mid-shop and a sign-in immediately after, then the
+- [x] Given a sign-out mid-shop and a sign-in immediately after, then the
       shopping screen is restored, not `/`.
-- [ ] Given a sign-in from `/`, then they land on the default screen as today.
-- [ ] Given a captured route that is not a known route, then the default is
+- [x] Given a sign-in from `/`, then they land on the default screen as today.
+- [x] Given a captured route that is not a known route, then the default is
       used rather than a redirect loop.
 
 ### All of it
 
-- [ ] `npm run lint && npm run typecheck && npm test` pass.
-- [ ] `e2e/shopping.spec.ts` still passes.
+- [x] `npm run lint && npm run typecheck && npm test` pass.
+- [x] `e2e/shopping.spec.ts` still passes.
 
 ## Edge Cases
 
