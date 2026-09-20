@@ -349,6 +349,7 @@ export function ImportRecipePage() {
                     cookMinutes: recipe.cookMinutes,
                     ingredientLines: recipe.ingredients,
                     instructions: recipe.instructions,
+                    notes: recipe.notes,
                   }}
                   structured={recipe}
                   householdId={household.data?.household_id}

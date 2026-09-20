@@ -265,3 +265,29 @@ describe('real pages through the full tier chain', () => {
     }
   });
 });
+
+describe('recipe card notes (P5-10)', () => {
+  const notesOf = (file: string) => extractRecipes(read(file), 'https://example.com/')[0]?.notes;
+
+  test('the two WP Recipe Maker pages keep their notes, whole', () => {
+    expect(notesOf('minimalistbaker-wprm.html')).toContain('garlic-infused oil');
+    const long = notesOf('recipetineats-wprm.html');
+    expect(long).toContain('Taco Shells');
+    expect(long?.length).toBeGreaterThan(1000);
+  });
+
+  test('every other page has null notes', () => {
+    for (const file of [
+      'allrecipes.html',
+      'seriouseats.html',
+      'bonappetit.html',
+      'simplyrecipes.html',
+      'kingarthurbaking.html',
+      'nytcooking.html',
+      'smittenkitchen.html',
+      'pinchofyum-tasty.html',
+    ]) {
+      expect(notesOf(file), file).toBeNull();
+    }
+  });
+});

@@ -6,7 +6,7 @@
 | **Spec**          | `PLAN.md` §4.4, `docs/TASKS.md` P5-10              |
 | **Depends on**    | nothing                                            |
 | **Blocks**        | nothing                                            |
-| **Status**        | Not started                                        |
+| **Status**        | Done                                               |
 
 ## Context
 
@@ -87,27 +87,27 @@ notes**.
 
 ## Acceptance Criteria
 
-- [ ] Given a WP Recipe Maker page with a `div.wprm-recipe-notes` block, when
+- [x] Given a WP Recipe Maker page with a `div.wprm-recipe-notes` block, when
       it is imported, then `ExtractedRecipe.notes` holds that block's text with
       paragraph breaks preserved as newlines and HTML tags removed.
-- [ ] Given that notes block contains nested elements (`<div>`, `<p>`,
+- [x] Given that notes block contains nested elements (`<div>`, `<p>`,
       `<span>`, `<strong>`, `<ul>`), when it is extracted, then the **whole**
       block is captured, not the portion before the first closing tag.
       `recipetineats-wprm.html`'s block is 4,575 characters; a result near 359
       means the nesting was mishandled.
-- [ ] Given an imported recipe with notes, when the import preview renders,
+- [x] Given an imported recipe with notes, when the import preview renders,
       then the form's notes textarea is prefilled with them and the reader can
       edit or clear them before saving.
-- [ ] Given a page with no WPRM card — `allrecipes.html`, `seriouseats.html`,
+- [x] Given a page with no WPRM card — `allrecipes.html`, `seriouseats.html`,
       `bonappetit.html`, `simplyrecipes.html`, `kingarthurbaking.html`,
       `nytcooking.html`, `smittenkitchen.html`, `pinchofyum-tasty.html` — when
       it is imported, then `notes` is `null` and every other extracted field is
       byte-for-byte what it is today.
-- [ ] Given a page with several recipes and several WPRM cards, when it is
+- [x] Given a page with several recipes and several WPRM cards, when it is
       imported, then no recipe receives another card's notes: either each
       recipe gets the notes from its own card container, or all of them get
       `null`.
-- [ ] Given a notes block holding only whitespace or a single stray character,
+- [x] Given a notes block holding only whitespace or a single stray character,
       when it is extracted, then `notes` is `null` rather than an empty or
       junk string.
 

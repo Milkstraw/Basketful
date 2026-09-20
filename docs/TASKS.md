@@ -307,7 +307,7 @@ for each; where it is silent the change says so in its commit message.
       producing its own message. Needs the failing input first: nothing in the
       schema or the RPC requires a quantity, so the reported trigger is not the
       cause and reproducing it is part of the task.
-- [ ] **P5-10** An import keeps the recipe card's notes (spec 4.4). Notes are
+- [x] **P5-10** An import keeps the recipe card's notes (spec 4.4). Notes are
       not in schema.org, so no tier can find them: a new pure
       `extract/wprm.ts` reads `div.wprm-recipe-notes` inside the card's own
       container with cheerio, `ExtractedRecipe` grows `notes`, and

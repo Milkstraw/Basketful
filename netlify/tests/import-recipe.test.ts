@@ -71,6 +71,7 @@ describe('import-recipe', () => {
     expect(body.recipes[0]).toMatchObject({
       confidence: 'high',
       title: 'Soup',
+      notes: null,
       snapshot: { '@type': 'Recipe', name: 'Soup' },
     });
   });
