@@ -53,7 +53,7 @@ select results_eq(
   'both land in Unscheduled, appended in order, with their multipliers'
 );
 select is(
-  (select count(*) from public.plans),
+  (select count(*) from public.plans where household_id = '10000000-0000-0000-0000-000000000000'),
   1::bigint,
   'no second plan for the same week'
 );
