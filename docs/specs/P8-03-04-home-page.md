@@ -186,8 +186,14 @@ is why the demo household is local-only
 
 **UI changes**
 
-- `src/App.tsx` needs a small restructure, not just a route. Today the nesting
-  is:
+- `src/App.tsx`'s restructure is **already done** — landed ahead of this task
+  so that a change to the app's root wiring was proved against the whole suite
+  on its own, rather than tangled up with a new page. `DatabaseGate` is now a
+  layout route wrapping the app's routes instead of the whole tree, so adding
+  `<Route path="/" element={<HomePage />} />` outside it is all that remains.
+  The reasoning, for whoever reads it later:
+
+  Before, the nesting was:
 
   ```
   ErrorBoundary > DatabaseGate > QueryClientProvider > AuthProvider > BrowserRouter > routes
@@ -207,10 +213,14 @@ is why the demo household is local-only
   This is safe because `src/lib/supabase.ts` substitutes placeholder URL and
   key when the env vars are missing, specifically so nothing throws at module
   scope — so `AuthProvider` outside `DatabaseGate` still constructs, and
-  `useSession()` only reads storage. Keep `DatabaseGate`'s **"Not configured"**
-  behaviour reaching everything if that is simpler: a build shipped without its
-  variables is broken for everybody and cannot happen on a correct deploy,
-  whereas **paused** is a transient runtime state the public must not see.
+  `useSession()` only reads storage. All 765 Vitest tests passed unchanged
+  after the move, including `pausedIntegration.test.tsx`.
+
+  Both of `DatabaseGate`'s states are now route-scoped, rather than splitting
+  "paused" from "not configured" as first sketched. Splitting them was one
+  component in two places for no gain: a build shipped without its variables is
+  broken for everybody and cannot reach a correct deploy, and a public page
+  that still renders under a misconfigured build is the better outcome anyway.
 
   The route itself:
 

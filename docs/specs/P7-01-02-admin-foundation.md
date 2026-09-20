@@ -56,9 +56,18 @@ there is no answer to "when did this recipe appear in our library".
 - `supabase/tests/00XX_admin_foundation.test.sql` — **new.**
 - `src/types/database.ts` — regenerated (`npm run db:types`).
 
-## Prerequisite: put `supabase test db` in CI
+## Prerequisite: `supabase test db` in CI — **done**
 
-**Recommended before this task, not after.** `.github/workflows/ci.yml` runs
+Landed ahead of this task as the `database` job in
+`.github/workflows/ci.yml`. Kept here as the record of why.
+
+Verified locally against real Docker: `supabase start -x <every service but
+postgres>` then `npm run test:db` runs all 22 files, 262 tests. The one thing
+worth knowing is now proven rather than assumed — **`auth.users` works with
+`gotrue` excluded**, because the auth schema comes from the database image, so
+the pgTAP files that insert users pass without the auth service running.
+
+The reasoning, for whoever changes it: `.github/workflows/ci.yml` runs
 `npm run lint`, `npm run typecheck` and `npm test` — and nothing else. Every
 pgTAP file in `supabase/tests/` is a local-only check that no push enforces.
 
@@ -69,22 +78,27 @@ the caller is not a member of, and the **only** thing standing between a
 non-admin and other people's data is a `throws_ok(…, '42501', …)` line that CI
 never runs. A refactor that drops one guard would go green.
 
-The shape:
+The shape, as built:
 
 - A second job in the existing workflow, running **in parallel** with the
   current one so the fast feedback loop stays fast.
-- `supabase start` with every service excluded except the database — the tests
-  only need Postgres and its `auth` schema, and excluding gotrue, realtime,
-  storage, imgproxy, kong and studio takes the startup from minutes to
-  seconds. Check `supabase start --help` for the current `-x` list rather than
-  copying a stale one.
+- `supabase start` with every service excluded except the database. The list
+  came from `supabase start --help`; re-read it rather than copying a stale
+  one if the CLI is upgraded.
 - Then `npm run test:db`.
 - The Supabase CLI is already a devDependency, so `npm ci` supplies it and
   GitHub's Ubuntu runners already have Docker.
 
-Run it on every push rather than only when `supabase/**` changes: a migration
-merged without its test running is exactly the failure this prevents, and
-path filters are how that leaks back in.
+It runs on every push rather than only when `supabase/**` changes: a migration
+merged without its test running is exactly the failure this prevents, and path
+filters are how that leaks back in.
+
+**One caveat for anyone running it locally.** `0004_seed.test.sql` asserts on
+whole unscoped tables (`select name, default_servings from public.households`
+with no `where`), so it fails on any database that has been used — three
+households from dev and e2e runs is enough. CI is fine because its container is
+always fresh. Do not "fix" a local failure by editing the test; either accept
+it locally or make the suite hermetic as its own task.
 
 ## Goal
 

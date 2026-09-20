@@ -1,6 +1,6 @@
 import { lazy, Suspense } from 'react';
 import { MutationCache, QueryCache, QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { BrowserRouter, Navigate, Route } from 'react-router';
+import { BrowserRouter, Navigate, Outlet, Route } from 'react-router';
 import { Toaster } from '@/components/ui/sonner';
 import { AuthGate } from '@/features/auth/AuthGate';
 import { AuthProvider } from '@/features/auth/AuthProvider';
@@ -45,13 +45,25 @@ const TokensPage = import.meta.env.DEV ? lazy(() => import('./app/TokensPage')) 
 export function App() {
   return (
     <ErrorBoundary>
-      <DatabaseGate>
-        <QueryClientProvider client={queryClient}>
-          <AuthProvider>
-            <BrowserRouter>
-              <Suspense>
-                <PageTransitions>
-                  {import.meta.env.DEV && <Route path="/_tokens" element={<TokensPage />} />}
+      <QueryClientProvider client={queryClient}>
+        <AuthProvider>
+          <BrowserRouter>
+            <Suspense>
+              <PageTransitions>
+                {import.meta.env.DEV && <Route path="/_tokens" element={<TokensPage />} />}
+                {/* DatabaseGate is a layout route rather than a wrapper around
+                    the whole tree, so a route can sit outside it. Spec 15's
+                    public home page is the reason: it needs no database, and a
+                    paused project must not answer a stranger who clicked the
+                    link with "Database paused". Until that page exists this
+                    changes nothing - every route below is still gated. */}
+                <Route
+                  element={
+                    <DatabaseGate>
+                      <Outlet />
+                    </DatabaseGate>
+                  }
+                >
                   <Route element={<AuthGate />}>
                     <Route element={<AppShell />}>
                       <Route path="/recipes" element={<LibraryPage />} />
@@ -72,14 +84,14 @@ export function App() {
                     {/* Full screen, no nav pill (spec screen 9). */}
                     <Route path="/recipes/:id/cook" element={<CookModePage />} />
                   </Route>
-                  <Route path="*" element={<Navigate to="/recipes" replace />} />
-                </PageTransitions>
-              </Suspense>
-              <Toaster />
-            </BrowserRouter>
-          </AuthProvider>
-        </QueryClientProvider>
-      </DatabaseGate>
+                </Route>
+                <Route path="*" element={<Navigate to="/recipes" replace />} />
+              </PageTransitions>
+            </Suspense>
+            <Toaster />
+          </BrowserRouter>
+        </AuthProvider>
+      </QueryClientProvider>
     </ErrorBoundary>
   );
 }
