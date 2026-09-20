@@ -1,0 +1,17 @@
+#!/bin/sh
+# Phases 5-8 integrate on P5-P8. main is merged once, by the owner, at the end.
+# See .claude/commands/build-spec.md. Guards pushes only -- it cannot see a
+# `gh pr create --base main`, so pass --base P5-P8 there yourself.
+
+while read -r _local_ref _local_sha remote_ref _remote_sha; do
+	case "$remote_ref" in
+	refs/heads/main)
+		echo "pre-push: refusing to push to main." >&2
+		echo "  Phase 5-8 work branches from P5-P8 and PRs back into P5-P8." >&2
+		echo "  If this is the owner's final merge: git push --no-verify" >&2
+		exit 1
+		;;
+	esac
+done
+
+exit 0

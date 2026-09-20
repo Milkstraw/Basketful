@@ -50,6 +50,11 @@ any code.
 npm run lint && npm run typecheck && npm test
 ```
 
+A `pre-push` hook in `.githooks/` refuses any push to `main`: phases 5-8
+branch from `P5-P8` and PR back into `P5-P8`. `npm install` points git at
+it; to wire it up by hand, `git config core.hooksPath .githooks`. The hook
+guards pushes only, so pass `--base P5-P8` to `gh pr create` yourself.
+
 All three must pass. If a Playwright smoke test exists for the area you
 touched, run it against `npm run dev` too.
 
