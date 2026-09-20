@@ -294,7 +294,7 @@ for each; where it is silent the change says so in its commit message.
       one-action and multi-action layouts, `ImportRecipePage.test.tsx` saves
       without scrolling, `EditRecipePage.test.tsx` still picks the right action
       per button, and the bar clears 48 px with a keyboard open at 390 px.
-- [ ] **P5-09** A failed save names its reason and marks the field (spec 4.3).
+- [x] **P5-09** A failed save names its reason and marks the field (spec 4.3).
       `Field` takes an error message and sets `aria-invalid`, which already
       draws the `danger` ring, and `IngredientPreview` marks the offending row.
       Submit validates first, stops, and scrolls the first bad field into view.

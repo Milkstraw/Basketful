@@ -6,7 +6,7 @@
 | **Spec**          | `PLAN.md` §4.3 (the last three bullets), §12           |
 | **Depends on**    | `P5-07-add-to-day-screen.md` — **only** for the recipe-detail half of P5-08 (the `?day=` parameter). Everything else is independent and can start now. |
 | **Blocks**        | nothing                                                |
-| **Status**        | P5-08 done; P5-09 not started                          |
+| **Status**        | Done                                                   |
 
 ## Context
 

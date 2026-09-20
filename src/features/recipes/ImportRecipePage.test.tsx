@@ -14,6 +14,8 @@ const tables: Record<string, unknown[]> = {
 };
 
 const rpc = vi.fn();
+const toastError = vi.hoisted(() => vi.fn());
+vi.mock('sonner', () => ({ toast: { success: vi.fn(), warning: vi.fn(), error: toastError } }));
 vi.mock('@/lib/supabase', () => ({
   supabase: {
     from: (table: string) => ({
@@ -283,4 +285,14 @@ test('an image that fails to copy still saves the recipe', async () => {
   fireEvent.click(await screen.findByRole('button', { name: 'Save recipe' }));
   await screen.findByRole('heading', { name: 'Detail' });
   await waitFor(() => expect(rpc).toHaveBeenCalledTimes(1));
+});
+
+test('a save that fails names its reason instead of a catch-all', async () => {
+  rpc.mockResolvedValue({ data: null, error: Object.assign(new Error('x'), { code: '22023' }) });
+  vi.spyOn(console, 'error').mockImplementation(() => {});
+  renderPage();
+  await fetchLink();
+  fireEvent.click(await screen.findByRole('button', { name: 'Save recipe' }));
+  await waitFor(() => expect(toastError).toHaveBeenCalled());
+  expect(toastError.mock.calls[0]![0]).toContain('ingredients');
 });
