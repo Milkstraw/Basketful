@@ -107,7 +107,7 @@ gets its own dedicated local user instead.
 - `public/manifest.webmanifest` — `start_url`.
 - `src/app/pwa.test.ts` — the manifest already has a test; extend it.
 - `supabase/seed.sql` — the demo household, its dev member, and its week.
-- `supabase/tests/00XX_demo_household.test.sql` — **new**, local isolation
+- `supabase/tests/0028_demo_household.test.sql` — **new**, local isolation
   test.
 - `PLAN.md` §15 — amend the "a migration seeds one household" sentence.
 
@@ -246,7 +246,7 @@ gets its own dedicated local user instead.
 Sample Kitchen'…" becomes the seed-file version, with the reasoning kept short:
 production never reads it, so it does not belong there.
 
-**Test checklist** — `supabase/tests/00XX_demo_household.test.sql`:
+**Test checklist** — `supabase/tests/0028_demo_household.test.sql`:
 
 - [ ] the demo household exists once and its dev member belongs to exactly one
       household
