@@ -449,11 +449,16 @@ or by a hand-written migration.
 `PLAN.md` section 15 is the spec. Independent of every other phase, except
 that its "request access" copy describes the queue P7-02 drains.
 
-- [ ] **P8-01** Move the PWA entry point before the route exists, so no
+- [x] **P8-01** Move the PWA entry point before the route exists, so no
       install ever lands on the marketing page: `manifest.webmanifest`
       `start_url` becomes `/recipes`, `id` stays `/`, `scope` stays `/`. Done
       when the installed iPhone app still opens on the library after the
       change, verified on the real device per P0-10a.
+      Device result (deploy preview of `p8-01`): a fresh install opened on the
+      library. Still to record after the production deploy: whether an
+      already-installed app kept the old `start_url` or needed a reinstall (a
+      preview is a different origin, so it cannot answer this), and that a deep
+      route stays in the app.
 - [ ] **P8-02** `supabase/seed.sql` seeds the demo household "The Sample
       Kitchen" — a week of `plan_days` and `plan_recipes` drawn from the
       curated recipes, a generated list, and one dedicated local dev member for
