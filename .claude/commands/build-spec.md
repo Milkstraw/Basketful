@@ -28,8 +28,15 @@ Read only this chain's specs. The other chains are being built in parallel by
 other sessions — their specs are not your context, and their files are not
 yours to touch.
 
-Branch from `P5-P8`: `git switch -c <chain-first-task-id-lowercase> P5-P8`
-(for example `p7-01`). Never commit to `P5-P8` directly.
+You are most likely already in a worktree checked out on your chain's branch,
+named after its first task (`p7-01`, `p5-07`, ...). Confirm with `git branch
+--show-current` and `git rev-parse --show-toplevel`. If you are on that branch
+already, stay on it — do not branch again. If you are on `P5-P8` itself, run
+`git switch -c <chain-first-task-id-lowercase> P5-P8` first. Never commit to
+`P5-P8` directly.
+
+One branch for the whole chain. Do not open a branch per task and do not stack
+a branch on another chain's branch.
 
 **`main` is out of scope for this whole effort.** Do not branch from it, PR
 into it, merge it in, rebase onto it, or push to it. Every branch in phases
@@ -63,22 +70,31 @@ into it, merge it in, rebase onto it, or push to it. Every branch in phases
    spec's Status row in the same commit that finishes the task. Subject under
    70 characters, imperative, naming the task id.
 
-6. **PR into `P5-P8`.** Push only if step 3 passed — inside an `if`, not after
-   a `;`. Pass the base explicitly, every time:
+6. **Push, and keep one PR open for the chain.** Push only if step 3 passed —
+   inside an `if`, not after a `;`.
+
+   On your **first** task, open the chain's PR as a draft, with the base
+   passed explicitly:
 
    ```
-   gh pr create --base P5-P8 --head <your-branch>
+   gh pr create --draft --base P5-P8 --head <your-branch>
    ```
 
    The repository's default branch is `main`, so a `gh pr create` without
    `--base` opens against `main`. That is wrong for every task in phases 5–8.
-   Title names the task id. The body lists this task's acceptance criteria
-   verbatim, each with the test file or source line that satisfies it. A
-   criterion answered with prose instead of a test is the drift this is here
-   to catch.
+
+   On **every later** task, push to the same branch and add a comment to that
+   PR for the task you just finished. Do not open a second PR, and do not
+   branch off your own branch to stack one.
+
+   The comment (or the PR body, for task one) lists that task's acceptance
+   criteria verbatim, each with the test file or source line that satisfies
+   it. A criterion answered with prose instead of a test is the drift this is
+   here to catch. Mark the PR ready for review when the last task in the chain
+   is done.
 
 Then move to the next task in the chain. Do not start it before the previous
-PR is open.
+task's push and PR comment are done.
 
 ## Conflicts you should expect
 
