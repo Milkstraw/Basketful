@@ -6,7 +6,7 @@
 | **Spec**          | `PLAN.md` §5, §6, §12 (offline state)                |
 | **Depends on**    | P0-11's code is written (`netlify/functions/keepalive.mts`); only the **owner's log check** is outstanding. See "Prerequisites". |
 | **Blocks**        | `P7-05-06-admin-screen.md` — §14's system-state panel wants the P6-01 reports once they exist. Not a hard block. |
-| **Status**        | Not started                                          |
+| **Status**        | Done (P6-01…P6-05); P6-00 is an owner task           |
 
 ## Context
 
@@ -154,81 +154,81 @@ ours", and P6-01 needs to make it explicit rather than infer it.
 
 ### P6-01 — report unexpected sign-outs
 
-- [ ] Given `onAuthStateChange` fires `SIGNED_OUT` after the app called
+- [x] Given `onAuthStateChange` fires `SIGNED_OUT` after the app called
       `signOut()`, when the handler runs, then **no** error is reported.
-- [ ] Given `onAuthStateChange` fires `SIGNED_OUT` with no preceding
+- [x] Given `onAuthStateChange` fires `SIGNED_OUT` with no preceding
       `signOut()` call, when the handler runs, then exactly one `reportError`
       is emitted carrying `navigator.onLine` and whether a token was still in
       storage — and **never** the token itself.
-- [ ] Given `TOKEN_REFRESHED`, `INITIAL_SESSION` or `SIGNED_IN`, when they
+- [x] Given `TOKEN_REFRESHED`, `INITIAL_SESSION` or `SIGNED_IN`, when they
       fire, then nothing is reported.
-- [ ] Given a hand-forced refresh failure (see "Implementation notes" for how
+- [x] Given a hand-forced refresh failure (see "Implementation notes" for how
       to force one), when it happens, then it produces exactly one report.
 
 ### P6-02 — refresh failed ≠ signed out
 
-- [ ] Given a stored session and a `getSession()` that rejects, when the app
+- [x] Given a stored session and a `getSession()` that rejects, when the app
       cold-starts, then the app renders from the stored session rather than
       resolving to signed-out.
-- [ ] Given the user is on the shopping screen with an expired access token and
+- [x] Given the user is on the shopping screen with an expired access token and
       the device goes offline, when a refresh fails, then the shopping screen
       stays rendered with the existing `OfflineBanner` and the sign-in form is
       not shown.
-- [ ] Given the token endpoint answers **400 or 401** (a definitive rejection —
+- [x] Given the token endpoint answers **400 or 401** (a definitive rejection —
       the refresh token is invalid, revoked, or already consumed), when that
       answer arrives, then `SignInPage` is shown immediately, online or not.
-- [ ] Given the refresh fails **ambiguously** (network error, 5xx, timeout),
+- [x] Given the refresh fails **ambiguously** (network error, 5xx, timeout),
       when it fails, then the reconnecting state is shown and kept — there is
       no failure count and no timer that evicts the user.
-- [ ] Given the reconnecting state, when it renders, then it offers a manual
+- [x] Given the reconnecting state, when it renders, then it offers a manual
       "Sign in again" control, so nobody is trapped without also being
       evicted.
-- [ ] Given `signOut()` was called deliberately, when it completes, then
+- [x] Given `signOut()` was called deliberately, when it completes, then
       `SignInPage` is shown immediately with no reconnecting state.
-- [ ] Given the session is lost and the cause is unknown, when the gate
+- [x] Given the session is lost and the cause is unknown, when the gate
       renders, then the user sees a reconnecting state — not a blank screen and
       not the sign-in form.
-- [ ] Given the household query fails with a 401 or a network error, when
+- [x] Given the household query fails with a 401 or a network error, when
       `AuthGate` renders, then the `ErrorBoundary` is **not** reached — the
       current `throw household.error` becomes the reconnecting state for a
       transient failure, and only a genuine auth rejection reaches
       `SignInPage`. A non-auth error (a real 500, a broken policy) may still
       throw, since that is a fault worth surfacing.
-- [ ] Given the project is paused, when both gates would render, then
+- [x] Given the project is paused, when both gates would render, then
       `DatabaseGate`'s paused screen is what the user sees, and no reconnecting
       banner appears underneath it.
 
 ### P6-03 — refresh on resume
 
-- [ ] Given the app was backgrounded overnight, when it becomes visible again,
+- [x] Given the app was backgrounded overnight, when it becomes visible again,
       then a refresh is kicked from a `visibilitychange` handler before the
       first data query runs, and no request goes out with the expired token.
-- [ ] Given the tab becomes visible while a refresh is already in flight, then
+- [x] Given the tab becomes visible while a refresh is already in flight, then
       a second refresh is not started.
-- [ ] Given the app becomes visible while offline, then the resume refresh
+- [x] Given the app becomes visible while offline, then the resume refresh
       fails quietly — no sign-out, no error toast.
 
 ### P6-04 — persistent storage
 
-- [ ] Given a browser that supports it, when the app loads, then
+- [x] Given a browser that supports it, when the app loads, then
       `navigator.storage.persist()` is called exactly once and its
       granted/denied answer reaches the log.
-- [ ] Given a browser that does not support it, then nothing throws.
+- [x] Given a browser that does not support it, then nothing throws.
 
 ### P6-05 — return to the attempted route
 
-- [ ] Given a signed-out visit to `/plan/2026-09-20/shop`, when the user signs
+- [x] Given a signed-out visit to `/plan/2026-09-20/shop`, when the user signs
       in, then they land on `/plan/2026-09-20/shop`.
-- [ ] Given a sign-out mid-shop and a sign-in immediately after, then the
+- [x] Given a sign-out mid-shop and a sign-in immediately after, then the
       shopping screen is restored, not `/`.
-- [ ] Given a sign-in from `/`, then they land on the default screen as today.
-- [ ] Given a captured route that is not a known route, then the default is
+- [x] Given a sign-in from `/`, then they land on the default screen as today.
+- [x] Given a captured route that is not a known route, then the default is
       used rather than a redirect loop.
 
 ### All of it
 
-- [ ] `npm run lint && npm run typecheck && npm test` pass.
-- [ ] `e2e/shopping.spec.ts` still passes.
+- [x] `npm run lint && npm run typecheck && npm test` pass.
+- [x] `e2e/shopping.spec.ts` still passes.
 
 ## Edge Cases
 
