@@ -642,6 +642,7 @@ export type Database = {
           is_archived: boolean;
           is_favorite: boolean;
           last_cooked_at: string | null;
+          promoted_from_recipe_id: string | null;
           rating: string | null;
           search_text: unknown;
           source_domain: string | null;
@@ -663,6 +664,7 @@ export type Database = {
           is_archived?: boolean;
           is_favorite?: boolean;
           last_cooked_at?: string | null;
+          promoted_from_recipe_id?: string | null;
           rating?: string | null;
           search_text?: unknown;
           source_domain?: string | null;
@@ -684,6 +686,7 @@ export type Database = {
           is_archived?: boolean;
           is_favorite?: boolean;
           last_cooked_at?: string | null;
+          promoted_from_recipe_id?: string | null;
           rating?: string | null;
           search_text?: unknown;
           source_domain?: string | null;
@@ -698,6 +701,13 @@ export type Database = {
             columns: ['household_id'];
             isOneToOne: false;
             referencedRelation: 'households';
+            referencedColumns: ['id'];
+          },
+          {
+            foreignKeyName: 'recipes_promoted_from_recipe_id_fkey';
+            columns: ['promoted_from_recipe_id'];
+            isOneToOne: false;
+            referencedRelation: 'recipes';
             referencedColumns: ['id'];
           },
         ];
@@ -830,7 +840,24 @@ export type Database = {
         };
         Returns: string;
       };
+      admin_add_member: {
+        Args: { p_household_id: string; p_role: string; p_user_id: string };
+        Returns: undefined;
+      };
       admin_approve_account: { Args: { p_user_id: string }; Returns: undefined };
+      admin_copy_recipe: {
+        Args: { p_recipe_id: string; p_target_household_id: string };
+        Returns: string;
+      };
+      admin_copy_version_into: {
+        Args: { p_target_household_id: string; p_version_id: string };
+        Returns: string;
+      };
+      admin_create_household_for: {
+        Args: { p_name: string; p_user_id: string };
+        Returns: string;
+      };
+      admin_demote_recipe: { Args: { p_recipe_id: string }; Returns: undefined };
       admin_list_pending: {
         Args: never;
         Returns: {
@@ -848,8 +875,17 @@ export type Database = {
         };
         Returns: undefined;
       };
+      admin_promote_recipe: { Args: { p_recipe_id: string }; Returns: string };
       admin_reject_account: { Args: { p_user_id: string }; Returns: undefined };
+      admin_remove_member: {
+        Args: { p_household_id: string; p_user_id: string };
+        Returns: undefined;
+      };
       admin_revoke_account: { Args: { p_user_id: string }; Returns: undefined };
+      admin_set_role: {
+        Args: { p_household_id: string; p_role: string; p_user_id: string };
+        Returns: undefined;
+      };
       copy_last_week: {
         Args: { p_household_id: string; p_week_start: string };
         Returns: string;

@@ -6,7 +6,8 @@
 | **Spec**          | `PLAN.md` §14 items 2 and 3, §5, §4.6      |
 | **Depends on**    | `P7-01-02-admin-foundation.md` — needs `is_platform_admin()` and the audit-log helper |
 | **Blocks**        | `P7-05-06-admin-screen.md`                 |
-| **Status**        | Not started                                |
+| **Migration**     | 0025                                       |
+| **Status**        | Done                                       |
 
 ## Context
 
@@ -104,71 +105,71 @@ the source household in the audit log.
 
 ### Membership (P7-03)
 
-- [ ] Given a non-admin authenticated caller, when they call
+- [x] Given a non-admin authenticated caller, when they call
       `admin_add_member`, `admin_create_household_for`, `admin_set_role` or
       `admin_remove_member`, then each raises `42501`.
-- [ ] Given an approved user with no household, when an admin calls
+- [x] Given an approved user with no household, when an admin calls
       `admin_add_member(user_id, household_id, 'member')`, then a
       `household_members` row exists and one audit row names both targets.
-- [ ] Given a user who is **not** approved, when an admin calls
+- [x] Given a user who is **not** approved, when an admin calls
       `admin_add_member`, then it raises `42501` — approval is still the gate
       §5 describes, and the admin's own approval RPC is how it is granted.
-- [ ] Given a user already in a household, when an admin calls
+- [x] Given a user already in a household, when an admin calls
       `admin_add_member` for a different household, then it raises `BF409`
       ("already in a household"), matching `create_household`'s rule that an
       account has one household.
-- [ ] Given an approved user with no household, when an admin calls
+- [x] Given an approved user with no household, when an admin calls
       `admin_create_household_for(user_id, name)`, then a household exists with
       that user as `owner`, **and** its default store and ingredient catalog
       are identical to what `create_household` produces.
-- [ ] Given a member, when an admin calls `admin_set_role(user_id,
+- [x] Given a member, when an admin calls `admin_set_role(user_id,
       household_id, 'owner')`, then the role changes and is logged; an invalid
       role raises `22023`.
-- [ ] Given a household with recipes, plans and a catalog, when an admin calls
+- [x] Given a household with recipes, plans and a catalog, when an admin calls
       `admin_remove_member(user_id, household_id)`, then the membership row is
       gone and **no recipe, plan, store or catalog row was deleted**.
-- [ ] Given the last member of a household, when an admin removes them, then
+- [x] Given the last member of a household, when an admin removes them, then
       the household still exists with its data and no member. It is not an
       error: the data is still there for whoever is added next.
 
 ### Recipes (P7-04)
 
-- [ ] Given a non-admin, when they call `admin_copy_recipe`,
+- [x] Given a non-admin, when they call `admin_copy_recipe`,
       `admin_promote_recipe` or `admin_demote_recipe`, then each raises `42501`.
-- [ ] Given a recipe in household A, when an admin calls
+- [x] Given a recipe in household A, when an admin calls
       `admin_copy_recipe(recipe_id, B)`, then household B has a new recipe with
       its own `original` version and the same ingredients in the same order.
-- [ ] Given the copied recipe was **manual** at its source (no `source_url`),
+- [x] Given the copied recipe was **manual** at its source (no `source_url`),
       when a member of B opens it, then they can edit the original directly —
       which requires `created_by` to name somebody in B, not the admin (see
       Implementation notes).
-- [ ] Given the copied recipe was **imported** at its source, when a member of
+- [x] Given the copied recipe was **imported** at its source, when a member of
       B opens it, then the original is locked and editing produces a variant —
       exactly how that household's own imports already behave. This is correct,
       not a defect.
-- [ ] Given the same copy, when household A's recipe, its versions and its
+- [x] Given the same copy, when household A's recipe, its versions and its
       ingredients are compared before and after, then they are identical —
       including `updated_at`.
-- [ ] Given a recipe whose requested version is a **variant of a locked
+- [x] Given a recipe whose requested version is a **variant of a locked
       original**, when an admin calls `admin_copy_recipe`, then it raises
       `42501` and nothing is written.
-- [ ] Given a copy into B, when the audit row is read, then it names the
+- [x] Given a copy into B, when the audit row is read, then it names the
       **source household** as well as the target.
-- [ ] Given a household recipe, when an admin calls
+- [x] Given a household recipe, when an admin calls
       `admin_promote_recipe(recipe_id)`, then a **new** row with
       `household_id is null` exists carrying the recipe, its original and its
       ingredients; the source household still has its own copy unchanged.
-- [ ] Given a promoted recipe, when an unrelated household loads the library
+- [x] Given a promoted recipe, when an unrelated household loads the library
       with the "Basketful" filter, then the promoted recipe is listed and "Add
       to our library" copies it (the existing P3-09 path, unchanged).
-- [ ] Given a promoted recipe, when an admin calls
+- [x] Given a promoted recipe, when an admin calls
       `admin_demote_recipe(recipe_id)`, then the global row is gone and no
       household's own copy is affected.
-- [ ] Given a demote of a recipe some household already copied via "Add to our
+- [x] Given a demote of a recipe some household already copied via "Add to our
       library", then that household's copy survives — the copy is not linked
       back (0019).
-- [ ] `supabase test db` passes, all files.
-- [ ] `npm run db:types` run, `src/types/database.ts` committed with the
+- [x] `supabase test db` passes, all files.
+- [x] `npm run db:types` run, `src/types/database.ts` committed with the
       migration.
 
 ## Edge Cases
@@ -230,28 +231,28 @@ place to get `save_recipe_version`'s parameter shape right.
 
 **Test checklist** — `supabase/tests/00XX_admin_households_recipes.test.sql`:
 
-- [ ] `throws_ok(…, '42501', …)` for a non-admin on all **seven** RPCs
-- [ ] `admin_create_household_for` produces the same store and catalog as
+- [x] `throws_ok(…, '42501', …)` for a non-admin on all **seven** RPCs
+- [x] `admin_create_household_for` produces the same store and catalog as
       `create_household` — compare the two sets directly in SQL, do not
       hand-list the expected rows
-- [ ] `admin_add_member` on an unapproved user raises `42501`
-- [ ] `admin_add_member` on a user who already has a household raises `BF409`
-- [ ] `admin_remove_member` deletes the membership and **zero** recipes, plans,
+- [x] `admin_add_member` on an unapproved user raises `42501`
+- [x] `admin_add_member` on a user who already has a household raises `BF409`
+- [x] `admin_remove_member` deletes the membership and **zero** recipes, plans,
       stores or catalog rows (count before and after)
-- [ ] `admin_set_role` with a bad role raises `22023`
-- [ ] a copy of a **manual** recipe into B is readable and updatable by a
+- [x] `admin_set_role` with a bad role raises `22023`
+- [x] a copy of a **manual** recipe into B is readable and updatable by a
       member of B, and its `created_by` is a member of B rather than the admin
-- [ ] a copy of an **imported** recipe into B lands with `is_locked` true and
+- [x] a copy of an **imported** recipe into B lands with `is_locked` true and
       refuses a direct update, while `save_recipe_version` still accepts a
       variant of it from a member of B
-- [ ] the source recipe, version and ingredient rows are identical after a copy
+- [x] the source recipe, version and ingredient rows are identical after a copy
       (compare `to_jsonb` of the rows before and after, `updated_at` included)
-- [ ] copying a variant of a locked original raises `42501` and writes nothing
-- [ ] the audit row for a copy names the source household
-- [ ] promote creates a `household_id is null` row readable by an unrelated
+- [x] copying a variant of a locked original raises `42501` and writes nothing
+- [x] the audit row for a copy names the source household
+- [x] promote creates a `household_id is null` row readable by an unrelated
       authenticated user; the source household's row is untouched
-- [ ] a second promote of the same recipe raises `BF409`
-- [ ] demote removes the global row and leaves every household copy alone
+- [x] a second promote of the same recipe raises `BF409`
+- [x] demote removes the global row and leaves every household copy alone
 
 **Rollback notes**
 
