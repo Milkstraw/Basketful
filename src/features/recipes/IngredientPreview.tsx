@@ -9,9 +9,12 @@ const small = 'h-10 rounded-[14px] px-3 text-[14px]';
 export function IngredientPreview({
   rows,
   onChange,
+  errors = {},
 }: {
   rows: IngredientRow[];
   onChange: (rows: IngredientRow[]) => void;
+  /** Keyed by row index; marks that row's name. Quantity and unit are never required. */
+  errors?: Record<number, string>;
 }) {
   if (!rows.length) return null;
   const update = (index: number, patch: Partial<IngredientRow>) =>
@@ -44,9 +47,15 @@ export function IngredientPreview({
             <Input
               aria-label={`Name for ${row.raw_text}`}
               className={small}
+              aria-invalid={!!errors[i]}
               value={row.name}
               onChange={(e) => update(i, { name: e.target.value })}
             />
+            {errors[i] && (
+              <p role="alert" className="col-span-3 px-1 text-meta text-danger">
+                {errors[i]}
+              </p>
+            )}
             <Input
               aria-label={`Prep for ${row.raw_text}`}
               placeholder="prep"

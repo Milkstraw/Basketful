@@ -250,7 +250,8 @@ export function useAddToWeek() {
       if (error) throw error;
       const added = await supabase.from('plan_recipes').select('plan_id').eq('id', data).single();
       if (added.data) await regenerateIfGenerated(added.data.plan_id);
-      return data;
+      // planId rides along so an Undo can remove the row without looking it up again.
+      return { id: data, planId: added.data?.plan_id ?? null };
     },
     // refetchType 'all', not the default 'active': in picker mode (P2-03) the
     // plan screen is unmounted while this runs, so 'active' would only mark its

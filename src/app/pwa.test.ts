@@ -17,8 +17,16 @@ describe('web app manifest', () => {
     // The fix for /settings opening in a browser view: without scope, iOS
     // treats only the saved path as the app.
     expect(manifest.scope).toBe('/');
-    expect(manifest.start_url).toBe('/');
     expect(String(manifest.start_url).startsWith(String(manifest.scope))).toBe(true);
+  });
+
+  test('opens on the library, not the public home page', () => {
+    // P8-01: `/` becomes the marketing page (PLAN.md 15), which an installed
+    // app must never land on.
+    expect(manifest.start_url).toBe('/recipes');
+    // `id` stays `/` so the install keeps its identity instead of registering
+    // as a new app when start_url changes.
+    expect(manifest.id).toBe('/');
   });
 
   test('is a standalone app named from the one constant', () => {

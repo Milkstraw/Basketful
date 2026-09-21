@@ -90,6 +90,7 @@ export function extractHeuristic(html: string): ExtractedRecipe | null {
     recipeCuisine: [],
     recipeCategory: [],
     suitableForDiet: [],
+    notes: null,
     snapshot: { ingredientGroups, methodGroups },
   };
 }

@@ -272,7 +272,7 @@ for each; where it is silent the change says so in its commit message.
       `shopApi.test.tsx` covers a rejoin refetching, each failure status
       reporting the sync as down, and a rejoin mid-tap not overwriting the
       optimistic value.
-- [ ] **P5-07** The day row's "+" gets its own screen (spec 4.5a) at
+- [x] **P5-07** The day row's "+" gets its own screen (spec 4.5a) at
       `/plan/:weekStart/add/:day`, outside `AppShell` so the nav pill goes, the
       way `/recipes/:id/cook` already is. "Add to Mon 21" from `dayLabel`, an X
       back to the plan, the library's search and filter with their state in the
@@ -284,7 +284,7 @@ for each; where it is silent the change says so in its commit message.
       `AddRecipePage.test.tsx` covers add-on-tap, Undo, the icon route, the two
       close behaviours and a filtered search, `PlanPage.test.tsx` still passes,
       and `e2e/recipes.spec.ts` adds a recipe to a day in three taps.
-- [ ] **P5-08** The primary action moves out from under the fold (spec 4.3).
+- [x] **P5-08** The primary action moves out from under the fold (spec 4.3).
       `RecipeForm` grows a bar stuck to the top of the form holding the primary
       action, so an import that needs no edits saves in one tap: one action
       lives there only, several keep the primary on top and the full row at the
@@ -294,7 +294,7 @@ for each; where it is silent the change says so in its commit message.
       one-action and multi-action layouts, `ImportRecipePage.test.tsx` saves
       without scrolling, `EditRecipePage.test.tsx` still picks the right action
       per button, and the bar clears 48 px with a keyboard open at 390 px.
-- [ ] **P5-09** A failed save names its reason and marks the field (spec 4.3).
+- [x] **P5-09** A failed save names its reason and marks the field (spec 4.3).
       `Field` takes an error message and sets `aria-invalid`, which already
       draws the `danger` ring, and `IngredientPreview` marks the offending row.
       Submit validates first, stops, and scrolls the first bad field into view.
@@ -307,6 +307,19 @@ for each; where it is silent the change says so in its commit message.
       producing its own message. Needs the failing input first: nothing in the
       schema or the RPC requires a quantity, so the reported trigger is not the
       cause and reproducing it is part of the task.
+- [x] **P5-10** An import keeps the recipe card's notes (spec 4.4). Notes are
+      not in schema.org, so no tier can find them: a new pure
+      `extract/wprm.ts` reads `div.wprm-recipe-notes` inside the card's own
+      container with cheerio, `ExtractedRecipe` grows `notes`, and
+      `ImportRecipePage` passes it to the form, whose textarea and whose
+      `recipe_versions.notes` column already exist. Scoped to the container so
+      a roundup cannot attach one card's notes to another's recipe, and to one
+      card per page for now. Card ingredients are explicitly **not** scraped —
+      both WPRM fixtures carry the same lines in JSON-LD, in a cleaner form
+      `parse.ts` already handles. Done when `wprm.test.ts` covers nested
+      markup, no card, and several cards, the two WPRM fixtures produce notes
+      while the other eight produce `null`, and `ImportRecipePage.test.tsx`
+      prefills and saves them.
 
 ## P6 — Session durability
 
@@ -327,20 +340,42 @@ comes first and decides how much of the rest is needed:
    home-screen app has its own container and is not subject to the
    7-day script-writable cap that applies to Safari browsing.
 
-- [ ] **P6-00 (owner)** Confirm the Supabase auth settings are not
+- [x] **P6-00 (owner)** Confirm the Supabase auth settings are not
       expiring sessions on their own: no inactivity timeout, no session
       time-box, and note the refresh-token rotation and reuse-interval
       values. Rotation plus a webview iOS froze mid-refresh is the
       classic way to consume a refresh token and never receive the
-      replacement. Done when the four values are written into this task.
-- [ ] **P6-01** Report unexpected sign-outs. `onAuthStateChange`
+      replacement. Record the values and change nothing yet: the defaults
+      are fine, P6-02 and P6-03 attack that race directly, and P6-01 will
+      say whether it is happening. Done when the four values are written
+      into this task.
+
+      **Read in the Supabase dashboard on 2026-09-21, unchanged since:**
+
+      | Setting                      | Value    |
+      | ---------------------------- | -------- |
+      | Inactivity timeout           | none     |
+      | Session time-box             | none     |
+      | Refresh-token rotation       | on       |
+      | Refresh-token reuse interval | 10 s     |
+
+      Nothing is expiring sessions on its own, so neither of the first two
+      explains a sign-out. The last two are Supabase's defaults and are the
+      pairing this task exists to find: with rotation on, an iOS webview
+      frozen mid-refresh can consume a refresh token and never receive the
+      replacement, and a 10 s reuse interval is a narrow window in which to
+      retry. That makes P6-02 (a failed refresh is not a sign-out) and P6-03
+      (refresh on resume) load-bearing rather than precautionary. Changed
+      nothing, as the task says; raising the reuse interval stays available
+      if P6-01's reports show the race actually happening.
+- [x] **P6-01** Report unexpected sign-outs. `onAuthStateChange`
       (`src/features/auth/AuthProvider.tsx`) ignores the event name
       today; use it, and distinguish a `SIGNED_OUT` that followed our own
       `signOut()` from one that did not. Report the latter through
       `reportError` with `navigator.onLine` and whether a token was still
       in storage. Done when a hand-forced refresh failure produces one
       report and a real sign-out produces none.
-- [ ] **P6-02** Stop conflating "refresh failed" with "signed out" — worth
+- [x] **P6-02** Stop conflating "refresh failed" with "signed out" — worth
       doing whatever P6-01 says, because it is a bug on its own. Cold
       start renders from the stored session rather than blocking on a
       refresh that can fail (`AuthProvider`'s `getSession` `.catch`
@@ -350,16 +385,16 @@ comes first and decides how much of the rest is needed:
       auth rejection or a deliberate sign-out reaches `SignInPage`. Done
       when a Vitest covers both paths and the shopping screen survives
       going offline with an expired access token.
-- [ ] **P6-03** Refresh on resume. iOS freezes the webview when the app is
+- [x] **P6-03** Refresh on resume. iOS freezes the webview when the app is
       backgrounded, so supabase-js's auto-refresh timer does not fire;
       reopening after a day races the first query against a long-expired
       token. Kick the refresh from a `visibilitychange` handler. Done when
       a backgrounded-overnight relaunch issues no failed request.
-- [ ] **P6-04** Call `navigator.storage.persist()` once on load and log
+- [x] **P6-04** Call `navigator.storage.persist()` once on load and log
       the answer. One line, degrades to nothing where unsupported. Done
       when the granted/denied result appears in the log on an installed
       iPhone.
-- [ ] **P6-05** Return to the attempted route after re-auth. A sign-out
+- [x] **P6-05** Return to the attempted route after re-auth. A sign-out
       mid-shop currently lands back at `/` after signing in. Capture the
       location in `AuthGate` and restore it. Done when signing in from a
       deep link ends on that screen, covered by a Vitest.
@@ -371,7 +406,7 @@ phase; either can go first.
 Every task here replaces something currently done in the Supabase dashboard
 or by a hand-written migration.
 
-- [ ] **P7-01** Migration: `platform_admins` (`user_id` primary key,
+- [x] **P7-01** Migration: `platform_admins` (`user_id` primary key,
       `created_at`), seeded with the owner's id, select-own RLS so a client
       can tell whether to show the entrance; and `admin_audit_log` (actor,
       action, target household, target user, `jsonb` detail, timestamp),
@@ -379,7 +414,7 @@ or by a hand-written migration.
       helper every later RPC calls. Done when a `supabase test db` test shows
       an authenticated non-admin can neither read `platform_admins` rows
       other than its own nor write either table.
-- [ ] **P7-02** RPCs for the account queue: `admin_list_pending()`,
+- [x] **P7-02** RPCs for the account queue: `admin_list_pending()`,
       `admin_approve_account(user_id)`, `admin_revoke_account(user_id)`,
       `admin_reject_account(user_id)` (deletes the approval row and the
       `auth.users` record). All `security definer`, revoked from `public` and
@@ -387,7 +422,7 @@ or by a hand-written migration.
       writing `admin_audit_log` in the same transaction. Done when a DB test
       covers refusal for a non-admin on all four and approval flipping
       `approved_at`.
-- [ ] **P7-03** RPCs for membership: `admin_add_member(user_id, household_id,
+- [x] **P7-03** RPCs for membership: `admin_add_member(user_id, household_id,
       role)`, `admin_create_household_for(user_id, name)` (reusing
       `seed_household` so the result matches `create_household`),
       `admin_set_role(user_id, household_id, role)`,
@@ -395,7 +430,7 @@ or by a hand-written migration.
       alone. Done when a DB test proves an admin-created household has the
       same default store and catalog as a self-created one, and that removing
       a member deletes no recipes.
-- [ ] **P7-04** RPCs for copying recipes: `admin_copy_recipe(recipe_id,
+- [x] **P7-04** RPCs for copying recipes: `admin_copy_recipe(recipe_id,
       target_household_id)` writing the recipe, its original version and its
       ingredients into the target the way `save_recipe_version` does, and
       `admin_promote_recipe(recipe_id)` / `admin_demote_recipe(recipe_id)`
@@ -405,42 +440,60 @@ or by a hand-written migration.
       is byte-identical afterwards, a promoted recipe is readable by an
       unrelated household through the existing "Basketful" filter, and the
       source household keeps its own copy.
-- [ ] **P7-05** `/admin` screen and the Settings row that reveals it, both
+- [x] **P7-05** `/admin` screen and the Settings row that reveals it, both
       gated on `platform_admins` in the client and enforced by the RPCs: the
       pending queue with approve / revoke / reject, household membership with
       the P7-03 actions, a recipe picker with copy and promote, and the audit
       log. Section 12's tokens, 48 px targets, no emoji, Lucide icons. Done
       when `AdminPage.test.tsx` covers the queue and one action of each kind,
       and a non-admin visiting `/admin` directly sees the not-found redirect.
-- [ ] **P7-06** System state panel on `/admin`: counts of households, members,
-      recipes and imports this week; the newest failed import with its URL and
-      extractor reason; when the keep-alive last ran (P0-11). Done when the
-      panel renders from one RPC with a test, and reads nothing a non-admin
-      could read.
-- [ ] **P7-07** Notify the owner when an account goes pending, so the queue is
-      not something to remember to check. Done when a new sign-up produces one
-      notification and an already-approved sign-in produces none.
+- [x] **P7-06** System state panel on `/admin`: counts of households, members,
+      recipes and imports this week, and when the keep-alive last ran (P0-11),
+      via a one-row `system_heartbeat` table the keep-alive writes. The newest
+      failed import and the P6-01 sign-out reports moved to spec 14's later
+      ideas: neither is recorded anywhere SQL can read, so both cost a new
+      table written on every event. Done when the panel renders from one RPC
+      with a test, and reads nothing a non-admin could read.
+- [ ] **P7-07 (deferred)** Notify the owner when an account goes pending, so
+      the queue is not something to remember to check. **Put off deliberately**:
+      once `/admin` exists the queue is a screen already being opened, and a
+      queue with two accounts in it is not one that gets forgotten. Pick it up
+      when a sign-up is actually missed. The spec is written and the channel
+      decided (email via Resend, `RESEND_API_KEY` + `OWNER_NOTIFY_EMAIL`), so
+      it is an afternoon when that day comes. Done when a new sign-up produces
+      one notification and an already-approved sign-in produces none.
 
 ## P8 — Public home page
 
 `PLAN.md` section 15 is the spec. Independent of every other phase, except
 that its "request access" copy describes the queue P7-02 drains.
 
-- [ ] **P8-01** Move the PWA entry point before the route exists, so no
+- [x] **P8-01** Move the PWA entry point before the route exists, so no
       install ever lands on the marketing page: `manifest.webmanifest`
       `start_url` becomes `/recipes`, `id` stays `/`, `scope` stays `/`. Done
       when the installed iPhone app still opens on the library after the
       change, verified on the real device per P0-10a.
-- [ ] **P8-02** Migration seeding the demo household "The Sample Kitchen" with
-      no members, a week of `plan_days` and `plan_recipes` drawn from the
-      curated recipes, and a generated list. Done when a DB test proves no
-      real user can read any of its rows and that it has no
-      `household_members` row.
-- [ ] **P8-03** Playwright capture script writing `public/screenshots/` from
+      Device result (deploy preview of `p8-01`): a fresh install opened on the
+      library, and deep routes stay in the app (no Safari view). Still to record
+      after the production deploy: whether an already-installed app kept the old
+      `start_url` or needed a reinstall (a preview is a different origin, so it
+      cannot answer this).
+- [x] **P8-02** `supabase/seed.sql` seeds the demo household "The Sample
+      Kitchen" — a week of `plan_days` and `plan_recipes` drawn from the
+      curated recipes, a generated list, and one dedicated local dev member for
+      the capture script to sign in as. **Local stack only, not a migration**
+      (spec 15, amended): the hosted project never reads a demo row, so zero
+      demo rows in production beats zero-readable ones. Do not extend
+      `dev_join_seed_household` — `useHousehold()` does `.limit(1)
+      .maybeSingle()`, so a user in two households resolves to either. Done
+      when a DB test proves the other seeded household and `anon` can read none
+      of its rows, the demo member belongs to exactly one household, and
+      `npm run test:e2e` still passes.
+- [x] **P8-03** Playwright capture script writing `public/screenshots/` from
       the demo household at phone width: library, import preview, plan, list,
       shopping mode. Run on demand, not in CI. Done when `npm run shots`
       regenerates all five against the local stack.
-- [ ] **P8-04** The page itself at `/`, outside `AuthGate`, with the four
+- [x] **P8-04** The page itself at `/`, outside `AuthGate`, with the four
       content blocks of section 15 and "request access" as the call to action;
       signed-in visitors redirect to `/recipes`; screenshots lazy-loaded;
       network-first so a redesign is not stuck behind the cached shell. Done

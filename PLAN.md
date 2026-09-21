@@ -1651,10 +1651,14 @@ portal.
    Never copy a variant of a locked original, and never copy across without
    naming the source household in the audit log.
 4. **See the state of the system.** Counts of households, members, recipes and
-   imports this week. The newest failed import with its URL and the reason its
-   extractor gave. The unexpected-sign-out reports of P6-01 once they exist.
-   When the keep-alive last ran (P0-11), because a paused project and a broken
-   refresh look identical from the outside.
+   imports this week. When the keep-alive last ran (P0-11), because a paused
+   project and a broken refresh look identical from the outside; a one-row
+   `system_heartbeat` table the keep-alive writes makes that readable from SQL
+   instead of only from the Netlify function log.
+   The newest failed import and the unexpected-sign-out reports of P6-01 were
+   here and have moved to the later ideas below. Neither is recorded anywhere
+   SQL can read, so both cost a new table written on every event, and the
+   panel is not worth that until somebody is actually reading them.
 
 **Ideas worth having, in the order I would build them**
 
@@ -1662,10 +1666,14 @@ portal.
   push when a row appears.
 - **Manage the curated set** from here instead of writing seed migrations:
   which recipes are global, add, remove, reorder.
-- **Import failures as a list**, not one newest row. Today a site whose format
-  broke is found when somebody complains. A list of failures by domain is the
-  input to fixing extraction, which is how the WP Recipe Maker quirks in
-  section 6 were found.
+- **Import failures as a list**, which is where the newest-failed-import line
+  from item 4 now lives too. Today a site whose format broke is found when
+  somebody complains. A list of failures by domain is the input to fixing
+  extraction, which is how the WP Recipe Maker quirks in section 6 were found.
+  Both versions need the same thing first: somewhere durable to write a
+  failure, since `logEvent` only reaches the function log.
+- **The unexpected-sign-out reports of P6-01** in the panel, once P6 has landed
+  and there is somewhere in Postgres for them to live.
 - **View a household read-only**, for "it looks wrong on her account". The one
   feature here that reads private data for a reason other than an action the
   owner asked for, so: read-only, logged, and never a way to write as somebody
@@ -1712,10 +1720,22 @@ members.
    the page promises what the next screen takes away. This is the page that
    fills the queue section 14 drains.
 
-**Screenshots of a demo household.** A migration seeds one household, "The
-Sample Kitchen", with no members, a week of plans and a generated list, built
-from the curated recipes that are already global so no new content is invented.
-No member means nobody can sign into it, and RLS keeps every real user out.
+**Screenshots of a demo household.** `supabase/seed.sql` seeds one household,
+"The Sample Kitchen", with a week of plans and a generated list, built from the
+curated recipes that are already global so no new content is invented.
+
+**Local stack only, not a migration.** This started as a migration with no
+members, so that nobody could sign into it and RLS would keep every real user
+out. But the only thing that reads the demo household is the screenshot script,
+which runs on demand against the local stack and commits static images; the
+hosted project never touches a demo row. Seeding it there would buy nothing and
+leave a permanent set of rows whose only protection is RLS being right forever.
+Zero demo rows in production beats zero-readable demo rows in production. It
+also dissolves the access problem the member-less design created: in
+`seed.sql` the household can have an ordinary local dev member for the script
+to sign in as, with no production surface to carve out. `seed.sql` runs on
+`supabase db reset` and never on `supabase db push`, so none of it can reach
+the hosted project.
 
 A Playwright script then captures the screenshots into `public/screenshots/`,
 run on demand rather than in CI. Hand-captured images were the alternative and

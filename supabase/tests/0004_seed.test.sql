@@ -4,12 +4,12 @@ create extension if not exists pgtap with schema extensions;
 select plan(6);
 
 select results_eq(
-  $$ select name, default_servings from public.households $$,
+  $$ select name, default_servings from public.households where id = '11111111-1111-1111-1111-111111111111' $$,
   $$ values ('Home', 4::numeric) $$,
   'one household with default_servings 4'
 );
 select results_eq(
-  $$ select name, position, is_default from public.stores order by position $$,
+  $$ select name, position, is_default from public.stores where household_id = '11111111-1111-1111-1111-111111111111' order by position $$,
   $$ values ('Winco', 0, true), ('Costco', 1, false) $$,
   'Winco is the default store, Costco second'
 );
@@ -30,7 +30,7 @@ select ok(
 );
 select results_eq(
   $$ select canonical_name, is_staple, purchase_unit from public.ingredient_catalog
-     where canonical_name in ('salt', 'milk', 'egg') order by canonical_name $$,
+     where household_id = '11111111-1111-1111-1111-111111111111' and canonical_name in ('salt', 'milk', 'egg') order by canonical_name $$,
   $$ values ('egg', false, 'dozen'), ('milk', false, 'gallon'), ('salt', true, null::text) $$,
   'catalog has staples and purchase units'
 );

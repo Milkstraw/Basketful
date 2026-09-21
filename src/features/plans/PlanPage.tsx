@@ -622,7 +622,7 @@ export function PlanPage() {
     moveCard(drop.id, drop.day, drop.index, drop.turnDayOn);
   };
 
-  const pick = (day: number | null) => navigate(`/recipes?pick=${week}&day=${day ?? 'u'}`);
+  const pick = (day: number | null) => navigate(`/plan/${week}/add/${day ?? 'u'}`);
 
   const card = (recipe: PlanRecipe, past: boolean, index: number, list: PlanRecipe[]) => (
     <RecipeCard

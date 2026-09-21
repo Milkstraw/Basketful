@@ -6,10 +6,13 @@ import { expect, test, type Page } from '@playwright/test';
 // (`npx supabase start`) and `npm run dev:local`, like recipes.spec.ts.
 
 async function signIn(page: Page) {
-  await page.goto('/');
+  await page.goto('/recipes');
   const button = page.getByRole('button', { name: 'Sign in as local test user' });
   await button.click();
   await expect(button).toBeHidden();
+  // Sign-in restores the route it was asked from (/recipes) once; wait for it
+  // so a later goto() is not pulled back to the library.
+  await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
 }
 
 /** A Sunday (default week start) far in the future, unique per run, so earlier runs' plans don't add onions. */
@@ -82,7 +85,7 @@ test('two onion recipes share one row, sources, and a synced check', async ({
 
   // Both into a fresh week, then generate.
   for (const id of [importedId, manualId]) {
-    await page.goto(`/recipes/${id}?pick=${week}&day=u`);
+    await page.goto(`/recipes/${id}?week=${week}&day=u`);
     await page.getByRole('button', { name: 'Add to Unscheduled' }).click();
     await expect(page).toHaveURL(new RegExp(`/plan/${week}$`));
   }

@@ -6,6 +6,8 @@ const baseURL = process.env.BASE_URL ?? 'http://localhost:5173';
 
 export default defineConfig({
   testDir: 'e2e',
+  // The capture script has its own config and command (playwright.shots.config.ts).
+  testIgnore: 'shots.spec.ts',
   use: { baseURL },
   projects: [{ name: 'mobile', use: { ...devices['iPhone 13'] } }],
   webServer: process.env.BASE_URL

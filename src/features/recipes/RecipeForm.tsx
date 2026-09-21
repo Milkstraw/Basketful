@@ -1,7 +1,7 @@
 // Spec 4.3 recipe form: title, servings, times, ingredients with a parsed
 // preview, instructions, notes, and tags. Shared by manual entry, the import
 // preview (prefilled from the page), and edit (prefilled from a version).
-import { useId, useMemo, useState, type ReactNode } from 'react';
+import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Textarea } from '@/components/Textarea';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -18,6 +18,7 @@ import { reportError } from '@/lib/report';
 import { useAliasIndex, useCreateTag, useTagVocabulary, type IngredientRow } from './api';
 import { usePlanDefaults } from './detailApi';
 import { IngredientPreview } from './IngredientPreview';
+import { validate } from './recipeValidation';
 import { TagPicker } from './TagPicker';
 
 export interface RecipeFormValues {
@@ -56,14 +57,27 @@ export interface FormAction {
   variant?: 'default' | 'surface';
 }
 
-export function Field({ label, children }: { label: string; children: (id: string) => ReactNode }) {
+export function Field({
+  label,
+  error,
+  children,
+}: {
+  label: string;
+  error?: string;
+  children: (id: string, invalid: boolean) => ReactNode;
+}) {
   const id = useId();
   return (
     <div className="flex flex-col gap-2">
       <label htmlFor={id} className="text-label text-muted uppercase">
         {label}
       </label>
-      {children(id)}
+      {children(id, !!error)}
+      {error && (
+        <p id={`${id}-error`} className="text-meta text-danger">
+          {error}
+        </p>
+      )}
     </div>
   );
 }
@@ -195,11 +209,28 @@ export function RecipeForm({
   };
 
   const buttons = actions ?? [{ id: 'save', label: submitLabel }];
+  const primary = buttons[0]!;
+  // After a blocked submit the marks follow the values live, so fixing a field clears it.
+  const [blocked, setBlocked] = useState(0);
+  const errors = blocked ? validate({ title, ingredients: rows }) : {};
+  const formRef = useRef<HTMLFormElement>(null);
+  useEffect(() => {
+    if (!blocked) return;
+    const first = formRef.current?.querySelector<HTMLElement>('[aria-invalid="true"]');
+    first?.scrollIntoView({ block: 'center' });
+    first?.focus();
+  }, [blocked]);
+  const showBottomRow = buttons.length > 1;
 
   const submitWith = (actionId: string) => {
-    if (disabled || pending || !title.trim()) return;
+    if (disabled || pending) return;
     // The textarea may not have blurred yet; parse whatever is there now.
     const finalRows = normalizeRows(reparse(), aliases.data);
+    const found = validate({ title, ingredients: finalRows });
+    if (found.title || found.rows) {
+      setBlocked((n) => n + 1);
+      return;
+    }
     onSubmit(
       {
         title: title.trim(),
@@ -217,14 +248,27 @@ export function RecipeForm({
 
   const submit = (e: React.FormEvent) => {
     e.preventDefault();
-    submitWith(buttons[0]!.id);
+    submitWith(primary.id);
   };
 
   return (
-    <form onSubmit={submit} className="flex flex-col gap-6">
-      <Field label="Title">
-        {(id) => (
-          <Input id={id} required value={title} onChange={(e) => setTitle(e.target.value)} />
+    <form ref={formRef} noValidate onSubmit={submit} className="flex flex-col gap-6">
+      {/* Stuck to the top, not the bottom: the pill nav owns the bottom (spec 12). */}
+      <div className="sticky top-0 z-10 -mx-1 bg-bg-top px-1 pb-2">
+        <Button type="submit" className="w-full" disabled={disabled || pending}>
+          {pending ? 'Saving…' : primary.label}
+        </Button>
+      </div>
+
+      <Field label="Title" error={errors.title}>
+        {(id, invalid) => (
+          <Input
+            id={id}
+            aria-invalid={invalid}
+            aria-describedby={invalid ? `${id}-error` : undefined}
+            value={title}
+            onChange={(e) => setTitle(e.target.value)}
+          />
         )}
       </Field>
 
@@ -274,7 +318,7 @@ export function RecipeForm({
             />
           )}
         </Field>
-        <IngredientPreview rows={rows} onChange={setRows} />
+        <IngredientPreview rows={rows} onChange={setRows} errors={errors.rows} />
       </div>
 
       <Field label="Instructions">
@@ -310,19 +354,21 @@ export function RecipeForm({
         )}
       </section>
 
-      <div className="flex flex-col gap-3">
-        {buttons.map((action, i) => (
-          <Button
-            key={action.id}
-            type={i === 0 ? 'submit' : 'button'}
-            variant={action.variant ?? (i === 0 ? 'default' : 'surface')}
-            disabled={!title.trim() || disabled || pending}
-            onClick={i === 0 ? undefined : () => submitWith(action.id)}
-          >
-            {pending ? 'Saving…' : action.label}
-          </Button>
-        ))}
-      </div>
+      {showBottomRow && (
+        <div className="flex flex-col gap-3">
+          {buttons.map((action, i) => (
+            <Button
+              key={action.id}
+              type="button"
+              variant={action.variant ?? (i === 0 ? 'default' : 'surface')}
+              disabled={disabled || pending}
+              onClick={() => submitWith(action.id)}
+            >
+              {pending ? 'Saving…' : action.label}
+            </Button>
+          ))}
+        </div>
+      )}
     </form>
   );
 }

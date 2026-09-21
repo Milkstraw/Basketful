@@ -13,3 +13,29 @@ jobs:
       - run: npm run lint
       - run: npm run typecheck
       - run: npm test
+
+  # The pgTAP suite. It ran nowhere but a laptop until now, which was survivable
+  # while the tests covered RLS on tables whose policies rarely change. The P7
+  # admin RPCs are security definer and write into households the caller is not
+  # a member of, so a `throws_ok(..., '42501', ...)` line is the only thing
+  # between a non-admin and somebody else's data - and a refactor that dropped
+  # one guard would have gone green.
+  #
+  # Its own job, so the checks above keep their fast feedback loop.
+  database:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      # Only the database container: the tests need Postgres and its auth
+      # schema and nothing else, and excluding the rest takes startup from
+      # minutes to seconds. The list is every name `supabase start -x` accepts
+      # except postgres. If auth.users ever turns out to need gotrue rather
+      # than the db image, drop gotrue from this list - the tests insert into
+      # that table, so a missing schema fails loudly rather than passing.
+      - run: npx supabase start -x gotrue,realtime,storage-api,imgproxy,kong,mailpit,postgrest,postgres-meta,studio,edge-runtime,logflare,vector,supavisor
+      - run: npm run test:db

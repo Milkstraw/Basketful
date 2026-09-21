@@ -283,8 +283,8 @@ export function RecipeDetailPage() {
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [addOpen, setAddOpen] = useState(false);
   const navigate = useNavigate();
-  // Picker mode (P2-03): the plan's "+" sends ?pick=<week start>&day=<n|u>.
-  const pickWeek = search.get('pick') ?? undefined;
+  // Arrived from the add screen (P5-07): ?week=<week start>&day=<n|u>, so Add finishes the job.
+  const pickWeek = search.get('week') ?? undefined;
   const pickDayParam = search.get('day') ?? '';
   const picking = isDateString(pickWeek) && /^([0-6]|u)$/.test(pickDayParam);
   const pickDay = pickDayParam === 'u' ? null : Number(pickDayParam);
@@ -424,7 +424,7 @@ export function RecipeDetailPage() {
           toast.success('Added to your library');
           // Picking for a plan day carries on from the copy.
           const pick = picking
-            ? `?${new URLSearchParams({ pick: pickWeek!, day: pickDayParam })}`
+            ? `?${new URLSearchParams({ week: pickWeek!, day: pickDayParam })}`
             : '';
           navigate(`/recipes/${copyId}${pick}`, { replace: true });
         },
@@ -459,6 +459,20 @@ export function RecipeDetailPage() {
       },
     );
   };
+
+  const addToWeekButton = (
+    <Button
+      className="w-full grow"
+      onClick={() => (picking ? add(pickWeek!, pickDay) : setAddOpen(true))}
+      disabled={addToWeek.isPending || !defaults.data}
+    >
+      {addToWeek.isPending
+        ? 'Adding…'
+        : picking
+          ? `Add to ${pickDay === null ? 'Unscheduled' : Object.values(dayLabel(pickWeek!, pickDay)).join(' ')}`
+          : 'Add to this week'}
+    </Button>
+  );
 
   return (
     <>
@@ -607,6 +621,10 @@ export function RecipeDetailPage() {
       )}
 
       <div className="mt-5 flex flex-col gap-5 pb-6">
+        {/* Arrived from the add screen the intent is already "put this on that day", so it leads (P5-08). */}
+        {picking && !curated && (
+          <div className="sticky top-0 z-10 -mx-1 bg-bg-top px-1 pb-2">{addToWeekButton}</div>
+        )}
         <Hero recipe={data} />
 
         <div className="flex flex-col gap-2">
@@ -711,17 +729,7 @@ export function RecipeDetailPage() {
           </div>
         ) : (
           <div className="flex gap-2.5">
-            <Button
-              className="grow"
-              onClick={() => (picking ? add(pickWeek!, pickDay) : setAddOpen(true))}
-              disabled={addToWeek.isPending || !defaults.data}
-            >
-              {addToWeek.isPending
-                ? 'Adding…'
-                : picking
-                  ? `Add to ${pickDay === null ? 'Unscheduled' : Object.values(dayLabel(pickWeek!, pickDay)).join(' ')}`
-                  : 'Add to this week'}
-            </Button>
+            {!picking && addToWeekButton}
             <Button variant="surface" size="icon" aria-label="Cook mode" asChild>
               <Link to={`/recipes/${data.id}/cook?version=${version.id}&servings=${servings}`}>
                 <ChefHat />

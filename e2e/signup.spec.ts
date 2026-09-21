@@ -13,7 +13,7 @@ test('sign up, get approved, create a household, sign back in', async ({ page },
   const email = `signup-${Date.now()}-${testInfo.workerIndex}@example.com`;
   const password = 'correct horse battery';
 
-  await page.goto('/');
+  await page.goto('/recipes');
   // The local test button only renders when the app talks to the local stack.
   // Without it this would create a real account on the hosted project.
   const localStack = page.getByRole('button', { name: 'Sign in as local test user' });

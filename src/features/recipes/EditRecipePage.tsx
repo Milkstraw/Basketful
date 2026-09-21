@@ -13,7 +13,8 @@ import { useSession } from '@/features/auth/AuthProvider';
 import { overridesFrom } from '@/features/tagging/selection';
 import { structuredFromSnapshot } from '@/features/tagging/snapshot';
 import { reportError } from '@/lib/report';
-import { STALE_SAVE, useIngredients, useRecipe, useSaveVersion, useViewPref } from './detailApi';
+import { useIngredients, useRecipe, useSaveVersion, useViewPref } from './detailApi';
+import { saveErrorMessage } from './saveErrors';
 import { PhotoField } from './PhotoField';
 import { RecipeForm, type FormAction, type RecipeFormValues } from './RecipeForm';
 import { existingVariant, pickVersion, saveKinds, versionLabel, type SaveKind } from './versions';
@@ -95,11 +96,7 @@ export function EditRecipePage() {
         },
         onError: (error) => {
           reportError(error, { action: `save ${kind}` });
-          toast.error(
-            (error as { code?: string }).code === STALE_SAVE
-              ? 'Someone else saved this recipe first. Go back and open it again to see their changes.'
-              : 'Could not save. Try again.',
-          );
+          toast.error(saveErrorMessage(error));
         },
       },
     );
