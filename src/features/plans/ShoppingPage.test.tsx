@@ -231,13 +231,13 @@ test('an empty list offers a way back to the plan', () => {
   expect(screen.getAllByTestId('where').at(-1)!.textContent).toBe('/plan/2026-09-13');
 });
 
-// Today is in the week of Sep 13 (the suite's fake clock), so "next week" is
-// Sep 20. A list built for next week used to be unreachable: the tab opened
-// this week's empty list and nothing led anywhere else.
-test('the Shop tab opens next week when that is where the list is', () => {
+// Today is in the week of Sep 13 (the suite's pinned clock). The tab used to
+// jump to next week when the list was built there; it no longer does, and the
+// week chevrons are the way across. docs/specs/FIX-open-on-current-week.md.
+test('the Shop tab stays on this week even when next week has the list', () => {
   state.nextWeek = { status: 'shopping', hasList: true };
   renderAt('/shop');
-  expect(screen.getAllByTestId('where')[0]!.textContent).toMatch(/^\/plan\/2026-09-20\/shop/);
+  expect(screen.getAllByTestId('where')[0]!.textContent).toMatch(/^\/plan\/2026-09-13\/shop/);
 });
 
 test('the Shop tab stays on this week when this week has the list', () => {
