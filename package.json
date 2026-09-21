@@ -17,6 +17,7 @@
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "test:e2e": "playwright test",
+    "shots": "playwright test -c playwright.shots.config.ts",
     "test:db": "supabase test db",
     "db:types": "supabase gen types typescript --local > src/types/database.ts && prettier --write src/types/database.ts"
   },

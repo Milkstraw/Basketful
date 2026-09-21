@@ -6,7 +6,7 @@
 | **Spec**          | `PLAN.md` §15, §1 (non-goals), §5, §12, §13         |
 | **Depends on**    | `P8-01-02-home-page-groundwork.md` — **both** halves must be merged and P8-01 device-verified first |
 | **Blocks**        | nothing                                             |
-| **Status**        | Not started                                         |
+| **Status**        | P8-03 done; P8-04 not started                       |
 
 ## Context
 
@@ -319,6 +319,21 @@ Manual
 - Image format: prefer `.webp` at a quality that keeps all five under a few
   hundred KB total. `public/` is served by Netlify directly, so nothing needs
   building.
+
+## Decisions made while building P8-03
+
+- The images are `.jpg`, not `.png` or `.webp`. The iPhone's WebKit cannot
+  write webp, the Chromium that can is not installed here and a browser
+  download was not approved, and a PNG set is over the size budget. Five JPEGs
+  at 2x, quality 80, total about 400 KB.
+- A separate `playwright.shots.config.ts` and `npm run shots`, with
+  `shots.spec.ts` in `testIgnore` for the main config, so `npm run test:e2e`
+  never rewrites the images.
+- The clock is fixed with `page.clock.setFixedTime` at 2026-09-20 10:00, so the
+  plan reads "This week" on every run. This settles the demo-week question:
+  no shifting of `week_start` needed.
+- "List" is the shop page at the top; "shopping mode" is the same page scrolled
+  to the lower aisles. They are one route in the app.
 
 ## Open questions
 

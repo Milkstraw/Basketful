@@ -470,7 +470,7 @@ that its "request access" copy describes the queue P7-02 drains.
       when a DB test proves the other seeded household and `anon` can read none
       of its rows, the demo member belongs to exactly one household, and
       `npm run test:e2e` still passes.
-- [ ] **P8-03** Playwright capture script writing `public/screenshots/` from
+- [x] **P8-03** Playwright capture script writing `public/screenshots/` from
       the demo household at phone width: library, import preview, plan, list,
       shopping mode. Run on demand, not in CI. Done when `npm run shots`
       regenerates all five against the local stack.
