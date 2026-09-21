@@ -3,7 +3,7 @@
   "name": "Basketful",
   "short_name": "Basketful",
   "description": "Meal planning and one merged grocery list for the household.",
-  "start_url": "/",
+  "start_url": "/recipes",
   "scope": "/",
   "display": "standalone",
   "theme_color": "#8B9B6C",

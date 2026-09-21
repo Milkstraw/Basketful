@@ -6,7 +6,7 @@
 | **Spec**          | `PLAN.md` §15, §1 (non-goals), §5, §12, §13         |
 | **Depends on**    | `P8-01-02-home-page-groundwork.md` — **both** halves must be merged and P8-01 device-verified first |
 | **Blocks**        | nothing                                             |
-| **Status**        | Not started                                         |
+| **Status**        | P8-03 done; P8-04 done (manual device checks pending) |
 
 ## Context
 
@@ -319,6 +319,37 @@ Manual
 - Image format: prefer `.webp` at a quality that keeps all five under a few
   hundred KB total. `public/` is served by Netlify directly, so nothing needs
   building.
+
+## Decisions made while building P8-03
+
+- The images are `.jpg`, not `.png` or `.webp`. The iPhone's WebKit cannot
+  write webp, the Chromium that can is not installed here and a browser
+  download was not approved, and a PNG set is over the size budget. Five JPEGs
+  at 2x, quality 80, total about 400 KB.
+- A separate `playwright.shots.config.ts` and `npm run shots`, with
+  `shots.spec.ts` in `testIgnore` for the main config, so `npm run test:e2e`
+  never rewrites the images.
+- The clock is fixed with `page.clock.setFixedTime` at 2026-09-20 10:00, so the
+  plan reads "This week" on every run. This settles the demo-week question:
+  no shifting of `week_start` needed.
+- "List" is the shop page at the top; "shopping mode" is the same page scrolled
+  to the lower aisles. They are one route in the app.
+
+## Decisions made while building P8-04
+
+- The hero uses `library.jpg`, so all five captured images are used and the
+  page has four feature blocks (import, plan, list, shopping mode).
+- "Request access" links to `/recipes?mode=sign-up`. AuthGate shows the sign-in
+  form at any app route, and `SignInPage` now opens on its sign-up mode for
+  that query. The approval wait is stated in the access block before the tap.
+- The service worker is unchanged. Navigations already fall back to
+  `/index.html`, and `/` and `/index.html` are the same client-rendered shell,
+  so the precached `'/'` is not a copy of the marketing page. Nothing to move.
+- No axe library is installed, so the accessibility check is by hand: one `h1`,
+  named landmarks, alt text on every image, and body text in `ink` rather than
+  `muted` (muted is under 4.5:1 on the sand background).
+- Every screenshot is `loading="lazy"`, including the hero; a lazy image in the
+  viewport loads immediately.
 
 ## Open questions
 

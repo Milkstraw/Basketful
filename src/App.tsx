@@ -5,6 +5,7 @@ import { Toaster } from '@/components/ui/sonner';
 import { AuthGate } from '@/features/auth/AuthGate';
 import { AuthProvider } from '@/features/auth/AuthProvider';
 import { AdminPage } from '@/features/admin/AdminPage';
+import { HomePage } from '@/features/home/HomePage';
 import { NewRecipePage } from '@/features/recipes/NewRecipePage';
 import { CookModePage } from '@/features/recipes/CookModePage';
 import { EditRecipePage } from '@/features/recipes/EditRecipePage';
@@ -53,12 +54,13 @@ export function App() {
             <Suspense>
               <PageTransitions>
                 {import.meta.env.DEV && <Route path="/_tokens" element={<TokensPage />} />}
+                {/* Public, outside AuthGate and DatabaseGate (spec 15). */}
+                <Route path="/" element={<HomePage />} />
                 {/* DatabaseGate is a layout route rather than a wrapper around
                     the whole tree, so a route can sit outside it. Spec 15's
                     public home page is the reason: it needs no database, and a
                     paused project must not answer a stranger who clicked the
-                    link with "Database paused". Until that page exists this
-                    changes nothing - every route below is still gated. */}
+                    link with "Database paused". Every route below is gated. */}
                 <Route
                   element={
                     <DatabaseGate>

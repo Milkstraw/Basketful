@@ -449,12 +449,17 @@ or by a hand-written migration.
 `PLAN.md` section 15 is the spec. Independent of every other phase, except
 that its "request access" copy describes the queue P7-02 drains.
 
-- [ ] **P8-01** Move the PWA entry point before the route exists, so no
+- [x] **P8-01** Move the PWA entry point before the route exists, so no
       install ever lands on the marketing page: `manifest.webmanifest`
       `start_url` becomes `/recipes`, `id` stays `/`, `scope` stays `/`. Done
       when the installed iPhone app still opens on the library after the
       change, verified on the real device per P0-10a.
-- [ ] **P8-02** `supabase/seed.sql` seeds the demo household "The Sample
+      Device result (deploy preview of `p8-01`): a fresh install opened on the
+      library, and deep routes stay in the app (no Safari view). Still to record
+      after the production deploy: whether an already-installed app kept the old
+      `start_url` or needed a reinstall (a preview is a different origin, so it
+      cannot answer this).
+- [x] **P8-02** `supabase/seed.sql` seeds the demo household "The Sample
       Kitchen" — a week of `plan_days` and `plan_recipes` drawn from the
       curated recipes, a generated list, and one dedicated local dev member for
       the capture script to sign in as. **Local stack only, not a migration**
@@ -465,11 +470,11 @@ that its "request access" copy describes the queue P7-02 drains.
       when a DB test proves the other seeded household and `anon` can read none
       of its rows, the demo member belongs to exactly one household, and
       `npm run test:e2e` still passes.
-- [ ] **P8-03** Playwright capture script writing `public/screenshots/` from
+- [x] **P8-03** Playwright capture script writing `public/screenshots/` from
       the demo household at phone width: library, import preview, plan, list,
       shopping mode. Run on demand, not in CI. Done when `npm run shots`
       regenerates all five against the local stack.
-- [ ] **P8-04** The page itself at `/`, outside `AuthGate`, with the four
+- [x] **P8-04** The page itself at `/`, outside `AuthGate`, with the four
       content blocks of section 15 and "request access" as the call to action;
       signed-in visitors redirect to `/recipes`; screenshots lazy-loaded;
       network-first so a redesign is not stuck behind the cached shell. Done

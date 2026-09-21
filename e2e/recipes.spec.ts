@@ -38,10 +38,13 @@ test('import, edit as our version, and filter', async ({ page }) => {
     }),
   );
 
-  await page.goto('/');
+  await page.goto('/recipes');
   const signIn = page.getByRole('button', { name: 'Sign in as local test user' });
   await signIn.click();
   await expect(signIn).toBeHidden();
+  // Sign-in restores the route it was asked from (/recipes) once; wait for it
+  // so a later goto() is not pulled back to the library.
+  await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
 
   // Import and save.
   await page.goto('/recipes/import');
@@ -78,10 +81,13 @@ test('import, edit as our version, and filter', async ({ page }) => {
 // Spec 4.5a: a known recipe onto a night in three taps, no scrolling.
 test('add a recipe to a day from the plan', async ({ page }) => {
   const title = `Smoke Add-To-Day ${Date.now()}`;
-  await page.goto('/');
+  await page.goto('/recipes');
   const signIn = page.getByRole('button', { name: 'Sign in as local test user' });
   await signIn.click();
   await expect(signIn).toBeHidden();
+  // Sign-in restores the route it was asked from (/recipes) once; wait for it
+  // so a later goto() is not pulled back to the library.
+  await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
 
   await page.goto('/recipes/new');
   await page.getByLabel('Title').fill(title);

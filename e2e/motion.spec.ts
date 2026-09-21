@@ -7,10 +7,13 @@ import { expect, test, type Page } from '@playwright/test';
 // the other specs here.
 
 async function signIn(page: Page) {
-  await page.goto('/');
+  await page.goto('/recipes');
   const button = page.getByRole('button', { name: 'Sign in as local test user' });
   await button.click();
   await expect(button).toBeHidden();
+  // Sign-in restores the route it was asked from (/recipes) once; wait for it
+  // so a later goto() is not pulled back to the library.
+  await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
 }
 
 /**

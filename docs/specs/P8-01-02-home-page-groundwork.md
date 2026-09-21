@@ -5,8 +5,9 @@
 | **Phase / tasks** | P8 — P8-01, P8-02                                  |
 | **Spec**          | `PLAN.md` §15 ("The installed app must not land here", "Screenshots of a demo household") |
 | **Depends on**    | nothing                                            |
+| **Migration**     | none (seed.sql only)                               |
 | **Blocks**        | `P8-03-04-home-page.md` — both halves              |
-| **Status**        | Not started                                        |
+| **Status**        | P8-01 done except the existing-install check (needs production); P8-02 done |
 
 ## Context
 
@@ -106,7 +107,7 @@ gets its own dedicated local user instead.
 - `public/manifest.webmanifest` — `start_url`.
 - `src/app/pwa.test.ts` — the manifest already has a test; extend it.
 - `supabase/seed.sql` — the demo household, its dev member, and its week.
-- `supabase/tests/00XX_demo_household.test.sql` — **new**, local isolation
+- `supabase/tests/0028_demo_household.test.sql` — **new**, local isolation
   test.
 - `PLAN.md` §15 — amend the "a migration seeds one household" sentence.
 
@@ -245,7 +246,7 @@ gets its own dedicated local user instead.
 Sample Kitchen'…" becomes the seed-file version, with the reasoning kept short:
 production never reads it, so it does not belong there.
 
-**Test checklist** — `supabase/tests/00XX_demo_household.test.sql`:
+**Test checklist** — `supabase/tests/0028_demo_household.test.sql`:
 
 - [ ] the demo household exists once and its dev member belongs to exactly one
       household
@@ -302,6 +303,22 @@ pre-flight check.
   `approved_at` set, or its dev user hits the waiting-for-approval screen
   (migration 0023's trigger creates the row pending). Check this — it is the
   kind of thing that surfaces only when the script first tries to sign in.
+
+## Decisions made while building P8-02
+
+- `generate_plan_items(plan_id, items jsonb)` takes rows computed by
+  `lib/ingredients/merge.ts`, not just a plan id. The seed builds the same shape
+  in SQL (summed by catalog name and unit), calls the RPC with it, and maps the
+  ingredients the starter catalog does not know to an aisle inline.
+- Recipes are copied with direct inserts under `md5()` ids, not
+  `add_curated_recipe`: that function mints random ids and reads `auth.uid()`,
+  which is null when the seed runs as `postgres`.
+- The plan is `status = 'shopping'` so shopping mode has a list to show.
+- Existing DB tests that read every household, store or plan as `postgres`
+  (`0004`, `0009`) now filter to their own household, because the seed adds a
+  second one.
+- Chosen recipes: chicken sheet-pan, black bean tacos, beef chili, teriyaki
+  salmon bowls, chickpea curry, sausage pasta (named in the seed header).
 
 ## Open questions
 

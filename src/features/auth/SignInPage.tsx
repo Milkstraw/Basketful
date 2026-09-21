@@ -17,7 +17,10 @@ import {
 const MIN_PASSWORD = 8;
 
 export function SignInPage() {
-  const [mode, setMode] = useState<'sign-in' | 'sign-up'>('sign-in');
+  const [mode, setMode] = useState<'sign-in' | 'sign-up'>(
+    // The home page's "request access" links here (spec 15).
+    new URLSearchParams(window.location.search).get('mode') === 'sign-up' ? 'sign-up' : 'sign-in',
+  );
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [confirm, setConfirm] = useState('');
