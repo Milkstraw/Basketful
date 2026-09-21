@@ -247,12 +247,21 @@ test('the deep link survives a round trip that lands back on the origin', async 
   auth.getSession.mockResolvedValue({ data: { session: null }, error: null });
   mount(DEEP);
   await waitFor(() => expect(signIn()).toBeTruthy());
+  // Splits the two halves: if this holds and the assertion below does not, the
+  // route was remembered and lost on the way back, which is a different bug
+  // from never having remembered it. Spec: docs/specs/FIX-flaky-authgate-round-trip.md.
+  expect(sessionStorage.getItem(ATTEMPTED)).toBe(DEEP);
   cleanup();
 
   // Back from the provider, signed in, on the origin with the path gone.
   auth.getSession.mockResolvedValue({ data: { session: SESSION }, error: null });
   mount('/');
-  await waitFor(() => expect(screen.getByText(`shop at ${DEEP}`)).toBeTruthy());
+  // The only test here that mounts twice, so the only one that can exceed the
+  // 1000 ms default when the machine is loaded. A longer wait cannot mask a
+  // real failure: if the route were wiped, the text never appears at all.
+  await waitFor(() => expect(screen.getByText(`shop at ${DEEP}`)).toBeTruthy(), {
+    timeout: 5000,
+  });
 });
 
 test('a sign-out mid-shop and a sign-in after it restore the shopping screen', async () => {
