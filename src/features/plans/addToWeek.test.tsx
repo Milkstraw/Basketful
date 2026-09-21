@@ -121,7 +121,7 @@ function PlanWithPicker() {
   const navigate = useNavigate();
   return (
     <>
-      <button onClick={() => navigate(`/recipes/r1?pick=${WEEK}&day=1`)}>+</button>
+      <button onClick={() => navigate(`/recipes/r1?week=${WEEK}&day=1`)}>+</button>
       <PlanScreen />
     </>
   );

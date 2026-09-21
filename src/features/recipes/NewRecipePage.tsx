@@ -6,6 +6,7 @@ import { TopBar } from '@/app/AppShell';
 import { useHousehold } from '@/features/auth/AuthProvider';
 import { reportError } from '@/lib/report';
 import { useCreateRecipe } from './api';
+import { saveErrorMessage } from './saveErrors';
 import { RecipeForm, type RecipeFormValues } from './RecipeForm';
 
 export function NewRecipePage() {
@@ -24,7 +25,7 @@ export function NewRecipePage() {
         },
         onError: (error) => {
           reportError(error, { action: 'create recipe' });
-          toast.error('Could not save the recipe. Try again.');
+          toast.error(saveErrorMessage(error));
         },
       },
     );

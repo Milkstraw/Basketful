@@ -272,7 +272,7 @@ for each; where it is silent the change says so in its commit message.
       `shopApi.test.tsx` covers a rejoin refetching, each failure status
       reporting the sync as down, and a rejoin mid-tap not overwriting the
       optimistic value.
-- [ ] **P5-07** The day row's "+" gets its own screen (spec 4.5a) at
+- [x] **P5-07** The day row's "+" gets its own screen (spec 4.5a) at
       `/plan/:weekStart/add/:day`, outside `AppShell` so the nav pill goes, the
       way `/recipes/:id/cook` already is. "Add to Mon 21" from `dayLabel`, an X
       back to the plan, the library's search and filter with their state in the
@@ -284,7 +284,7 @@ for each; where it is silent the change says so in its commit message.
       `AddRecipePage.test.tsx` covers add-on-tap, Undo, the icon route, the two
       close behaviours and a filtered search, `PlanPage.test.tsx` still passes,
       and `e2e/recipes.spec.ts` adds a recipe to a day in three taps.
-- [ ] **P5-08** The primary action moves out from under the fold (spec 4.3).
+- [x] **P5-08** The primary action moves out from under the fold (spec 4.3).
       `RecipeForm` grows a bar stuck to the top of the form holding the primary
       action, so an import that needs no edits saves in one tap: one action
       lives there only, several keep the primary on top and the full row at the
@@ -294,7 +294,7 @@ for each; where it is silent the change says so in its commit message.
       one-action and multi-action layouts, `ImportRecipePage.test.tsx` saves
       without scrolling, `EditRecipePage.test.tsx` still picks the right action
       per button, and the bar clears 48 px with a keyboard open at 390 px.
-- [ ] **P5-09** A failed save names its reason and marks the field (spec 4.3).
+- [x] **P5-09** A failed save names its reason and marks the field (spec 4.3).
       `Field` takes an error message and sets `aria-invalid`, which already
       draws the `danger` ring, and `IngredientPreview` marks the offending row.
       Submit validates first, stops, and scrolls the first bad field into view.
@@ -307,7 +307,7 @@ for each; where it is silent the change says so in its commit message.
       producing its own message. Needs the failing input first: nothing in the
       schema or the RPC requires a quantity, so the reported trigger is not the
       cause and reproducing it is part of the task.
-- [ ] **P5-10** An import keeps the recipe card's notes (spec 4.4). Notes are
+- [x] **P5-10** An import keeps the recipe card's notes (spec 4.4). Notes are
       not in schema.org, so no tier can find them: a new pure
       `extract/wprm.ts` reads `div.wprm-recipe-notes` inside the card's own
       container with cheerio, `ExtractedRecipe` grows `notes`, and
@@ -349,14 +349,14 @@ comes first and decides how much of the rest is needed:
       are fine, P6-02 and P6-03 attack that race directly, and P6-01 will
       say whether it is happening. Done when the four values are written
       into this task.
-- [ ] **P6-01** Report unexpected sign-outs. `onAuthStateChange`
+- [x] **P6-01** Report unexpected sign-outs. `onAuthStateChange`
       (`src/features/auth/AuthProvider.tsx`) ignores the event name
       today; use it, and distinguish a `SIGNED_OUT` that followed our own
       `signOut()` from one that did not. Report the latter through
       `reportError` with `navigator.onLine` and whether a token was still
       in storage. Done when a hand-forced refresh failure produces one
       report and a real sign-out produces none.
-- [ ] **P6-02** Stop conflating "refresh failed" with "signed out" — worth
+- [x] **P6-02** Stop conflating "refresh failed" with "signed out" — worth
       doing whatever P6-01 says, because it is a bug on its own. Cold
       start renders from the stored session rather than blocking on a
       refresh that can fail (`AuthProvider`'s `getSession` `.catch`
@@ -366,16 +366,16 @@ comes first and decides how much of the rest is needed:
       auth rejection or a deliberate sign-out reaches `SignInPage`. Done
       when a Vitest covers both paths and the shopping screen survives
       going offline with an expired access token.
-- [ ] **P6-03** Refresh on resume. iOS freezes the webview when the app is
+- [x] **P6-03** Refresh on resume. iOS freezes the webview when the app is
       backgrounded, so supabase-js's auto-refresh timer does not fire;
       reopening after a day races the first query against a long-expired
       token. Kick the refresh from a `visibilitychange` handler. Done when
       a backgrounded-overnight relaunch issues no failed request.
-- [ ] **P6-04** Call `navigator.storage.persist()` once on load and log
+- [x] **P6-04** Call `navigator.storage.persist()` once on load and log
       the answer. One line, degrades to nothing where unsupported. Done
       when the granted/denied result appears in the log on an installed
       iPhone.
-- [ ] **P6-05** Return to the attempted route after re-auth. A sign-out
+- [x] **P6-05** Return to the attempted route after re-auth. A sign-out
       mid-shop currently lands back at `/` after signing in. Capture the
       location in `AuthGate` and restore it. Done when signing in from a
       deep link ends on that screen, covered by a Vitest.
@@ -387,7 +387,7 @@ phase; either can go first.
 Every task here replaces something currently done in the Supabase dashboard
 or by a hand-written migration.
 
-- [ ] **P7-01** Migration: `platform_admins` (`user_id` primary key,
+- [x] **P7-01** Migration: `platform_admins` (`user_id` primary key,
       `created_at`), seeded with the owner's id, select-own RLS so a client
       can tell whether to show the entrance; and `admin_audit_log` (actor,
       action, target household, target user, `jsonb` detail, timestamp),
@@ -395,7 +395,7 @@ or by a hand-written migration.
       helper every later RPC calls. Done when a `supabase test db` test shows
       an authenticated non-admin can neither read `platform_admins` rows
       other than its own nor write either table.
-- [ ] **P7-02** RPCs for the account queue: `admin_list_pending()`,
+- [x] **P7-02** RPCs for the account queue: `admin_list_pending()`,
       `admin_approve_account(user_id)`, `admin_revoke_account(user_id)`,
       `admin_reject_account(user_id)` (deletes the approval row and the
       `auth.users` record). All `security definer`, revoked from `public` and
@@ -403,7 +403,7 @@ or by a hand-written migration.
       writing `admin_audit_log` in the same transaction. Done when a DB test
       covers refusal for a non-admin on all four and approval flipping
       `approved_at`.
-- [ ] **P7-03** RPCs for membership: `admin_add_member(user_id, household_id,
+- [x] **P7-03** RPCs for membership: `admin_add_member(user_id, household_id,
       role)`, `admin_create_household_for(user_id, name)` (reusing
       `seed_household` so the result matches `create_household`),
       `admin_set_role(user_id, household_id, role)`,
@@ -411,7 +411,7 @@ or by a hand-written migration.
       alone. Done when a DB test proves an admin-created household has the
       same default store and catalog as a self-created one, and that removing
       a member deletes no recipes.
-- [ ] **P7-04** RPCs for copying recipes: `admin_copy_recipe(recipe_id,
+- [x] **P7-04** RPCs for copying recipes: `admin_copy_recipe(recipe_id,
       target_household_id)` writing the recipe, its original version and its
       ingredients into the target the way `save_recipe_version` does, and
       `admin_promote_recipe(recipe_id)` / `admin_demote_recipe(recipe_id)`
@@ -421,14 +421,14 @@ or by a hand-written migration.
       is byte-identical afterwards, a promoted recipe is readable by an
       unrelated household through the existing "Basketful" filter, and the
       source household keeps its own copy.
-- [ ] **P7-05** `/admin` screen and the Settings row that reveals it, both
+- [x] **P7-05** `/admin` screen and the Settings row that reveals it, both
       gated on `platform_admins` in the client and enforced by the RPCs: the
       pending queue with approve / revoke / reject, household membership with
       the P7-03 actions, a recipe picker with copy and promote, and the audit
       log. Section 12's tokens, 48 px targets, no emoji, Lucide icons. Done
       when `AdminPage.test.tsx` covers the queue and one action of each kind,
       and a non-admin visiting `/admin` directly sees the not-found redirect.
-- [ ] **P7-06** System state panel on `/admin`: counts of households, members,
+- [x] **P7-06** System state panel on `/admin`: counts of households, members,
       recipes and imports this week, and when the keep-alive last ran (P0-11),
       via a one-row `system_heartbeat` table the keep-alive writes. The newest
       failed import and the P6-01 sign-out reports moved to spec 14's later

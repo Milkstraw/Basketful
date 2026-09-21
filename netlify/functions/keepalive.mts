@@ -20,6 +20,37 @@ export default async () => {
       headers: { apikey: key, authorization: `Bearer ${key}` },
       signal: AbortSignal.timeout(8000),
     });
+    // P7-06: the /admin panel's "when did this last run" line. Success path
+    // only - a failed check must leave the old timestamp alone, or a broken
+    // keep-alive would keep reporting itself healthy. Before logEvent, so one
+    // run still produces one log line.
+    if (res.ok) {
+      // A heartbeat that fails must not be reported as a check that failed:
+      // the project is awake either way, and the panel going stale is the
+      // correct failure direction because it reads there as a warning. So this
+      // catches its own error instead of falling into the catch below.
+      const beat = await fetch(`${url}/rest/v1/system_heartbeat`, {
+        method: 'POST',
+        headers: {
+          apikey: key,
+          authorization: `Bearer ${key}`,
+          'content-type': 'application/json',
+          prefer: 'resolution=merge-duplicates',
+        },
+        body: JSON.stringify({ name: 'keepalive', last_run_at: new Date().toISOString() }),
+        signal: AbortSignal.timeout(8000),
+      }).catch((error: unknown) => {
+        reportError(error, { event: 'keepalive', outcome: 'heartbeat_threw' });
+        return null;
+      });
+      if (beat && !beat.ok) {
+        reportError(new Error(`keepalive heartbeat: ${beat.status}`), {
+          event: 'keepalive',
+          outcome: 'heartbeat_failed',
+          status: beat.status,
+        });
+      }
+    }
     // One canonical line per invocation: the whole run reads as a single row.
     logEvent('keepalive', {
       outcome: res.ok ? 'ok' : 'failed',

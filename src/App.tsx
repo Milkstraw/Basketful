@@ -4,11 +4,13 @@ import { BrowserRouter, Navigate, Outlet, Route } from 'react-router';
 import { Toaster } from '@/components/ui/sonner';
 import { AuthGate } from '@/features/auth/AuthGate';
 import { AuthProvider } from '@/features/auth/AuthProvider';
+import { AdminPage } from '@/features/admin/AdminPage';
 import { NewRecipePage } from '@/features/recipes/NewRecipePage';
 import { CookModePage } from '@/features/recipes/CookModePage';
 import { EditRecipePage } from '@/features/recipes/EditRecipePage';
 import { ImportRecipePage } from '@/features/recipes/ImportRecipePage';
 import { LibraryPage } from '@/features/recipes/LibraryPage';
+import { AddRecipePage } from '@/features/recipes/AddRecipePage';
 import { RecipeDetailPage } from '@/features/recipes/RecipeDetailPage';
 import { AppShell } from './app/AppShell';
 import { DatabaseGate } from './app/DatabaseGate';
@@ -80,8 +82,14 @@ export function App() {
                       />
                       <Route path="/shop" element={<ShopRedirect />} />
                       <Route path="/settings" element={<SettingsPage />} />
+                      {/* Pushed page with a back button, not a fifth tab (spec 12,
+                          14). The page gates itself on platform_admins and
+                          redirects anyone else, and every action it offers is an
+                          RPC that refuses a non-admin anyway. */}
+                      <Route path="/admin" element={<AdminPage />} />
                     </Route>
-                    {/* Full screen, no nav pill (spec screen 9). */}
+                    {/* Full screen, no nav pill (spec screen 9; add-to-a-day is spec 4.5a). */}
+                    <Route path="/plan/:weekStart/add/:day" element={<AddRecipePage />} />
                     <Route path="/recipes/:id/cook" element={<CookModePage />} />
                   </Route>
                 </Route>

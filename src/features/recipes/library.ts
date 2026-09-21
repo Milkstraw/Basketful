@@ -35,6 +35,9 @@ export interface LibraryRecipe {
   title: string;
   tint: number;
   imagePath: string | null;
+  /** The version this user sees: what "add to a day" puts on the plan. */
+  versionId: string;
+  versionServings: number | null;
   edited: boolean;
   tags: LibraryTag[];
   ingredientNames: string[];
@@ -221,6 +224,7 @@ export interface LibraryRow {
   updated_at: string;
   versions: (VersionRef & {
     title: string;
+    servings: number | null;
     prep_minutes: number | null;
     cook_minutes: number | null;
     ingredients: { name: string }[];
@@ -242,6 +246,8 @@ export function toLibraryRecipe(
     title: version.title,
     tint: row.tint,
     imagePath: row.image_path,
+    versionId: version.id,
+    versionServings: version.servings,
     edited: row.versions.some((v) => v.kind === 'variant'),
     tags: row.tags.filter((t) => !t.is_suppressed).map((t) => t.tag),
     ingredientNames: version.ingredients.map((i) => i.name),

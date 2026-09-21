@@ -114,6 +114,7 @@ export function toRecipe(
     recipeCuisine: toList(node.recipeCuisine),
     recipeCategory: toList(node.recipeCategory),
     suitableForDiet: toList(node.suitableForDiet),
+    notes: null,
     snapshot: node,
   };
 }

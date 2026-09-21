@@ -49,6 +49,36 @@ export type Database = {
         };
         Relationships: [];
       };
+      admin_audit_log: {
+        Row: {
+          action: string;
+          actor_user_id: string;
+          created_at: string;
+          detail: Json;
+          id: string;
+          target_household_id: string | null;
+          target_user_id: string | null;
+        };
+        Insert: {
+          action: string;
+          actor_user_id: string;
+          created_at?: string;
+          detail?: Json;
+          id?: string;
+          target_household_id?: string | null;
+          target_user_id?: string | null;
+        };
+        Update: {
+          action?: string;
+          actor_user_id?: string;
+          created_at?: string;
+          detail?: Json;
+          id?: string;
+          target_household_id?: string | null;
+          target_user_id?: string | null;
+        };
+        Relationships: [];
+      };
       household_members: {
         Row: {
           created_at: string;
@@ -374,6 +404,21 @@ export type Database = {
           },
         ];
       };
+      platform_admins: {
+        Row: {
+          created_at: string;
+          user_id: string;
+        };
+        Insert: {
+          created_at?: string;
+          user_id: string;
+        };
+        Update: {
+          created_at?: string;
+          user_id?: string;
+        };
+        Relationships: [];
+      };
       recipe_ingredients: {
         Row: {
           created_at: string;
@@ -597,6 +642,7 @@ export type Database = {
           is_archived: boolean;
           is_favorite: boolean;
           last_cooked_at: string | null;
+          promoted_from_recipe_id: string | null;
           rating: string | null;
           search_text: unknown;
           source_domain: string | null;
@@ -618,6 +664,7 @@ export type Database = {
           is_archived?: boolean;
           is_favorite?: boolean;
           last_cooked_at?: string | null;
+          promoted_from_recipe_id?: string | null;
           rating?: string | null;
           search_text?: unknown;
           source_domain?: string | null;
@@ -639,6 +686,7 @@ export type Database = {
           is_archived?: boolean;
           is_favorite?: boolean;
           last_cooked_at?: string | null;
+          promoted_from_recipe_id?: string | null;
           rating?: string | null;
           search_text?: unknown;
           source_domain?: string | null;
@@ -653,6 +701,13 @@ export type Database = {
             columns: ['household_id'];
             isOneToOne: false;
             referencedRelation: 'households';
+            referencedColumns: ['id'];
+          },
+          {
+            foreignKeyName: 'recipes_promoted_from_recipe_id_fkey';
+            columns: ['promoted_from_recipe_id'];
+            isOneToOne: false;
+            referencedRelation: 'recipes';
             referencedColumns: ['id'];
           },
         ];
@@ -697,6 +752,24 @@ export type Database = {
             referencedColumns: ['id'];
           },
         ];
+      };
+      system_heartbeat: {
+        Row: {
+          detail: Json;
+          last_run_at: string;
+          name: string;
+        };
+        Insert: {
+          detail?: Json;
+          last_run_at: string;
+          name: string;
+        };
+        Update: {
+          detail?: Json;
+          last_run_at?: string;
+          name?: string;
+        };
+        Relationships: [];
       };
       tags: {
         Row: {
@@ -785,6 +858,63 @@ export type Database = {
         };
         Returns: string;
       };
+      admin_add_member: {
+        Args: { p_household_id: string; p_role: string; p_user_id: string };
+        Returns: undefined;
+      };
+      admin_approve_account: { Args: { p_user_id: string }; Returns: undefined };
+      admin_copy_recipe: {
+        Args: { p_recipe_id: string; p_target_household_id: string };
+        Returns: string;
+      };
+      admin_copy_version_into: {
+        Args: { p_target_household_id: string; p_version_id: string };
+        Returns: string;
+      };
+      admin_create_household_for: {
+        Args: { p_name: string; p_user_id: string };
+        Returns: string;
+      };
+      admin_demote_recipe: { Args: { p_recipe_id: string }; Returns: undefined };
+      admin_list_members: {
+        Args: never;
+        Returns: {
+          email: string;
+          household_id: string;
+          household_name: string;
+          role: string;
+          user_id: string;
+        }[];
+      };
+      admin_list_pending: {
+        Args: never;
+        Returns: {
+          created_at: string;
+          email: string;
+          user_id: string;
+        }[];
+      };
+      admin_log: {
+        Args: {
+          p_action: string;
+          p_detail: Json;
+          p_household: string;
+          p_user: string;
+        };
+        Returns: undefined;
+      };
+      admin_promote_recipe: { Args: { p_recipe_id: string }; Returns: string };
+      admin_reject_account: { Args: { p_user_id: string }; Returns: undefined };
+      admin_remove_member: {
+        Args: { p_household_id: string; p_user_id: string };
+        Returns: undefined;
+      };
+      admin_revoke_account: { Args: { p_user_id: string }; Returns: undefined };
+      admin_set_role: {
+        Args: { p_household_id: string; p_role: string; p_user_id: string };
+        Returns: undefined;
+      };
+      admin_system_state: { Args: never; Returns: Json };
       copy_last_week: {
         Args: { p_household_id: string; p_week_start: string };
         Returns: string;
@@ -808,6 +938,7 @@ export type Database = {
         Returns: Json;
       };
       is_household_member: { Args: { household_id: string }; Returns: boolean };
+      is_platform_admin: { Args: never; Returns: boolean };
       move_plan_recipe: {
         Args: {
           p_day: number;

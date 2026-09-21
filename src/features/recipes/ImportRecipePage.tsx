@@ -15,6 +15,7 @@ import { reportError } from '@/lib/report';
 import { normalizeSourceUrl, sourceDomain } from '@/lib/urls';
 import type { Json } from '@/types/database';
 import { useCreateRecipe, versionPayload, type ImportFields } from './api';
+import { saveErrorMessage } from './saveErrors';
 import { copyRecipeImage } from './images';
 import {
   findExistingRecipe,
@@ -203,11 +204,7 @@ export function ImportRecipePage() {
     } catch (error) {
       reportError(error, { action: reimport ? 'reimport recipe' : 'save imported recipe' });
       const duplicate = (error as { code?: string }).code === '23505';
-      toast.error(
-        duplicate
-          ? 'This link is already in your library.'
-          : 'Could not save the recipe. Try again.',
-      );
+      toast.error(duplicate ? 'This link is already in your library.' : saveErrorMessage(error));
       setSaving(false);
     }
   };
@@ -349,6 +346,7 @@ export function ImportRecipePage() {
                     cookMinutes: recipe.cookMinutes,
                     ingredientLines: recipe.ingredients,
                     instructions: recipe.instructions,
+                    notes: recipe.notes,
                   }}
                   structured={recipe}
                   householdId={household.data?.household_id}

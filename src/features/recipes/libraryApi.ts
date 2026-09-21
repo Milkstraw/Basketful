@@ -16,7 +16,7 @@ export function useLibrary() {
         supabase.from('recipes').select(
           `id, household_id, tint, image_path, is_favorite, is_archived, cooked_count, last_cooked_at,
            created_at, updated_at,
-           versions:recipe_versions(id, kind, scope, scope_user_id, title, prep_minutes,
+           versions:recipe_versions(id, kind, scope, scope_user_id, title, servings, prep_minutes,
              cook_minutes, ingredients:recipe_ingredients(name)),
            tags:recipe_tags(is_suppressed, tag:tags(family, slug, label))`,
         ),

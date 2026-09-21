@@ -252,6 +252,7 @@ Pie", "recipeIngredient": ["1 crust", "2 apples",],}
       recipeCuisine: ['Thai'],
       recipeCategory: ['Dinner'],
       suitableForDiet: ['https://schema.org/GlutenFreeDiet'],
+      notes: null,
       snapshot: node,
     });
   });

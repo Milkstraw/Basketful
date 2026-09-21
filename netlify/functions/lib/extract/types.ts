@@ -25,6 +25,8 @@ export interface ExtractedRecipe {
   recipeCuisine: string[];
   recipeCategory: string[];
   suitableForDiet: string[];
+  /** The recipe card's notes block as text (WP Recipe Maker only), else null. */
+  notes: string | null;
   /** The structured data as received, stored in recipes.import_snapshot. */
   snapshot: unknown;
 }

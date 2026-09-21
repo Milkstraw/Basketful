@@ -154,10 +154,10 @@ test('toggling a day off sends the day; a passed day asks how it was', () => {
   ).toBeNull();
 });
 
-test('a day "+" opens the library in picker mode for that day', () => {
+test('a day "+" opens the add screen for that day', () => {
   renderAt('/plan/2026-09-13');
   fireEvent.click(screen.getByRole('button', { name: 'Add a recipe to THU 17' }));
-  expect(screen.getAllByTestId('where').at(-1)!.textContent).toBe('/recipes?pick=2026-09-13&day=4');
+  expect(screen.getAllByTestId('where').at(-1)!.textContent).toBe('/plan/2026-09-13/add/4');
 });
 
 test('an empty week offers Copy last week', () => {

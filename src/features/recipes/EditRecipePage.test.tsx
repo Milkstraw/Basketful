@@ -160,7 +160,7 @@ test('own manual original: prefilled, both buttons, Update original guards on it
   expect(screen.getByRole('button', { name: 'Grill' }).getAttribute('aria-pressed')).toBe('false');
 
   fireEvent.change(screen.getByLabelText('Title'), { target: { value: 'Grilled Chicken Tacos' } });
-  fireEvent.click(screen.getByRole('button', { name: 'Update original' }));
+  fireEvent.click(screen.getAllByRole('button', { name: 'Update original' }).at(-1)!);
 
   expect(lastSave()).toMatchObject({
     kind: 'original',
@@ -202,7 +202,7 @@ test('a metric reader editing a saved recipe keeps the amounts as saved', () => 
   expect((screen.getByLabelText('Name for 500 g / 1 lb beef') as HTMLInputElement).value).toBe(
     'ground beef',
   );
-  fireEvent.click(screen.getByRole('button', { name: 'Update original' }));
+  fireEvent.click(screen.getAllByRole('button', { name: 'Update original' }).at(-1)!);
   expect(lastSave().values.ingredients[0]).toMatchObject({
     quantity: 1,
     unit: 'lb',
@@ -213,7 +213,7 @@ test('a metric reader editing a saved recipe keeps the amounts as saved', () => 
 test('Save as our version from an original with no variant yet', () => {
   state.recipe = recipe([version({})]);
   renderPage();
-  fireEvent.click(screen.getByRole('button', { name: 'Save as our version' }));
+  fireEvent.click(screen.getAllByRole('button', { name: 'Save as our version' }).at(-1)!);
   expect(lastSave()).toMatchObject({
     kind: 'variant',
     from: { id: 'v-original' },
@@ -271,11 +271,11 @@ test('success returns to the detail page; a stale save explains itself', async (
     onError(Object.assign(new Error('someone else saved first'), { code: 'BF409' })),
   );
   vi.spyOn(console, 'error').mockImplementation(() => {});
-  fireEvent.click(screen.getByRole('button', { name: 'Update original' }));
+  fireEvent.click(screen.getAllByRole('button', { name: 'Update original' }).at(-1)!);
   expect(screen.queryByRole('heading', { name: 'Detail' })).toBeNull();
 
   save.mockImplementationOnce((_args, { onSuccess }) => onSuccess());
-  fireEvent.click(screen.getByRole('button', { name: 'Update original' }));
+  fireEvent.click(screen.getAllByRole('button', { name: 'Update original' }).at(-1)!);
   await waitFor(() => expect(screen.getByRole('heading', { name: 'Detail' })).toBeTruthy());
 });
 
@@ -300,7 +300,7 @@ test('a new Other tag is created in the household, turned on, and saved as a use
   expect(save).not.toHaveBeenCalled();
   await waitFor(() => expect((input as HTMLInputElement).value).toBe(''));
 
-  fireEvent.click(screen.getByRole('button', { name: 'Update original' }));
+  fireEvent.click(screen.getAllByRole('button', { name: 'Update original' }).at(-1)!);
   expect(lastSave().tags).toContainEqual({
     tag_id: 't-date',
     source: 'user',
@@ -318,4 +318,18 @@ test('typing a tag that already exists selects it instead of making a copy', asy
     expect(screen.getByRole('button', { name: 'Grill' }).getAttribute('aria-pressed')).toBe('true'),
   );
   expect(createTag).not.toHaveBeenCalled();
+});
+
+test('the top bar and the bottom row run the same action per button', () => {
+  state.recipe = recipe([version({})]);
+  renderPage();
+  const updates = screen.getAllByRole('button', { name: 'Update original' });
+  const ours = screen.getAllByRole('button', { name: 'Save as our version' });
+  // The primary is on top and again in the bottom row; the second action is bottom only.
+  expect(updates).toHaveLength(2);
+  expect(ours).toHaveLength(1);
+  fireEvent.click(updates[0]!);
+  expect(lastSave().kind).toBe('original');
+  fireEvent.click(ours[0]!);
+  expect(lastSave().kind).toBe('variant');
 });

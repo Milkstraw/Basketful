@@ -6,7 +6,7 @@ export function cleanText(value: unknown): string {
   if (typeof value !== 'string' && typeof value !== 'number') return '';
   const html = String(value).replace(/<br\s*\/?>/gi, '\n');
   // Wrapping in a div makes cheerio treat bare text and entities as HTML.
-  const text = /[<&]/.test(html) ? load(`<div>${html}</div>`)('div').text() : html;
+  const text = /[<&]/.test(html) ? load(`<div>${html}</div>`).root().text() : html;
   return text
     .split('\n')
     .map((line) => line.replace(/\s+/g, ' ').trim())
