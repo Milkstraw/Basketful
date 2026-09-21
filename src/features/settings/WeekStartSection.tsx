@@ -18,17 +18,25 @@ export function WeekStartSection() {
   const queryClient = useQueryClient();
   const current = defaults.data?.weekStartDow;
   const save = useMutation({
+    // An RPC, not an upsert: the household's plans are keyed by the week start
+    // date they were made under, so changing the day without moving them shows
+    // an empty week and leaves the plan stranded on the old grid. The function
+    // saves the setting and slides the plans across in one transaction.
+    // Spec: docs/specs/FIX-week-start-dow-shifts-plans.md.
     mutationFn: async (dow: number) => {
-      const { error } = await supabase
-        .from('user_settings')
-        .upsert({ user_id: session!.user.id, week_start_dow: dow }, { onConflict: 'user_id' });
+      const { error } = await supabase.rpc('set_week_start_dow', { p_dow: dow });
       if (error) throw error;
     },
     onError: (error) => {
       reportError(error, { action: 'set week start' });
       toast.error('Could not change the week start. Try again.');
     },
-    onSettled: () => queryClient.invalidateQueries({ queryKey: ['plan-defaults'] }),
+    // 'plans' as well as the defaults: their week_start has just moved, so
+    // every cached plan query is keyed to a date that no longer holds it.
+    onSettled: async () => {
+      await queryClient.invalidateQueries({ queryKey: ['plan-defaults'] });
+      await queryClient.invalidateQueries({ queryKey: ['plans'] });
+    },
   });
   const shown = save.isPending ? save.variables : current;
 

@@ -989,6 +989,7 @@ export type Database = {
         };
         Returns: string;
       };
+      set_week_start_dow: { Args: { p_dow: number }; Returns: number };
       storage_path_household: { Args: { name: string }; Returns: string };
       swap_plan_recipes: {
         Args: { p_a: string; p_b: string };
