@@ -340,7 +340,7 @@ comes first and decides how much of the rest is needed:
    home-screen app has its own container and is not subject to the
    7-day script-writable cap that applies to Safari browsing.
 
-- [ ] **P6-00 (owner)** Confirm the Supabase auth settings are not
+- [x] **P6-00 (owner)** Confirm the Supabase auth settings are not
       expiring sessions on their own: no inactivity timeout, no session
       time-box, and note the refresh-token rotation and reuse-interval
       values. Rotation plus a webview iOS froze mid-refresh is the
@@ -349,6 +349,25 @@ comes first and decides how much of the rest is needed:
       are fine, P6-02 and P6-03 attack that race directly, and P6-01 will
       say whether it is happening. Done when the four values are written
       into this task.
+
+      **Read in the Supabase dashboard on 2026-09-21, unchanged since:**
+
+      | Setting                      | Value    |
+      | ---------------------------- | -------- |
+      | Inactivity timeout           | none     |
+      | Session time-box             | none     |
+      | Refresh-token rotation       | on       |
+      | Refresh-token reuse interval | 10 s     |
+
+      Nothing is expiring sessions on its own, so neither of the first two
+      explains a sign-out. The last two are Supabase's defaults and are the
+      pairing this task exists to find: with rotation on, an iOS webview
+      frozen mid-refresh can consume a refresh token and never receive the
+      replacement, and a 10 s reuse interval is a narrow window in which to
+      retry. That makes P6-02 (a failed refresh is not a sign-out) and P6-03
+      (refresh on resume) load-bearing rather than precautionary. Changed
+      nothing, as the task says; raising the reuse interval stays available
+      if P6-01's reports show the race actually happening.
 - [x] **P6-01** Report unexpected sign-outs. `onAuthStateChange`
       (`src/features/auth/AuthProvider.tsx`) ignores the event name
       today; use it, and distinguish a `SIGNED_OUT` that followed our own

@@ -6,7 +6,7 @@
 | **Spec**          | `PLAN.md` §5, §6, §12 (offline state)                |
 | **Depends on**    | P0-11's code is written (`netlify/functions/keepalive.mts`); only the **owner's log check** is outstanding. See "Prerequisites". |
 | **Blocks**        | `P7-05-06-admin-screen.md` — §14's system-state panel wants the P6-01 reports once they exist. Not a hard block. |
-| **Status**        | Done (P6-01…P6-05); P6-00 is an owner task           |
+| **Status**        | Done. P6-00 recorded 2026-09-21 (see `docs/TASKS.md`) |
 
 ## Context
 
