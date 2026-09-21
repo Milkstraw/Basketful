@@ -5,6 +5,8 @@ import { App } from './App';
 import { AppShell } from './app/AppShell';
 
 test('signed out, the app shows only the Google sign-in', async () => {
+  // `/` is the public home page (spec 15); the gate is on every app route.
+  window.history.pushState({}, '', '/recipes');
   render(<App />);
   expect(await screen.findByRole('button', { name: 'Continue with Google' })).toBeTruthy();
   expect(screen.queryByRole('navigation')).toBeNull();

@@ -474,7 +474,7 @@ that its "request access" copy describes the queue P7-02 drains.
       the demo household at phone width: library, import preview, plan, list,
       shopping mode. Run on demand, not in CI. Done when `npm run shots`
       regenerates all five against the local stack.
-- [ ] **P8-04** The page itself at `/`, outside `AuthGate`, with the four
+- [x] **P8-04** The page itself at `/`, outside `AuthGate`, with the four
       content blocks of section 15 and "request access" as the call to action;
       signed-in visitors redirect to `/recipes`; screenshots lazy-loaded;
       network-first so a redesign is not stuck behind the cached shell. Done

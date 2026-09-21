@@ -90,7 +90,7 @@ test('capture the home page screenshots', async ({ page, baseURL }) => {
   // A fixed clock, so "today" and the week strip read the same on every run.
   await page.clock.setFixedTime(new Date(`${WEEK}T10:00:00`));
 
-  await page.goto('/');
+  await page.goto('/recipes');
   await page.getByLabel('Email').fill(DEMO_EMAIL);
   await page.getByLabel('Password').fill(DEMO_PASSWORD);
   await page.getByRole('button', { name: 'Sign in', exact: true }).click();
