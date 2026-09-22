@@ -66,5 +66,9 @@ Outside the chains: [FIX — the test clock](FIX-test-clock.md) pins `Date` for
 the whole suite. It landed on `P5-P8`; a chain branched before it needs
 `git merge P5-P8` or its CI stays red.
 
+[P9-01 — one week start for the household](P9-01-household-week-start.md) is
+written and **not built**: `week_start_dow` is per user while plans are per
+household, so two members can hold different grids over one plan.
+
 P7-07 is written but **deliberately deferred** — pick it up when a sign-up is
 actually missed, not before.
