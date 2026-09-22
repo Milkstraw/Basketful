@@ -66,5 +66,11 @@ Outside the chains: [FIX — the test clock](FIX-test-clock.md) pins `Date` for
 the whole suite. It landed on `P5-P8`; a chain branched before it needs
 `git merge P5-P8` or its CI stays red.
 
+Also outside the chains:
+[FIX — a redirect cancels the exit](FIX-redirect-cancels-page-transition.md).
+`/plan` and `/shop` are redirect-only routes, and a `REPLACE` used to cancel
+the screen already leaving, so every hop onto Plan or Shop lost its swipe once
+the week was cached. One branch in `PageTransition.tsx`.
+
 P7-07 is written but **deliberately deferred** — pick it up when a sign-up is
 actually missed, not before.
