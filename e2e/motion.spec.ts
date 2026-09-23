@@ -77,3 +77,65 @@ test('tabs tapped in quick succession land on the last one, settled', async ({ p
   await expect(page.locator('[data-motion-item]').first()).toBeAttached();
   await expectSettled(page);
 });
+
+/**
+ * Starts recording whether the stage ever enters the exit phase. The hold
+ * lasts about 350 ms, too short to catch by polling, so an observer installed
+ * before the click keeps the answer until the test reads it.
+ */
+async function watchForExit(page: Page) {
+  await page.evaluate(() => {
+    const w = window as Window & { __sawExit?: boolean };
+    w.__sawExit = false;
+    const check = () => {
+      if (document.querySelector('[data-page-phase="out"]')) w.__sawExit = true;
+    };
+    new MutationObserver(check).observe(document.body, {
+      attributes: true,
+      attributeFilter: ['data-page-phase'],
+      childList: true,
+      subtree: true,
+    });
+  });
+}
+
+const sawExit = (page: Page) =>
+  page.evaluate(() => (window as Window & { __sawExit?: boolean }).__sawExit === true);
+
+// docs/specs/FIX-redirect-cancels-page-transition.md. /plan is a redirect. With
+// the week cached it replaces in the same tick the tab lands, which used to
+// cancel the screen leaving: the first Plan tap after sign-in swiped and every
+// one after it only rose.
+test('Plan swipes on a warm cache, not only the first time', async ({ page }) => {
+  await signIn(page);
+
+  await page.getByRole('link', { name: 'Plan' }).click();
+  await expect(page).toHaveURL(/\/plan\//);
+  await expectSettled(page);
+  await page.getByRole('link', { name: 'Recipes' }).click();
+  await expect(page).toHaveURL(/\/recipes$/);
+  await expectSettled(page);
+
+  await watchForExit(page);
+  await page.getByRole('link', { name: 'Plan' }).click();
+  await expect(page).toHaveURL(/\/plan\//);
+  await expectSettled(page);
+  expect(await sawExit(page)).toBe(true);
+});
+
+// The pill links to /plan, not to the week on screen, so a second tap on Plan
+// is a new path that redirects straight back. It lands like any same-tab tap.
+test('a second tap on Plan, already on Plan, does not swipe', async ({ page }) => {
+  await signIn(page);
+
+  await page.getByRole('link', { name: 'Plan' }).click();
+  await expect(page).toHaveURL(/\/plan\//);
+  await expectSettled(page);
+  const week = page.url();
+
+  await watchForExit(page);
+  await page.getByRole('link', { name: 'Plan' }).click();
+  await expect(page).toHaveURL(week);
+  await expectSettled(page);
+  expect(await sawExit(page)).toBe(false);
+});

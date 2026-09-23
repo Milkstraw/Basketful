@@ -240,9 +240,9 @@ function StoreTab() {
   return <TabScreen name="Shop" />;
 }
 
-function redirectingApp() {
+function redirectingApp(entry = '/recipes') {
   return render(
-    <MemoryRouter initialEntries={['/recipes']}>
+    <MemoryRouter initialEntries={[entry]}>
       <PageTransitions>
         <Route path="/recipes" element={<TabScreen name="Recipes" />} />
         <Route path="/plan" element={<Redirect to="/plan/2026-09-21" />} />
@@ -290,19 +290,84 @@ test('a page writing its own query string does not cut the exit short', async ()
   }
 });
 
+/**
+ * The cold-cache redirect: a skeleton while the week loads, then the replace.
+ * It is not mounted while the old screen is held, so its timer only runs once
+ * the hold has committed and the replace always lands after it.
+ */
+function SlowRedirect({ to }: { to: string }) {
+  const navigate = useNavigate();
+  useEffect(() => {
+    const timer = setTimeout(() => void navigate(to, { replace: true }), 1000);
+    return () => clearTimeout(timer);
+  }, [to, navigate]);
+  return (
+    <TransitionStage>
+      <h1>Loading</h1>
+    </TransitionStage>
+  );
+}
+
 test('a redirect landing after the hold has expired holds nothing', async () => {
   const restore = enableMotion();
   try {
-    // The cold-cache path: the redirect route shows its skeleton while the
-    // week loads, so the replace arrives long after the screen has committed.
-    redirectingApp();
+    render(
+      <MemoryRouter initialEntries={['/recipes']}>
+        <PageTransitions>
+          <Route path="/recipes" element={<TabScreen name="Recipes" />} />
+          <Route path="/plan" element={<SlowRedirect to="/plan/2026-09-21" />} />
+          <Route path="/plan/:weekStart" element={<TabScreen name="Plan" />} />
+        </PageTransitions>
+      </MemoryRouter>,
+    );
     await act(async () => screen.getByRole('button', { name: 'To plan' }).click());
+    expect(stage().dataset.pagePhase).toBe('out');
     await act(async () => void vi.advanceTimersByTime(exitDuration(4)));
-    expect(screen.getByRole('heading').textContent).toBe('Plan');
+    expect(screen.getByRole('heading').textContent).toBe('Loading');
+    expect(stage().dataset.pagePhase).toBe('in');
 
-    await act(async () => void vi.advanceTimersByTime(2000));
+    // The replace lands with no time left on the hold: the skeleton is not
+    // held on its way out, the destination simply enters.
+    await act(async () => void vi.advanceTimersByTime(1000));
+    expect(screen.getByRole('heading').textContent).toBe('Plan');
+    expect(stage().dataset.pagePhase).toBe('in');
+  } finally {
+    restore();
+  }
+});
+
+// The pill links to /plan and /shop, never to the path on screen, so a second
+// tap on the live Plan or Shop tab is a push to a new path. The redirect then
+// replaces straight back to the screen that would be leaving, and that has to
+// commit like any other same-tab tap rather than sweep the screen off and
+// bring it back as itself.
+test('a second tap on the Plan tab, already on Plan, does not swipe', async () => {
+  const restore = enableMotion();
+  try {
+    redirectingApp('/plan/2026-09-21');
+    await act(async () => screen.getByRole('button', { name: 'To plan' }).click());
     expect(stage().dataset.pagePhase).toBe('in');
     expect(screen.getByRole('heading').textContent).toBe('Plan');
+
+    await act(async () => void vi.advanceTimersByTime(exitDuration(4)));
+    expect(stage().dataset.pagePhase).toBe('in');
+    expect(screen.getByRole('heading').textContent).toBe('Plan');
+  } finally {
+    restore();
+  }
+});
+
+test('a second tap on the Shop tab, already on Shop, does not swipe', async () => {
+  const restore = enableMotion();
+  try {
+    redirectingApp('/plan/2026-09-21/shop');
+    await act(async () => screen.getByRole('button', { name: 'To shop' }).click());
+    expect(stage().dataset.pagePhase).toBe('in');
+    expect(screen.getByRole('heading').textContent).toBe('Shop');
+
+    await act(async () => void vi.advanceTimersByTime(exitDuration(4)));
+    expect(stage().dataset.pagePhase).toBe('in');
+    expect(screen.getByRole('heading').textContent).toBe('Shop');
   } finally {
     restore();
   }

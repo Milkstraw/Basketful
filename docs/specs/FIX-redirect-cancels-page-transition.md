@@ -27,9 +27,9 @@ box ticked. A review against the code found:
   after the commit. There is no second redirect mid-hold.
 - **The e2e run only covers the cold path**, which always worked.
 
-The criteria, edge cases and notes below are the corrected version. Criteria
-the first version ticked without a test that could fail are unticked until
-one exists.
+The criteria, edge cases and notes below are the corrected version, and the
+follow-up commit adds the fix and tests for them. The e2e runs in
+`e2e/motion.spec.ts` need the local stack and have not been run in CI yet.
 
 ## Context
 
@@ -131,12 +131,12 @@ one exists.
       `/shop` → `/plan/:weekStart/shop` redirect does not cut the hold short,
       and the shopping page's own `?store=` rewrite, which arrives after the
       commit, does not replay an exit.
-- [ ] Given a redirect that arrives after the hold has expired (the cold-cache
+- [x] Given a redirect that arrives after the hold has expired (the cold-cache
       path: the route shows its skeleton, then replaces), When it lands, Then
       nothing is held — the phase stays `in` throughout and the destination
       enters. The test fixture must redirect **after** the hold, not in the
       same tick.
-- [ ] Given Plan is on screen at `/plan/:weekStart`, When Plan is tapped
+- [x] Given Plan is on screen at `/plan/:weekStart`, When Plan is tapped
       again, Then no exit runs — the phase stays `in` and the heading never
       changes. The same for Shop on `/plan/:weekStart/shop`.
 - [x] Given a screen is leaving, When a link to the exact path already on
