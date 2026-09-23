@@ -70,7 +70,8 @@ Also outside the chains:
 [FIX — a redirect cancels the exit](FIX-redirect-cancels-page-transition.md).
 `/plan` and `/shop` are redirect-only routes, and a `REPLACE` used to cancel
 the screen already leaving, so every hop onto Plan or Shop lost its swipe once
-the week was cached. One branch in `PageTransition.tsx`.
+the week was cached. Revised after review: a redirect that lands back on the
+screen being held (a re-tap on Plan or Shop) commits instead of swiping.
 
 P7-07 is written but **deliberately deferred** — pick it up when a sign-up is
 actually missed, not before.
