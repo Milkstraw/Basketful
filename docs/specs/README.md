@@ -66,5 +66,8 @@ Outside the chains: [FIX — the test clock](FIX-test-clock.md) pins `Date` for
 the whole suite. It landed on `P5-P8`; a chain branched before it needs
 `git merge P5-P8` or its CI stays red.
 
+[FIX — detail action row overflow](FIX-detail-action-row-overflow.md) puts
+Cook mode and Edit back on screen at the foot of the recipe detail page.
+
 P7-07 is written but **deliberately deferred** — pick it up when a sign-up is
 actually missed, not before.
