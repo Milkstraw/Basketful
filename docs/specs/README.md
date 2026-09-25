@@ -70,5 +70,9 @@ the whole suite. It landed on `P5-P8`; a chain branched before it needs
 written and **not built**: `week_start_dow` is per user while plans are per
 household, so two members can hold different grids over one plan.
 
+[REL-01…05 — version and release notes](REL-01-05-release-notes.md) (migration
+0031): the version in Settings, a "What's new" card after each release, and a
+banner when a newer build is waiting.
+
 P7-07 is written but **deliberately deferred** — pick it up when a sign-up is
 actually missed, not before.
