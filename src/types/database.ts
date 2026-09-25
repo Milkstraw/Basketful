@@ -816,6 +816,7 @@ export type Database = {
         Row: {
           created_at: string;
           edit_scope: string;
+          last_seen_version: string | null;
           unit_system: string;
           updated_at: string;
           user_id: string;
@@ -824,6 +825,7 @@ export type Database = {
         Insert: {
           created_at?: string;
           edit_scope?: string;
+          last_seen_version?: string | null;
           unit_system?: string;
           updated_at?: string;
           user_id: string;
@@ -832,6 +834,7 @@ export type Database = {
         Update: {
           created_at?: string;
           edit_scope?: string;
+          last_seen_version?: string | null;
           unit_system?: string;
           updated_at?: string;
           user_id?: string;

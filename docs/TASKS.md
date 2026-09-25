@@ -522,7 +522,7 @@ Spec `docs/specs/REL-01-05-release-notes.md`. Phase 8 is 1.0.0.
       `src/lib/releases.ts` decides what is unseen. Done when
       `releases.test.ts` and `notes.test.ts` pass, including the check that
       the newest released entry matches `package.json`.
-- [ ] **REL-02** Migration 0031: `user_settings.last_seen_version`. Done when
+- [x] **REL-02** Migration 0031: `user_settings.last_seen_version`. Done when
       `supabase test db` passes `0031_last_seen_version.test.sql` and
       `database.ts` is regenerated.
 - [ ] **REL-03** The "What's new" sheet after sign-in and the Settings row
