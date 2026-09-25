@@ -525,7 +525,7 @@ Spec `docs/specs/REL-01-05-release-notes.md`. Phase 8 is 1.0.0.
 - [x] **REL-02** Migration 0031: `user_settings.last_seen_version`. Done when
       `supabase test db` passes `0031_last_seen_version.test.sql` and
       `database.ts` is regenerated.
-- [ ] **REL-03** The "What's new" sheet after sign-in and the Settings row
+- [x] **REL-03** The "What's new" sheet after sign-in and the Settings row
       with the version. Done when `WhatsNewGate.test.tsx` covers the unseen,
       new-user, stale-device and failed-write cases and
       `WhatsNewSection.test.tsx` opens the history.

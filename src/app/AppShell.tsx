@@ -8,6 +8,7 @@ import { Link, Outlet, useNavigate } from 'react-router';
 import { Button } from '@/components/ui/button';
 import { BasketMark } from '@/components/LogoMark';
 import { OfflineBanner } from '@/components/OfflineBanner';
+import { WhatsNewGate } from '@/features/releases/WhatsNewGate';
 import { TransitionStage, useCurrentPathname } from './PageTransition';
 import { TAB_PATHS, tabPath, type TabPath } from './motion';
 
@@ -72,6 +73,7 @@ export function AppShell() {
         </main>
       </div>
       <NavPill />
+      <WhatsNewGate />
     </>
   );
 }

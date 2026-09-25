@@ -12,6 +12,7 @@ import { StoresSection } from '@/features/settings/StoresSection';
 import { ThemeSection } from '@/features/settings/ThemeSection';
 import { UnitsSection } from '@/features/settings/UnitsSection';
 import { WeekStartSection } from '@/features/settings/WeekStartSection';
+import { WhatsNewSection } from '@/features/releases/WhatsNewSection';
 import { TopBar } from './AppShell';
 
 function SignOutSection() {
@@ -49,6 +50,7 @@ export function SettingsPage() {
         <CatalogSection />
         <ExportSection />
         <InstallSection />
+        <WhatsNewSection />
         <AdminSection />
         <SignOutSection />
       </div>
