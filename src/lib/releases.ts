@@ -64,3 +64,16 @@ export function shouldRecordSeen(current: string, lastSeen: string | null): bool
   const seen = parseVersion(lastSeen);
   return !seen || compareVersions(running, seen) > 0;
 }
+
+/**
+ * REL-04: whether `/version.json` names a different build from the one
+ * running. Anything that is not the file we emit - an error page, a dev
+ * server's HTML, a half-written deploy - reads as "no", as does a running
+ * build of `dev`, which has no file to compare against.
+ */
+export function isDifferentBuild(running: string, versionFile: unknown): boolean {
+  if (!running || running === 'dev') return false;
+  if (typeof versionFile !== 'object' || versionFile === null) return false;
+  const build = (versionFile as { build?: unknown }).build;
+  return typeof build === 'string' && build !== '' && build !== 'dev' && build !== running;
+}

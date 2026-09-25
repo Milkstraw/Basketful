@@ -1,6 +1,7 @@
 import { describe, expect, test } from 'vitest';
 import {
   compareVersions,
+  isDifferentBuild,
   parseVersion,
   releasedNotes,
   shouldRecordSeen,
@@ -111,5 +112,27 @@ describe('shouldRecordSeen', () => {
 
   test('never records a build with no version', () => {
     expect(shouldRecordSeen('dev', null)).toBe(false);
+  });
+});
+
+describe('isDifferentBuild', () => {
+  test('a different build is waiting', () => {
+    expect(isDifferentBuild('abc', { version: '1.0.0', build: 'def' })).toBe(true);
+  });
+
+  test('the same build is not', () => {
+    expect(isDifferentBuild('abc', { version: '1.0.0', build: 'abc' })).toBe(false);
+  });
+
+  test.each([null, undefined, 'abc', 42, {}, { build: 7 }, { build: '' }, { build: 'dev' }])(
+    'a file that is not ours (%o) is not',
+    (file) => {
+      expect(isDifferentBuild('abc', file)).toBe(false);
+    },
+  );
+
+  test('a dev build never looks', () => {
+    expect(isDifferentBuild('dev', { build: 'def' })).toBe(false);
+    expect(isDifferentBuild('', { build: 'def' })).toBe(false);
   });
 });

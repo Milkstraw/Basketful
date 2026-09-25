@@ -529,7 +529,7 @@ Spec `docs/specs/REL-01-05-release-notes.md`. Phase 8 is 1.0.0.
       with the version. Done when `WhatsNewGate.test.tsx` covers the unseen,
       new-user, stale-device and failed-write cases and
       `WhatsNewSection.test.tsx` opens the history.
-- [ ] **REL-04** The "update ready" banner from `/version.json`, which
+- [x] **REL-04** The "update ready" banner from `/version.json`, which
       `sw.js` never caches. Done when `useUpdateAvailable.test.ts` covers a new
       build, the same build, `dev`, and a failed fetch, and
       `serviceWorker.test.ts` covers the exclusion.

@@ -8,6 +8,7 @@ import { Link, Outlet, useNavigate } from 'react-router';
 import { Button } from '@/components/ui/button';
 import { BasketMark } from '@/components/LogoMark';
 import { OfflineBanner } from '@/components/OfflineBanner';
+import { UpdateBanner } from '@/features/releases/UpdateBanner';
 import { WhatsNewGate } from '@/features/releases/WhatsNewGate';
 import { TransitionStage, useCurrentPathname } from './PageTransition';
 import { TAB_PATHS, tabPath, type TabPath } from './motion';
@@ -67,6 +68,7 @@ export function AppShell() {
       <div className="md:pl-[104px]">
         <main className="mx-auto max-w-[720px] px-6 pt-4 pb-[calc(112px+env(safe-area-inset-bottom))] md:px-8 md:pb-8">
           <OfflineBanner />
+          <UpdateBanner />
           <TransitionStage>
             <Outlet />
           </TransitionStage>
