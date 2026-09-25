@@ -58,6 +58,24 @@ guards pushes only, so pass `--base P5-P8` to `gh pr create` yourself.
 All three must pass. If a Playwright smoke test exists for the area you
 touched, run it against `npm run dev` too.
 
+## Release notes
+
+Users see the version from `package.json` in Settings, and a "What's new"
+card after each release (spec `docs/specs/REL-01-05-release-notes.md`). The
+notes live in `src/features/releases/notes.ts`.
+
+- A change a user would notice adds one line to the `next` entry at the top
+  (create it as `{ version: 'next', date: '', new: [], fixed: [] }` if it is
+  not there). Put it under `new` or `fixed`. Refactors, tests, admin-only and
+  owner-only changes get no line.
+- Write it for the household, not the codebase: "The shopping list no longer
+  loses items offline." Not task ids, not function names. One sentence, ending
+  in a full stop, no emoji.
+- A release to `main` renames `next` to the new version, dates it, and bumps
+  `package.json` (a feature bumps the minor number, a fix-only release bumps
+  the patch number) in the same commit. `notes.test.ts` fails if the two
+  disagree.
+
 ## Commit style
 
 One task per commit where practical. Subject line under 70 characters,

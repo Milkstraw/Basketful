@@ -12,7 +12,19 @@ export const RELEASE_NOTES: Release[] = [
   {
     version: '1.0.0',
     date: '2026-09-25',
-    new: ['See what changed each time Basketful updates. It is in Settings too.'],
-    fixed: [],
+    new: [
+      'Adding a recipe to a day opens its own screen: search, filter, and tap a recipe to add it, with Undo.',
+      'Imported recipes keep the notes from the recipe card.',
+      'The save button sits at the top of the recipe form, so an import that needs no changes saves in one tap.',
+      'Settings shows which version you are on and what changed in each update.',
+      'When a new version is ready, a banner offers to reload.',
+    ],
+    fixed: [
+      'Plan and Shop open on this week instead of jumping ahead to next week.',
+      'Changing the day your week starts no longer leaves an empty plan. Your recipes move with it.',
+      'A recipe that will not save says why and points to the field.',
+      'A weak signal no longer signs you out, and signing back in returns you to where you were.',
+      'The shopping list notices when it stops syncing with the other phone and catches up on its own.',
+    ],
   },
 ];

@@ -533,7 +533,7 @@ Spec `docs/specs/REL-01-05-release-notes.md`. Phase 8 is 1.0.0.
       `sw.js` never caches. Done when `useUpdateAvailable.test.ts` covers a new
       build, the same build, `dev`, and a failed fetch, and
       `serviceWorker.test.ts` covers the exclusion.
-- [ ] **REL-05** `CLAUDE.md` rule for writing notes, and 1.0.0's notes. Done
+- [x] **REL-05** `CLAUDE.md` rule for writing notes, and 1.0.0's notes. Done
       when the rule is in `CLAUDE.md` and the notes list what a user would
       notice from phases 5-8.
 

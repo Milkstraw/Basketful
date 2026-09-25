@@ -73,13 +73,14 @@ export function WhatsNewSheet({
 }) {
   return (
     <Sheet open onOpenChange={(open) => !open && onClose()}>
-      <SheetContent className="max-h-[90dvh] overflow-y-auto">
+      <SheetContent className="max-h-[90dvh] overflow-y-auto pb-0 data-[side=bottom]:pb-0">
         <SheetHeader className="p-0">
           <SheetTitle>What&rsquo;s new</SheetTitle>
           <SheetDescription>{description}</SheetDescription>
         </SheetHeader>
         <ReleaseList releases={releases} />
-        <SheetFooter className="p-0">
+        {/* Stuck to the bottom so a long release never hides the way out. */}
+        <SheetFooter className="sticky bottom-0 -mx-6 bg-surface px-6 pt-3 pb-[max(24px,env(safe-area-inset-bottom))]">
           <Button onClick={onClose}>Got it</Button>
         </SheetFooter>
       </SheetContent>
