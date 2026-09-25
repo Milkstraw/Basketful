@@ -517,7 +517,7 @@ that its "request access" copy describes the queue P7-02 drains.
 
 Spec `docs/specs/REL-01-05-release-notes.md`. Phase 8 is 1.0.0.
 
-- [ ] **REL-01** `package.json` goes to `1.0.0`, `VITE_APP_VERSION` comes
+- [x] **REL-01** `package.json` goes to `1.0.0`, `VITE_APP_VERSION` comes
       from it, `src/features/releases/notes.ts` holds the notes, and
       `src/lib/releases.ts` decides what is unseen. Done when
       `releases.test.ts` and `notes.test.ts` pass, including the check that
