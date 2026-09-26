@@ -347,3 +347,42 @@ salt and pepper to taste`;
     ]);
   });
 });
+
+// Mealime and other scaling sites: an amount that fits no one unit is a sum.
+describe('compound amounts', () => {
+  const amount = (line: string) => {
+    const [row] = parseIngredientLine(line);
+    return [row!.quantity, row!.unit, row!.name];
+  };
+
+  test("the second amount is added in the first amount's unit", () => {
+    expect(amount('¼ cup + 2 tbsp almond flour')).toEqual([0.375, 'cup', 'almond flour']);
+    expect(amount('1/4 cup + 2 tbsp almond flour')).toEqual([0.375, 'cup', 'almond flour']);
+    expect(amount('2 tbsp + 2 tsp low sodium soy sauce')).toEqual([
+      2.667,
+      'tbsp',
+      'low sodium soy sauce',
+    ]);
+    expect(amount('1 cup plus 2 tablespoons flour')).toEqual([1.125, 'cup', 'flour']);
+    expect(amount('1 lb + 4 oz ground beef')).toEqual([1.25, 'lb', 'ground beef']);
+    expect(amount('100 ml + 1 tbsp milk')).toEqual([114.788, 'ml', 'milk']);
+  });
+
+  test('raw text and prep survive', () => {
+    expect(parseIngredientLine('¼ cup + 2 tbsp almond flour, sifted')).toEqual([
+      {
+        raw_text: '¼ cup + 2 tbsp almond flour, sifted',
+        quantity: 0.375,
+        quantity_max: null,
+        unit: 'cup',
+        name: 'almond flour',
+        prep_note: 'sifted',
+        is_optional: false,
+      },
+    ]);
+  });
+
+  test('amounts of different kinds are not added', () => {
+    expect(amount('1 cup + 2 oz cheese')).toEqual([1, 'cup', '+ 2 oz cheese']);
+  });
+});

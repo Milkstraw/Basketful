@@ -66,5 +66,9 @@ Outside the chains: [FIX — the test clock](FIX-test-clock.md) pins `Date` for
 the whole suite. It landed on `P5-P8`; a chain branched before it needs
 `git merge P5-P8` or its CI stays red.
 
+[FIX — compound amounts](FIX-compound-amounts.md) sums `¼ cup + 2 tbsp`
+style amounts (Mealime) into one quantity instead of leaving `+ 2 tbsp` in
+the ingredient name.
+
 P7-07 is written but **deliberately deferred** — pick it up when a sign-up is
 actually missed, not before.
