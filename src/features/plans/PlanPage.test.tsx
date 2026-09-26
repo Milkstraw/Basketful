@@ -21,7 +21,6 @@ const state = vi.hoisted(() => ({ plan: null as unknown, status: null as string 
 vi.mock('./api', () => ({
   WEEK_NOT_EMPTY: 'BF409',
   usePlan: () => ({ data: state.plan, isPending: false, isError: false }),
-  usePlanStatus: () => ({ data: state.status, isPending: false, isError: false }),
   useSetPlanDay: () => ({ mutate: mutations.setDay, isPending: false }),
   useCopyLastWeek: () => ({ mutate: mutations.copy, isPending: false }),
   useFinishPlan: () => ({ mutate: mutations.finish, isPending: false }),
@@ -106,13 +105,14 @@ afterEach(() => {
   cleanup();
 });
 
-test('/plan opens this week, or next week once this week is done', () => {
+test('/plan opens the week containing today, finished or not', () => {
+  // The done rule is gone: docs/specs/FIX-open-on-current-week.md.
   renderAt('/plan');
   expect(screen.getAllByTestId('where').at(-1)!.textContent).toBe('/plan/2026-09-13');
   cleanup();
   state.status = 'done';
   renderAt('/plan');
-  expect(screen.getAllByTestId('where').at(-1)!.textContent).toBe('/plan/2026-09-20');
+  expect(screen.getAllByTestId('where').at(-1)!.textContent).toBe('/plan/2026-09-13');
 });
 
 test('seven day rows from the week start with header counts, off day note, and Unscheduled', () => {

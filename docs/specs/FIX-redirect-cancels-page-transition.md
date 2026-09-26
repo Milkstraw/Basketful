@@ -17,11 +17,12 @@
 
 - **Today:** two of the four tabs are not routes. `TAB_PATHS`
   (`src/app/motion.ts:9`) points the nav pill at `/plan` and `/shop`, and both
-  are redirect-only: `PlanRedirect` (`src/features/plans/PlanPage.tsx:107`) and
-  `ShopRedirect` (`src/features/plans/ShoppingPage.tsx:67`) read the active
-  week from a query and render `<Navigate replace>` to `/plan/:weekStart` and
-  `/plan/:weekStart/shop`. Recipes and Settings redirect nowhere — which is
-  exactly the split the report describes.
+  are redirect-only: `PlanRedirect` (`src/features/plans/PlanPage.tsx:106`) and
+  `ShopRedirect` (`src/features/plans/ShoppingPage.tsx:67`) take the household's
+  start day from `usePlanDefaults`, work out the active week, and render
+  `<Navigate replace>` to `/plan/:weekStart` and `/plan/:weekStart/shop`.
+  Recipes and Settings redirect nowhere — which is exactly the split the report
+  describes.
 
 - **The mechanism:** `PageTransitions` treated every `REPLACE` as "commit now",
   setting `deadline.current = 0` and `setOutgoing(null)`. That cancels an exit
@@ -35,14 +36,14 @@
   3. The `REPLACE` lands, takes the cancel branch, drops the held screen and
      clears the timer. No exit phase ever renders.
 
-- **Why the first time works:** on the first visit the redirect's queries are
+- **Why the first time works:** on the first visit the redirect's query is
   pending, so the route renders `PlanSkeleton` / `ShopSkeleton` instead of
   `<Navigate>`. The exit runs to completion and the `REPLACE` arrives a few
   hundred ms later, after the route has committed. Once TanStack has the week
   cached the redirect resolves inside that first render, in the same tick, and
   the exit is cancelled. Hence "works once, never again".
 
-- **Shop takes it twice.** `ShoppingPage` (`ShoppingPage.tsx:493-497`) writes
+- **Shop takes it twice.** `ShoppingPage` (`ShoppingPage.tsx:489-493`) writes
   the selected store into the query string with
   `setSearchParams(..., { replace: true })` whenever `?store=` is absent — a
   second same-path `REPLACE` on the way in.

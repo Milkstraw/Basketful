@@ -501,6 +501,18 @@ that its "request access" copy describes the queue P7-02 drains.
       page passes an axe check, and it reads correctly at 390 px and at
       desktop width in both themes.
 
+## P9 — One calendar for the household
+
+- [ ] **P9-01** Move `week_start_dow` from `user_settings` to `households`
+      (spec `docs/specs/P9-01-household-week-start.md`, migration 0030).
+      Today the setting is per user and the plan is per household, so two
+      members can compute different grids over one plan, and migration 0029
+      means whoever changes theirs moves the shared plans under the other.
+      Backfill from the earliest-joined member, repoint
+      `set_week_start_dow` at the household row, drop the old column, and
+      move nothing on deploy. Done when both members read one value, a
+      non-member is refused `42501`, and `supabase test db` passes.
+
 ## Later (do not build)
 
 Bookmarklet import, breakfast / lunch / dinner slots on a day row (today a
