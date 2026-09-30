@@ -96,5 +96,9 @@ landed: `/plan` and `/shop` are redirect-only routes, and a `REPLACE` used to
 cancel the screen already leaving, so every hop onto Plan or Shop lost its
 swipe once the week was cached. One branch in `PageTransition.tsx`.
 
+[REL-01…05 — version and release notes](REL-01-05-release-notes.md) (migration
+0031): the version in Settings, a "What's new" card after each release, and a
+banner when a newer build is waiting.
+
 P7-07 is written but **deliberately deferred** — pick it up when a sign-up is
 actually missed, not before, as an issue that links this spec.

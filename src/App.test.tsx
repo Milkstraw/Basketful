@@ -1,8 +1,14 @@
-import { render, screen, within } from '@testing-library/react';
+import { render as rtlRender, screen, within } from '@testing-library/react';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import type { ReactElement } from 'react';
 import { MemoryRouter, Route, Routes } from 'react-router';
 import { expect, test } from 'vitest';
 import { App } from './App';
 import { AppShell } from './app/AppShell';
+
+// The shell holds the What's new card, which reads through TanStack Query.
+const render = (ui: ReactElement) =>
+  rtlRender(<QueryClientProvider client={new QueryClient()}>{ui}</QueryClientProvider>);
 
 test('signed out, the app shows only the Google sign-in', async () => {
   // `/` is the public home page (spec 15); the gate is on every app route.

@@ -516,6 +516,30 @@ that its "request access" copy describes the queue P7-02 drains.
       move nothing on deploy. Done when both members read one value, a
       non-member is refused `42501`, and `supabase test db` passes.
 
+## REL — Version and release notes
+
+Spec `docs/specs/REL-01-05-release-notes.md`. Phase 8 is 1.0.0.
+
+- [x] **REL-01** `package.json` goes to `1.0.0`, `VITE_APP_VERSION` comes
+      from it, `src/features/releases/notes.ts` holds the notes, and
+      `src/lib/releases.ts` decides what is unseen. Done when
+      `releases.test.ts` and `notes.test.ts` pass, including the check that
+      the newest released entry matches `package.json`.
+- [x] **REL-02** Migration 0031: `user_settings.last_seen_version`. Done when
+      `supabase test db` passes `0031_last_seen_version.test.sql` and
+      `database.ts` is regenerated.
+- [x] **REL-03** The "What's new" sheet after sign-in and the Settings row
+      with the version. Done when `WhatsNewGate.test.tsx` covers the unseen,
+      new-user, stale-device and failed-write cases and
+      `WhatsNewSection.test.tsx` opens the history.
+- [x] **REL-04** The "update ready" banner from `/version.json`, which
+      `sw.js` never caches. Done when `useUpdateAvailable.test.ts` covers a new
+      build, the same build, `dev`, and a failed fetch, and
+      `serviceWorker.test.ts` covers the exclusion.
+- [x] **REL-05** `CLAUDE.md` rule for writing notes, and 1.0.0's notes. Done
+      when the rule is in `CLAUDE.md` and the notes list what a user would
+      notice from phases 5-8.
+
 ## Later (do not build)
 
 Bookmarklet import, breakfast / lunch / dinner slots on a day row (today a

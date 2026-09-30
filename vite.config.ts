@@ -1,14 +1,40 @@
 /// <reference types="vitest/config" />
 import { fileURLToPath } from 'node:url';
-import { defineConfig } from 'vite';
+import { readFileSync } from 'node:fs';
+import { defineConfig, type Plugin } from 'vite';
 import react from '@vitejs/plugin-react';
 import tailwindcss from '@tailwindcss/vite';
 
+// REL-01: the version users see comes from package.json; the build id is the
+// commit. REL-04: dist/version.json carries both, so a running app can tell a
+// newer deploy is waiting.
+const APP_VERSION: string = JSON.parse(
+  readFileSync(new URL('./package.json', import.meta.url), 'utf8'),
+).version;
+const APP_RELEASE = process.env.COMMIT_REF ?? 'dev';
+
+function versionFile(): Plugin {
+  return {
+    name: 'basketful-version-file',
+    apply: 'build',
+    generateBundle() {
+      this.emitFile({
+        type: 'asset',
+        fileName: 'version.json',
+        source: JSON.stringify({ version: APP_VERSION, build: APP_RELEASE }),
+      });
+    },
+  };
+}
+
 export default defineConfig({
-  plugins: [react(), tailwindcss()],
+  plugins: [react(), tailwindcss(), versionFile()],
   resolve: { alias: { '@': fileURLToPath(new URL('./src', import.meta.url)) } },
   // Netlify sets COMMIT_REF at build time; the release tag for error reports.
-  define: { 'import.meta.env.VITE_APP_RELEASE': JSON.stringify(process.env.COMMIT_REF ?? 'dev') },
+  define: {
+    'import.meta.env.VITE_APP_RELEASE': JSON.stringify(APP_RELEASE),
+    'import.meta.env.VITE_APP_VERSION': JSON.stringify(APP_VERSION),
+  },
   // `npm run dev:functions` serves the Netlify functions on 9999 in local dev.
   server: { proxy: { '/.netlify/functions': 'http://localhost:9999' } },
   test: {

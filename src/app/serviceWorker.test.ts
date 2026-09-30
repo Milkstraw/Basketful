@@ -33,6 +33,11 @@ describe('service worker request routing (public/sw.js)', () => {
     );
   });
 
+  // REL-04: the build a running app compares itself against must be live.
+  test('never intercepts /version.json', () => {
+    expect(isExcluded(new URL('https://basketful.app/version.json'))).toBe(true);
+  });
+
   test('does not exclude the app shell itself', () => {
     expect(isExcluded(new URL('https://basketful.app/assets/index-abc123.js'))).toBe(false);
     expect(isExcluded(new URL('https://basketful.app/'))).toBe(false);
