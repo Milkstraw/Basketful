@@ -6,27 +6,70 @@ any code.
 
 ## Where things are
 
-- `PLAN.md` is the spec. Section 8 is the build order; section 10 is the
-  test plan; section 12 is the design. When the spec and your instinct
-  disagree, the spec wins. When the spec is silent, pick the simplest
-  option, note it in your final message, and keep going.
-- `docs/TASKS.md` is the ordered task list. Work top to bottom. Each task
-  names its done condition. Tick the box in the same commit that finishes
-  the task.
-- `docs/specs/` holds one spec file per piece of work, written before the
-  code. `docs/specs/README.md` is the index and `docs/specs/TEMPLATE.md` is
-  the shape. The spec says what "done" means for a task; `docs/TASKS.md` says
-  what order to do them in.
+- `PLAN.md` is the product spec. Section 10 is the test plan; section 12 is
+  the design. When the spec and your instinct disagree, the spec wins. When
+  the spec is silent, pick the simplest option, note it in your final
+  message, and keep going.
+- **GitHub Issues are the work queue.** Every bug and feature is an issue
+  before it is code. See "How work flows" below.
+- `docs/specs/` holds the spec files for work too big to specify in an issue
+  body. `docs/specs/README.md` says when a file is needed and
+  `docs/specs/TEMPLATE.md` is the shape.
+- `docs/TASKS.md` is the frozen record of phases 0–8. Read it for history;
+  do not add new tasks to it.
 - `docs/design/reference-dribbble.jpg` is the visual reference and
   `docs/design/mockups/*.dc.html` are the six screen mockups. Section 12 of
   the spec lists the exact colors, type, and component sizes lifted from
   them; use those values, do not re-derive from the image.
 
+## How work flows
+
+1. **Issue first.** Every bug, feature, and chore starts as a GitHub Issue in
+   `Milkstraw/Grocery-List`. If the owner asks for something in chat and no
+   issue exists, open one (`/new-issue`), label it, and confirm it with the
+   owner before writing code. Search open issues first to avoid duplicates.
+2. **Acceptance criteria before code, sized to the work.**
+   - **Small** (one area, obvious fix, no schema/RLS/RPC change): the spec is
+     the issue body — context, Given/When/Then acceptance criteria,
+     non-goals. If the issue lacks them, add them as a comment and get a nod
+     before building.
+   - **Everything else** (a feature, a migration, an RLS policy or RPC, more
+     than one screen, or anything you are unsure about): write
+     `docs/specs/<issue#>-<slug>.md` from the template as the branch's first
+     commit and link it from the issue. The file is the source of truth; the
+     issue points at it.
+   - If a small fix turns out bigger, promote it to a spec file before going
+     further.
+3. **One branch per issue, from the latest `main`.** Name it
+   `<type>/<issue#>-<slug>` where type is `fix`, `feat`, `chore`, or `docs`
+   (for example `fix/47-ingredient-row-overflow`). If the session was started
+   on an assigned branch (`claude/...`), use that branch instead and carry the
+   issue number in every commit and the PR. One issue per branch; do not fold
+   unrelated fixes in — open another issue.
+4. **Work in the open, but no PR yet.** Commit and push to the issue branch
+   as you go. Post short progress notes or questions on the issue, not in a
+   PR. Ask on the issue when the acceptance criteria are ambiguous — do not
+   guess.
+5. **Open the PR only when it is ready to test on a deploy preview.** That
+   means every acceptance criterion is met and has a test or a named manual
+   check, the push gate below passes, and `/code-review` has been run on the
+   diff with real findings fixed. Then open one PR against `main` using
+   `.github/pull_request_template.md`: `Closes #<n>`, the spec link, the
+   deploy-preview test steps, and the checks run. Netlify builds the preview
+   from the PR.
+6. **After the PR is open, drive it to green.** Watch CI, the deploy preview,
+   and review comments; fix and push until green. The owner tests on the
+   preview and merges — never merge your own PR. The merge closes the issue.
+
+Labels: `bug`, `feature`, `chore`, `blocked`, `needs-info`,
+`ready-for-preview`. Apply `ready-for-preview` to the issue when the PR opens;
+`needs-info` when you are waiting on the owner.
+
 ## Rules that are not negotiable
 
-- Every implementation, update, and bug fix gets a spec file in `docs/specs/`
-  before any code is written. Small change, short spec — but a file, not a
-  paragraph in a commit message.
+- No code without written acceptance criteria — in the issue body or a spec
+  file, as above. Not a paragraph in a commit message, not a plan held in a
+  conversation.
 - Schema changes only through `supabase/migrations/*.sql`. Never change the
   schema in the Supabase dashboard. Regenerate `src/types/database.ts` after
   every migration.
@@ -50,13 +93,12 @@ any code.
 npm run lint && npm run typecheck && npm test
 ```
 
-A `pre-push` hook in `.githooks/` refuses any push to `main`: phases 5-8
-branch from `P5-P8` and PR back into `P5-P8`. `npm install` points git at
-it; to wire it up by hand, `git config core.hooksPath .githooks`. The hook
-guards pushes only, so pass `--base P5-P8` to `gh pr create` yourself.
-
 All three must pass. If a Playwright smoke test exists for the area you
 touched, run it against `npm run dev` too.
+
+A `pre-push` hook in `.githooks/` refuses any push to `main`: all work lands
+through a PR from its issue branch. `npm install` points git at it; to wire it
+up by hand, `git config core.hooksPath .githooks`.
 
 ## Release notes
 
@@ -78,13 +120,13 @@ notes live in `src/features/releases/notes.ts`.
 
 ## Commit style
 
-One task per commit where practical. Subject line under 70 characters,
-imperative mood, naming the task id from `docs/TASKS.md` when there is one
-(for example `P1-07: JSON-LD extractor handles @graph and HowToSection`).
+One logical change per commit where practical. Subject line under 70
+characters, imperative mood, starting with the issue number (for example
+`#47: wrap long ingredient names inside the card`).
 
 ## What the owner does, not you
 
 Creating the Supabase project, the Netlify site, the Google OAuth client,
-and the Sentry project are owner tasks listed in `docs/TASKS.md` under
-P0-00. If an environment variable you need is missing, stop and say which
-one rather than hardcoding a value.
+and the Sentry project are owner tasks. Testing on the deploy preview and
+merging PRs are owner tasks. If an environment variable you need is missing,
+stop and say which one rather than hardcoding a value.

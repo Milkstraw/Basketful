@@ -1,5 +1,8 @@
 # Basketful — build tasks
 
+> **Frozen.** This is the record of phases 0–8. New work is tracked as GitHub
+> Issues — see "How work flows" in `CLAUDE.md`. Do not add tasks here.
+
 Ordered. Each task has a done condition. Tick the box in the commit that
 completes it. Spec references are to `PLAN.md`.
 

@@ -1,0 +1,62 @@
+---
+description: Take one GitHub issue from spec to a PR that is ready for the deploy preview.
+argument-hint: <issue number, e.g. 47>
+---
+
+Work issue #$1 in `Milkstraw/Grocery-List`, following "How work flows" in
+`CLAUDE.md`. That section and the non-negotiables apply in full and are not
+repeated here; this is the checklist.
+
+## 1. Understand it
+
+- Read the issue, its comments, and any linked spec. Read `CLAUDE.md` if you
+  have not this session.
+- Decide its size (see `docs/specs/README.md`). If the issue has no
+  Given/When/Then acceptance criteria, draft them in a comment on the issue
+  and stop for the owner's nod. Do not build against criteria you invented.
+- If it needs a spec file, write `docs/specs/$1-<slug>.md` from
+  `docs/specs/TEMPLATE.md` and link it from the issue.
+
+## 2. Branch
+
+- Confirm the branch with `git branch --show-current`. If this session was
+  given a branch, stay on it. Otherwise:
+  `git fetch origin main && git switch -c <type>/$1-<slug> origin/main`.
+- If the branch already exists with work on it, continue it; merge `main` in
+  if it has moved.
+
+## 3. Build
+
+- Claim the next free migration number in the spec's header table before
+  writing SQL; regenerate `src/types/database.ts` with `npm run db:types`,
+  never by hand.
+- Tests for each acceptance criterion as you go. Commit in small steps,
+  subjects starting `#$1:`. Push to the branch as you go — no PR yet.
+- If a criterion cannot be met as written, say so on the issue and stop.
+
+## 4. Gate
+
+```
+npm run lint && npm run typecheck && npm test
+```
+
+Act on the result, never on a pipe into grep. Run the Playwright smoke test
+for the area if one exists. Then `/code-review high` on the diff against
+`origin/main`; fix what is real.
+
+## 5. Open the PR
+
+Only once step 4 is clean and every criterion is met:
+
+- Open one PR from the branch into `main` using
+  `.github/pull_request_template.md`. `Closes #$1` in the body. Each
+  acceptance criterion listed with the test file or manual check that covers
+  it. Deploy-preview steps concrete enough for the owner to follow on a phone.
+- Flip the spec's Status row to Done in the last commit.
+- Label the issue `ready-for-preview` and comment the PR link on it.
+- Watch the PR: fix CI and review comments until green. Never merge.
+
+## 6. Report
+
+The issue and PR links, what the review found, anything you assumed, and
+anything left for the owner to check on the preview.

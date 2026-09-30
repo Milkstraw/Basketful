@@ -1,12 +1,12 @@
-# <TASK-ID> — <short title>
+# #<issue> — <short title>
 
-|                   |                                       |
-| ----------------- | ------------------------------------- |
-| **Phase / tasks** | <e.g. P5 — P5-07, P5-08>              |
-| **Spec**          | `PLAN.md` §<n>, `docs/TASKS.md` <ids> |
-| **Depends on**    | <spec file, or "nothing">             |
-| **Blocks**        | <spec file, or "nothing">             |
-| **Status**        | Not started                           |
+|                |                                        |
+| -------------- | -------------------------------------- |
+| **Issue**      | [#<n>](https://github.com/Milkstraw/Grocery-List/issues/<n>) |
+| **Spec**       | `PLAN.md` §<n>                         |
+| **Depends on** | <issue or spec file, or "nothing">     |
+| **Blocks**     | <issue or spec file, or "nothing">     |
+| **Status**     | Not started                            |
 
 ## Context
 

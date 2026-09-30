@@ -462,7 +462,7 @@ export function RecipeDetailPage() {
 
   const addToWeekButton = (
     <Button
-      className="w-full grow"
+      className="min-w-0 grow"
       onClick={() => (picking ? add(pickWeek!, pickDay) : setAddOpen(true))}
       disabled={addToWeek.isPending || !defaults.data}
     >
@@ -623,7 +623,7 @@ export function RecipeDetailPage() {
       <div className="mt-5 flex flex-col gap-5 pb-6">
         {/* Arrived from the add screen the intent is already "put this on that day", so it leads (P5-08). */}
         {picking && !curated && (
-          <div className="sticky top-0 z-10 -mx-1 bg-bg-top px-1 pb-2">{addToWeekButton}</div>
+          <div className="sticky top-0 z-10 -mx-1 flex bg-bg-top px-1 pb-2">{addToWeekButton}</div>
         )}
         <Hero recipe={data} />
 

@@ -72,14 +72,29 @@ export function PageTransitions({ children }: { children: ReactNode }) {
   useEffect(() => {
     const from = previous.current;
     previous.current = location;
-    // A filter or a store tab only rewrites the query string, a redirect
-    // (/plan -> /plan/:week) is not a move the reader made, and cook mode is
-    // outside the shell: all land without an exit. This effect's cleanup has
-    // already cancelled any exit in flight (a second tap on the same tab), so
-    // that one commits now rather than holding the old screen forever.
+    const now = Date.now();
+    // A redirect (/plan -> /plan/:week, /shop -> /plan/:week/shop) or a query
+    // string the page writes for itself (the store tab) is the app's move, not
+    // the reader's: it starts no exit of its own. It must not cancel the one
+    // already running either. The tab tap that led here is still leaving, and
+    // cutting it short is what left every hop into Plan and Shop with no swipe
+    // once the redirect's query was warm enough to answer in the same tick.
+    if (navigationType === 'REPLACE') {
+      const remaining = deadline.current - now;
+      if (remaining <= 0) {
+        deadline.current = 0;
+        setOutgoing(null);
+        return;
+      }
+      const timer = setTimeout(() => setOutgoing(null), remaining);
+      return () => clearTimeout(timer);
+    }
+    // A second tap on the same tab, and cook mode, which is outside the shell:
+    // both land without an exit. This effect's cleanup has already cancelled
+    // any exit in flight, so that one commits now rather than holding the old
+    // screen forever.
     if (
       from.pathname === location.pathname ||
-      navigationType === 'REPLACE' ||
       !isShellRoute(from.pathname) ||
       !isShellRoute(location.pathname) ||
       !motionEnabled()
@@ -100,7 +115,6 @@ export function PageTransitions({ children }: { children: ReactNode }) {
     // commit out by another exit: the outgoing items had finished departing,
     // the incoming screen was not mounted, and fast tab presses left the stage
     // blank with the entrance spent by the time it arrived.
-    const now = Date.now();
     deadline.current = Math.max(now, deadline.current || 0);
     if (deadline.current <= now) deadline.current = now + exitDuration(itemCount.current);
     const timer = setTimeout(() => setOutgoing(null), deadline.current - now);
