@@ -57,6 +57,8 @@ Two things collide when specs are picked up in parallel rather than in order:
 | Spec | Issue | Status |
 | --- | --- | --- |
 | [#67 — Issue-per-branch workflow](67-issue-workflow.md) | [#67](https://github.com/Milkstraw/Grocery-List/issues/67) | Done |
+| [#70 — Household display names](70-household-display-names.md) | [#70](https://github.com/Milkstraw/Grocery-List/issues/70) | Not started |
+| [#71 — List push notifications](71-list-push-notifications.md) | [#71](https://github.com/Milkstraw/Grocery-List/issues/71) | Not started — needs #70 |
 
 ## Phase 5–8 specs (historical)
 
