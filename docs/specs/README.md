@@ -79,5 +79,8 @@ in 69b3087.
 Outside the chains: [FIX — the test clock](FIX-test-clock.md) pins `Date` for
 the whole suite.
 
+[FIX — detail action row overflow](FIX-detail-action-row-overflow.md) puts
+Cook mode and Edit back on screen at the foot of the recipe detail page.
+
 P7-07 is written but **deliberately deferred** — pick it up when a sign-up is
 actually missed, not before, as an issue that links this spec.
