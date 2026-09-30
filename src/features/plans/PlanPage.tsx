@@ -65,7 +65,6 @@ import { servingsMultiplier, weekStart as weekStartOf } from '@/lib/servings';
 import { cn } from '@/lib/utils';
 import {
   usePlan,
-  usePlanStatus,
   useCopyLastWeek,
   useFinishPlan,
   useMovePlanRecipe,
@@ -103,16 +102,19 @@ import {
   weekRangeLabel,
 } from './weeks';
 
-/** /plan opens the active plan's week (4.5): this week, or next once this one is done. */
+/** /plan opens the week containing today. Spec: docs/specs/FIX-open-on-current-week.md. */
 export function PlanRedirect() {
   const household = useHousehold();
   const defaults = usePlanDefaults(household.data?.household_id);
-  const thisWeek = weekStartOf(new Date(), defaults.data?.weekStartDow ?? 0);
-  const status = usePlanStatus(defaults.data ? household.data?.household_id : undefined, thisWeek);
-  if (defaults.isError || status.isError) return <Navigate to={`/plan/${thisWeek}`} replace />;
-  if (!defaults.data || status.isPending) return <PlanSkeleton />;
-  const week = activeWeekStart(new Date(), defaults.data.weekStartDow, status.data);
-  return <Navigate to={`/plan/${week}`} replace />;
+  // The start day is the only thing the answer depends on, so an error falls
+  // back to the default week rather than holding the screen.
+  if (defaults.isError) {
+    return <Navigate to={`/plan/${weekStartOf(new Date(), 0)}`} replace />;
+  }
+  if (!defaults.data) return <PlanSkeleton />;
+  return (
+    <Navigate to={`/plan/${activeWeekStart(new Date(), defaults.data.weekStartDow)}`} replace />
+  );
 }
 
 function PlanSkeleton() {

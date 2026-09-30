@@ -52,40 +52,16 @@ export function weekName(start: string, today: Date, weekStartDow: number): stri
 }
 
 /**
- * The active plan's week (spec 4.5): this week unless its plan is done, then
- * next week. `thisWeekStatus` is null when this week has no plan yet.
+ * The week `/plan` and `/shop` open: the one containing today, always.
+ *
+ * This used to return next week once this week's plan was done, and the Shop
+ * tab had a second rule for a list built ahead. Both are gone (2026-09-21,
+ * owner): opening the app on a week other than the one you are living in
+ * reads as a bug every time, and the chevrons are how you reach another week.
+ * Spec: docs/specs/FIX-open-on-current-week.md.
  */
-export function activeWeekStart(
-  today: Date,
-  weekStartDow: number,
-  thisWeekStatus: string | null,
-): string {
-  const current = weekStart(today, weekStartDow);
-  return thisWeekStatus === 'done' ? addDays(current, 7) : current;
-}
-
-/** A week's plan as the Shop tab needs to see it. Null status: no plan yet. */
-export interface WeekListState {
-  status: string | null;
-  hasList: boolean;
-}
-
-/**
- * The week the Shop tab opens. `activeWeekStart` plus one rule: a list built
- * for next week while this week has none is the list you meant. Without it,
- * planning next week and generating its list left the tab on this week's empty
- * one, with no way through to the list just built.
- */
-export function activeListWeekStart(
-  today: Date,
-  weekStartDow: number,
-  thisWeek: WeekListState,
-  nextWeek: WeekListState,
-): string {
-  const current = weekStart(today, weekStartDow);
-  if (thisWeek.status === 'done') return addDays(current, 7);
-  if (!thisWeek.hasList && nextWeek.hasList) return addDays(current, 7);
-  return current;
+export function activeWeekStart(today: Date, weekStartDow: number): string {
+  return weekStart(today, weekStartDow);
 }
 
 /** A plan day that is already over: its date is before today. */

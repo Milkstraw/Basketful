@@ -82,5 +82,14 @@ the whole suite.
 [FIX — detail action row overflow](FIX-detail-action-row-overflow.md) puts
 Cook mode and Edit back on screen at the foot of the recipe detail page.
 
+[P9-01 — one week start for the household](P9-01-household-week-start.md) is
+written and **not built**: `week_start_dow` is per user while plans are per
+household, so two members can hold different grids over one plan.
+
+[FIX — a redirect cancels the exit](FIX-redirect-cancels-page-transition.md) has
+landed: `/plan` and `/shop` are redirect-only routes, and a `REPLACE` used to
+cancel the screen already leaving, so every hop onto Plan or Shop lost its
+swipe once the week was cached. One branch in `PageTransition.tsx`.
+
 P7-07 is written but **deliberately deferred** — pick it up when a sign-up is
 actually missed, not before, as an issue that links this spec.
