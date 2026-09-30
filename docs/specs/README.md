@@ -77,10 +77,15 @@ in 69b3087.
 | [P8-03/04 — The home page](P8-03-04-home-page.md)                        | P8-03, P8-04                 | P8-01/02                         |
 
 Outside the chains: [FIX — the test clock](FIX-test-clock.md) pins `Date` for
-the whole suite.
+the whole suite. It landed on `P5-P8`; a chain branched before it needs
+`git merge P5-P8` or its CI stays red.
 
 [FIX — detail action row overflow](FIX-detail-action-row-overflow.md) puts
 Cook mode and Edit back on screen at the foot of the recipe detail page.
+[FIX — photo library picker](FIX-photo-library-picker.md) lets "Add photo"
+choose from Photos or Files, not only the camera.
+[LATER — quick-add picks a category](LATER-quick-add-categorize.md) is an owner
+note for a later patch, not yet scheduled.
 
 [P9-01 — one week start for the household](P9-01-household-week-start.md) is
 written and **not built**: `week_start_dow` is per user while plans are per
