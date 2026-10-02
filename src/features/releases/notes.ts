@@ -10,6 +10,12 @@ import type { Release } from '@/lib/releases';
 
 export const RELEASE_NOTES: Release[] = [
   {
+    version: 'next',
+    date: '',
+    new: [],
+    fixed: ['Tapping Plan or Shop while already on it no longer slides the screen away and back.'],
+  },
+  {
     version: '1.0.0',
     date: '2026-09-25',
     new: [
