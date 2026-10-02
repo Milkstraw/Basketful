@@ -18,6 +18,7 @@ Turn this into a GitHub issue in `Milkstraw/Grocery-List`: $ARGUMENTS
 4. Size it (see `docs/specs/README.md`). If it needs a spec file, say so in
    the issue — the file is written on the branch as its first commit.
 5. Label it `bug`, `feature`, or `chore`; add `needs-info` if an open
-   question blocks building.
-6. Show the owner the issue link and the acceptance criteria, and wait for
-   their go-ahead before running `/work-issue`.
+   question blocks building. Do **not** add `ready`.
+6. Show the owner the issue link and the acceptance criteria, and ask for a
+   go-ahead. Only when they give it, add `ready` (and remove `needs-info`).
+   `ready` is what `/work-issue` and any automation look for.

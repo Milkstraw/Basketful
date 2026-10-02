@@ -44,7 +44,7 @@ body:
       label: Acceptance criteria
       description: >-
         Given / When / Then. Claude fills this in if you leave it empty, and
-        waits for your nod before building. For a small fix this issue is the
+        builds only once you add the `ready` label. For a small fix this issue is the
         spec.
       placeholder: |
         - Given ..., when ..., then ...

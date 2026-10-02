@@ -26,8 +26,12 @@ any code.
 
 1. **Issue first.** Every bug, feature, and chore starts as a GitHub Issue in
    `Milkstraw/Grocery-List`. If the owner asks for something in chat and no
-   issue exists, open one (`/new-issue`), label it, and confirm it with the
-   owner before writing code. Search open issues first to avoid duplicates.
+   issue exists, open one (`/new-issue`) and label it. Search open issues
+   first to avoid duplicates.
+   **The `ready` label is the only go signal.** The owner applies it (or
+   tells you to) once they have approved the acceptance criteria. Never build
+   an issue without `ready`, and never apply it on your own judgement — draft
+   the criteria, ask, and wait.
 2. **Acceptance criteria before code, sized to the work.**
    - **Small** (one area, obvious fix, no schema/RLS/RPC change): the spec is
      the issue body — context, Given/When/Then acceptance criteria,
@@ -48,8 +52,9 @@ any code.
    unrelated fixes in — open another issue.
 4. **Work in the open, but no PR yet.** Commit and push to the issue branch
    as you go. Post short progress notes or questions on the issue, not in a
-   PR. Ask on the issue when the acceptance criteria are ambiguous — do not
-   guess.
+   PR. When the acceptance criteria are ambiguous, ask on the issue, add
+   `needs-info`, and stop — do not guess. Leave `ready` on; remove
+   `needs-info` once answered.
 5. **Open the PR only when it is ready to test on a deploy preview.** That
    means every acceptance criterion is met and has a test or a named manual
    check, the push gate below passes, and `/code-review` has been run on the
@@ -61,9 +66,16 @@ any code.
    and review comments; fix and push until green. The owner tests on the
    preview and merges — never merge your own PR. The merge closes the issue.
 
-Labels: `bug`, `feature`, `chore`, `blocked`, `needs-info`,
-`ready-for-preview`. Apply `ready-for-preview` to the issue when the PR opens;
-`needs-info` when you are waiting on the owner.
+Labels: `bug`, `feature`, `chore` (kind); `ready` (approved, build it),
+`needs-info` (waiting on the owner), `blocked` (waiting on another issue),
+`ready-for-preview` (PR open, test it). Apply `ready-for-preview` to the issue
+when the PR opens.
+
+**Parallel work.** At most about three issues in progress at once, and only
+one that touches the schema (a migration, `src/types/database.ts`). Two
+schema branches claim the same migration number and both regenerate the
+types file. If another schema issue already has an open branch, leave yours
+`ready` and wait.
 
 ## Rules that are not negotiable
 

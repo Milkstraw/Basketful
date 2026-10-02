@@ -11,6 +11,13 @@ repeated here; this is the checklist.
 
 - Read the issue, its comments, and any linked spec. Read `CLAUDE.md` if you
   have not this session.
+- **Check for the `ready` label.** Without it, do not build: if the
+  acceptance criteria are missing or unclear, draft them in a comment, ask the
+  owner to approve and label it `ready`, and stop. If it carries
+  `needs-info` or `blocked`, stop and say so.
+- If it touches the schema, check no other open `ready` issue has a schema
+  branch in progress (see "Parallel work" in `CLAUDE.md`). If one does, stop
+  and say which.
 - Decide its size (see `docs/specs/README.md`). If the issue has no
   Given/When/Then acceptance criteria, draft them in a comment on the issue
   and stop for the owner's nod. Do not build against criteria you invented.
@@ -32,7 +39,8 @@ repeated here; this is the checklist.
   never by hand.
 - Tests for each acceptance criterion as you go. Commit in small steps,
   subjects starting `#$1:`. Push to the branch as you go — no PR yet.
-- If a criterion cannot be met as written, say so on the issue and stop.
+- If a criterion cannot be met as written, or something is ambiguous, ask on
+  the issue, add `needs-info`, and stop.
 
 ## 4. Gate
 
