@@ -5,6 +5,7 @@ import { MemoryRouter, Route, Routes } from 'react-router';
 import { expect, test } from 'vitest';
 import { App } from './App';
 import { AppShell } from './app/AppShell';
+import { activeWeekStart } from './features/plans/weeks';
 
 // The shell holds the What's new card, which reads through TanStack Query.
 const render = (ui: ReactElement) =>
@@ -58,4 +59,39 @@ test.each([
     .getAllByRole('link')
     .filter((l) => l.getAttribute('aria-current') === 'page');
   expect(current.map((l) => l.getAttribute('href'))).toEqual([tab]);
+});
+
+// #88: with the week start cached, Plan and Shop link straight to this week
+// rather than to the /plan and /shop redirects. A re-tap on the live tab is
+// then a same-path tap that commits in place, where a push to /plan started an
+// exit before the redirect could bring the screen straight back.
+test('with the week start cached, Plan and Shop link straight to this week', () => {
+  const client = new QueryClient();
+  client.setQueryData(['household', undefined], { household_id: 'h1', role: 'owner' });
+  client.setQueryData(['plan-defaults', 'h1'], {
+    defaultServings: 4,
+    weekStartDow: 1,
+    unitSystem: 'us',
+  });
+  const week = activeWeekStart(new Date(), 1);
+  rtlRender(
+    <QueryClientProvider client={client}>
+      <MemoryRouter initialEntries={[`/plan/${week}`]}>
+        <Routes>
+          <Route element={<AppShell />}>
+            <Route path="*" element={<h1>Screen</h1>} />
+          </Route>
+        </Routes>
+      </MemoryRouter>
+    </QueryClientProvider>,
+  );
+  const links = within(screen.getByRole('navigation', { name: 'Main' })).getAllByRole('link');
+  expect(links.map((l) => l.getAttribute('href'))).toEqual([
+    '/recipes',
+    `/plan/${week}`,
+    `/plan/${week}/shop`,
+    '/settings',
+  ]);
+  // The live tab links to the path already on screen.
+  expect(links[1]?.getAttribute('aria-current')).toBe('page');
 });

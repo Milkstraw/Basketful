@@ -102,10 +102,9 @@ async function watchForExit(page: Page) {
 const sawExit = (page: Page) =>
   page.evaluate(() => (window as Window & { __sawExit?: boolean }).__sawExit === true);
 
-// docs/specs/FIX-redirect-cancels-page-transition.md. /plan is a redirect. With
-// the week cached it replaces in the same tick the tab lands, which used to
-// cancel the screen leaving: the first Plan tap after sign-in swiped and every
-// one after it only rose.
+// docs/specs/FIX-redirect-cancels-page-transition.md. The first Plan tap after
+// sign-in swiped and every one after it only rose. Once the week is cached the
+// pill links straight to it (#88), so the warm hop is a plain tab switch.
 test('Plan swipes on a warm cache, not only the first time', async ({ page }) => {
   await signIn(page);
 
@@ -123,8 +122,10 @@ test('Plan swipes on a warm cache, not only the first time', async ({ page }) =>
   expect(await sawExit(page)).toBe(true);
 });
 
-// The pill links to /plan, not to the week on screen, so a second tap on Plan
-// is a new path that redirects straight back. It lands like any same-tab tap.
+// #88: the pill used to link to /plan, never to the week on screen, so a second
+// tap on Plan pushed a new path. The screen started leaving before the redirect
+// brought it back, and slid off and rose again as itself. With the week cached
+// the pill links to the path on screen, and the tap lands like any same-tab tap.
 test('a second tap on Plan, already on Plan, does not swipe', async ({ page }) => {
   await signIn(page);
 
@@ -140,8 +141,7 @@ test('a second tap on Plan, already on Plan, does not swipe', async ({ page }) =
   expect(await sawExit(page)).toBe(false);
 });
 
-// #88: the same for Shop. /shop redirects to the week's list, so a second tap
-// on Shop is a push to a new path that comes straight back.
+// #88: the same for Shop, whose bare /shop redirects to the week's list.
 test('a second tap on Shop, already on Shop, does not swipe', async ({ page }) => {
   await signIn(page);
 

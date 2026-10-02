@@ -10,6 +10,9 @@ import { BasketMark } from '@/components/LogoMark';
 import { OfflineBanner } from '@/components/OfflineBanner';
 import { UpdateBanner } from '@/features/releases/UpdateBanner';
 import { WhatsNewGate } from '@/features/releases/WhatsNewGate';
+import { useHousehold } from '@/features/auth/AuthProvider';
+import { activeWeekStart } from '@/features/plans/weeks';
+import { usePlanDefaults } from '@/features/recipes/detailApi';
 import { TransitionStage, useCurrentPathname } from './PageTransition';
 import { TAB_PATHS, tabPath, type TabPath } from './motion';
 
@@ -24,8 +27,29 @@ const TAB_META: Record<TabPath, { label: string; Icon: typeof BookOpen }> = {
 };
 const tabs = TAB_PATHS.map((to) => ({ to, ...TAB_META[to] }));
 
+/**
+ * Where each tab goes. Plan and Shop go straight to this week once the
+ * household's week start is cached, the same answer `/plan` and `/shop` would
+ * redirect to. Without that a second tap on the live tab is a push to a new
+ * path: the screen starts leaving before the redirect brings it straight back,
+ * and it slides off and rises again as itself (#88). With it, a re-tap is a
+ * same-path tap and nothing moves. The bare paths stay for a cold cache.
+ */
+function useTabTargets(): Record<TabPath, string> {
+  const household = useHousehold();
+  const defaults = usePlanDefaults(household.data?.household_id);
+  const week = defaults.data ? activeWeekStart(new Date(), defaults.data.weekStartDow) : null;
+  return {
+    '/recipes': '/recipes',
+    '/plan': week ? `/plan/${week}` : '/plan',
+    '/shop': week ? `/plan/${week}/shop` : '/shop',
+    '/settings': '/settings',
+  };
+}
+
 export function NavPill() {
   const current = tabPath(useCurrentPathname());
+  const targets = useTabTargets();
   return (
     <nav
       aria-label="Main"
@@ -34,7 +58,7 @@ export function NavPill() {
       {tabs.map(({ to, label, Icon }) => (
         <Link
           key={to}
-          to={to}
+          to={targets[to]}
           aria-label={label}
           aria-current={current === to ? 'page' : undefined}
           className="flex size-14 items-center justify-center rounded-tab text-ink transition-colors outline-none focus-visible:ring-3 focus-visible:ring-ring/50 aria-[current=page]:bg-ink aria-[current=page]:text-surface"

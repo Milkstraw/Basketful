@@ -6,7 +6,7 @@
 | **Spec**          | `PLAN.md` §12, `docs/design/motion.md`              |
 | **Depends on**    | nothing                                             |
 | **Blocks**        | nothing                                             |
-| **Status**        | Done (revised after review — see "Revision")        |
+| **Status**        | Done (revised twice — see "Revision")               |
 
 ## Revision
 
@@ -30,6 +30,34 @@ box ticked. A review against the code found:
 The criteria, edge cases and notes below are the corrected version, and the
 follow-up commit adds the fix and tests for them. The e2e runs in
 `e2e/motion.spec.ts` need the local stack and have not been run in CI yet.
+
+### Second revision (#88, after the first CI e2e run)
+
+The e2e runs above went into CI with #92 and failed in WebKit: a re-tap on
+Plan or Shop still entered `out`. A harness in a real browser shows why. The
+router applies a navigation inside `startTransition`, while the hold is set
+from a passive effect at default priority, so React commits the hold first:
+one frame of `out`, then the redirect's `REPLACE` commits it back to `in`,
+which re-keys the stage and replays the entrance. Under `act()` jsdom flushes
+both in one go, which is why the unit tests passed. The redirect route is not
+mounted during the hold, so a fix inside `PageTransitions` cannot stop the
+`REPLACE` from arriving one commit late.
+
+**The fix moves to the source.** Once the household's week start is cached
+(the `plan-defaults` query that `/plan` and `/shop` read), the nav pill links
+Plan to `/plan/:weekStart` and Shop to `/plan/:weekStart/shop`, the same
+answer the redirects give. A re-tap is then a same-path tap, which commits
+with nothing moving, and a hop onto Plan or Shop from another tab is an
+ordinary push that swipes. The bare `/plan` and `/shop` stay for a cold cache
+and typed links, and the `REPLACE` branch above still covers them.
+
+- **Unit:** `src/App.test.tsx`, with the week start cached the pill links
+  Plan and Shop to this week. A unit test cannot show the extra frame.
+- **e2e:** `e2e/motion.spec.ts`, a re-tap on Plan and on Shop never enters
+  `out`, and the warm hop onto Plan still does.
+- **Edge:** the link is worked out when the pill renders. An app left open
+  across a week boundary links to last week until the next navigation
+  re-renders the pill; the redirect had the same answer at tap time.
 
 ## Context
 
