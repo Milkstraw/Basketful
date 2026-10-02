@@ -494,6 +494,8 @@ function NoteSheet({
             value={value}
             maxLength={60}
             onChange={(e) => setValue(e.target.value)}
+            // The note is this sheet's only job, so it opens ready to type (#97).
+            autoFocus
           />
           <Button type="submit">Save note</Button>
         </form>

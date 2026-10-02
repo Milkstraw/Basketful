@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import type { ShopItem } from './shop';
@@ -256,4 +256,22 @@ test('the week chevrons walk the list a week at a time', () => {
   renderAt('/plan/2026-09-13/shop?store=winco');
   fireEvent.click(screen.getByRole('button', { name: 'Previous week' }));
   expect(screen.getAllByTestId('where')[0]!.textContent).toMatch(/^\/plan\/2026-09-06\/shop/);
+});
+
+// #97: the item sheet is mostly for the aisle, store, skip and delete, so it
+// opens with no field focused and no keyboard over it. Quantity takes focus
+// when tapped and saves as before.
+test('the item sheet opens focused on itself, not Quantity, and Quantity still saves', async () => {
+  renderAt('/plan/2026-09-13/shop?store=winco');
+  fireEvent.click(screen.getByRole('button', { name: 'Yellow onion options' }));
+  const sheet = screen.getByRole('dialog');
+  const quantity = within(sheet).getByRole('textbox', { name: 'Quantity' });
+  expect(document.activeElement).toBe(sheet);
+  expect(document.activeElement).not.toBe(quantity);
+
+  quantity.focus();
+  expect(document.activeElement).toBe(quantity);
+  fireEvent.change(quantity, { target: { value: '3' } });
+  await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Save' })));
+  expect(mutations.updateQuantity).toHaveBeenCalledWith({ id: 'onion', quantityDisplay: '3' });
 });
