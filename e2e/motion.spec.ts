@@ -17,24 +17,34 @@ async function signIn(page: Page) {
 }
 
 /**
- * Waits until every item the transition marked has come to rest: fully opaque,
- * no transform. The entrance runs for a few hundred ms after the URL changes,
- * and late data starts its own, so this polls rather than reading once.
+ * Waits until the screen the URL names is on stage and every item the
+ * transition marked has come to rest: fully opaque, no transform. The entrance
+ * runs for a few hundred ms after the URL changes, and late data starts its
+ * own, so this polls rather than reading once.
+ *
+ * Right after a tap the leaving screen's items can still read as at rest (the
+ * stagger has not reached them), so the stage itself must say `in` for this
+ * path, and must still say so once any exit could have run out. Otherwise the
+ * next step starts mid-exit and only re-aims a hold already in flight.
  */
 async function expectSettled(page: Page) {
-  await expect
-    .poll(() =>
-      page.$$eval('[data-motion-item]', (items) =>
-        items.every((el) => {
-          const { opacity, transform } = getComputedStyle(el);
-          // "none", or the identity matrix once a finished animation has filled.
-          return (
-            opacity === '1' && (transform === 'none' || transform === 'matrix(1, 0, 0, 1, 0, 0)')
-          );
-        }),
-      ),
-    )
-    .toBe(true);
+  const settled = () =>
+    page.evaluate(() => {
+      const stage = document.querySelector<HTMLElement>('[data-page-phase]');
+      if (stage?.dataset.pagePhase !== 'in') return false;
+      if (stage.dataset.motionKey !== `${location.pathname}:in`) return false;
+      return [...document.querySelectorAll('[data-motion-item]')].every((el) => {
+        const { opacity, transform } = getComputedStyle(el);
+        // "none", or the identity matrix once a finished animation has filled.
+        return (
+          opacity === '1' && (transform === 'none' || transform === 'matrix(1, 0, 0, 1, 0, 0)')
+        );
+      });
+    });
+  await expect.poll(settled).toBe(true);
+  // Longer than the longest exit (250 ms plus the stagger cap).
+  await page.waitForTimeout(500);
+  await expect.poll(settled).toBe(true);
 }
 
 test('a tab switch lands with every item in place', async ({ page }) => {
