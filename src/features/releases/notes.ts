@@ -10,6 +10,14 @@ import type { Release } from '@/lib/releases';
 
 export const RELEASE_NOTES: Release[] = [
   {
+    version: 'next',
+    date: '',
+    new: [],
+    fixed: [
+      'Opening an item on the shopping list, the library filters, or an ingredient in Settings no longer brings up the keyboard until you tap a field.',
+    ],
+  },
+  {
     version: '1.0.0',
     date: '2026-09-25',
     new: [
