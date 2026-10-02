@@ -35,21 +35,26 @@ const tabs = TAB_PATHS.map((to) => ({ to, ...TAB_META[to] }));
  * and it slides off and rises again as itself (#88). With it, a re-tap is a
  * same-path tap and nothing moves. The bare paths stay for a cold cache.
  */
-function useTabTargets(): Record<TabPath, string> {
+function useTabTargets(): (at: Date) => Record<TabPath, string> {
   const household = useHousehold();
   const defaults = usePlanDefaults(household.data?.household_id);
-  const week = defaults.data ? activeWeekStart(new Date(), defaults.data.weekStartDow) : null;
-  return {
-    '/recipes': '/recipes',
-    '/plan': week ? `/plan/${week}` : '/plan',
-    '/shop': week ? `/plan/${week}/shop` : '/shop',
-    '/settings': '/settings',
+  const weekStartDow = defaults.data?.weekStartDow;
+  return (at) => {
+    const week = weekStartDow === undefined ? null : activeWeekStart(at, weekStartDow);
+    return {
+      '/recipes': '/recipes',
+      '/plan': week ? `/plan/${week}` : '/plan',
+      '/shop': week ? `/plan/${week}/shop` : '/shop',
+      '/settings': '/settings',
+    };
   };
 }
 
 export function NavPill() {
   const current = tabPath(useCurrentPathname());
-  const targets = useTabTargets();
+  const targetsAt = useTabTargets();
+  const targets = targetsAt(new Date());
+  const navigate = useNavigate();
   return (
     <nav
       aria-label="Main"
@@ -61,6 +66,15 @@ export function NavPill() {
           to={targets[to]}
           aria-label={label}
           aria-current={current === to ? 'page' : undefined}
+          // The week is worked out when the pill renders. An app left open
+          // over a week boundary has not re-rendered it, so check again at
+          // the tap, as the /plan redirect did, and go to this week instead.
+          onClick={(e) => {
+            const now = targetsAt(new Date())[to];
+            if (now === targets[to]) return;
+            e.preventDefault();
+            void navigate(now);
+          }}
           className="flex size-14 items-center justify-center rounded-tab text-ink transition-colors outline-none focus-visible:ring-3 focus-visible:ring-ring/50 aria-[current=page]:bg-ink aria-[current=page]:text-surface"
         >
           <Icon className="size-[22px]" />

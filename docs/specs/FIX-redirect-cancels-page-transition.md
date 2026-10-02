@@ -55,9 +55,9 @@ and typed links, and the `REPLACE` branch above still covers them.
   Plan and Shop to this week. A unit test cannot show the extra frame.
 - **e2e:** `e2e/motion.spec.ts`, a re-tap on Plan and on Shop never enters
   `out`, and the warm hop onto Plan still does.
-- **Edge:** the link is worked out when the pill renders. An app left open
-  across a week boundary links to last week until the next navigation
-  re-renders the pill; the redirect had the same answer at tap time.
+- **Edge:** the link is worked out when the pill renders, and an app left
+  open across a week boundary has not re-rendered it. The tap works the week
+  out again, as the redirect did, and goes to this week when the two differ.
 
 ## Context
 
