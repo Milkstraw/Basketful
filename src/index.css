@@ -125,7 +125,8 @@
   html {
     background-color: var(--color-bg-top);
     /* No double-tap zoom, and taps fire without waiting to see if one is
-       coming (#78). Pinch and scrolling are untouched. */
+       coming (#78). This leaves pinch alone; the viewport tag's
+       maximum-scale=1 is what stops pinch on Android (iOS ignores it). */
     touch-action: manipulation;
   }
   body {
