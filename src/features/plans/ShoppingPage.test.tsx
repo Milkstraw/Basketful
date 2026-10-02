@@ -1,7 +1,8 @@
-import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
-import { MemoryRouter, Route, Routes, useLocation } from 'react-router';
+import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
+import { Link, MemoryRouter, Route, Routes, useLocation } from 'react-router';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import type { ShopItem } from './shop';
+import { PageTransitions } from '@/app/PageTransition';
 import { ShopRedirect, ShoppingPage } from './ShoppingPage';
 
 const mutations = vi.hoisted(() => ({
@@ -256,4 +257,48 @@ test('the week chevrons walk the list a week at a time', () => {
   renderAt('/plan/2026-09-13/shop?store=winco');
   fireEvent.click(screen.getByRole('button', { name: 'Previous week' }));
   expect(screen.getAllByTestId('where')[0]!.textContent).toMatch(/^\/plan\/2026-09-06\/shop/);
+});
+
+// The list writes the selected store into its own query string. Tapping another
+// tab holds the list on stage while it leaves, and its stores can arrive in
+// that window. A replace from the leaving list resolved against its own path
+// and overwrote the tab just tapped, landing the reader back on the list.
+test('stores arriving while the list is leaving do not pull the reader back to it', () => {
+  Object.defineProperty(window, 'matchMedia', {
+    configurable: true,
+    value: () => ({ matches: false }),
+  });
+  Object.defineProperty(window.Element.prototype, 'animate', {
+    configurable: true,
+    value: () => ({}),
+  });
+  vi.useFakeTimers();
+  const stores = state.stores;
+  state.stores = [];
+  try {
+    render(
+      <MemoryRouter initialEntries={['/plan/2026-09-13/shop']}>
+        <Link to="/settings">Settings</Link>
+        <PageTransitions>
+          <Route path="/plan/:weekStart/shop" element={<ShoppingPage />} />
+          <Route path="/settings" element={<h1>Settings</h1>} />
+        </PageTransitions>
+        <Where />
+      </MemoryRouter>,
+    );
+    expect(screen.getByTestId('where').textContent).toBe('/plan/2026-09-13/shop');
+
+    // The stores land in the same tick the tap starts the list's exit.
+    state.stores = stores;
+    fireEvent.click(screen.getByRole('link', { name: 'Settings' }));
+    expect(screen.getByTestId('where').textContent).toBe('/settings');
+
+    act(() => void vi.advanceTimersByTime(2000));
+    expect(screen.getByTestId('where').textContent).toBe('/settings');
+    expect(screen.getByRole('heading', { name: 'Settings' })).toBeTruthy();
+  } finally {
+    delete (window as { matchMedia?: unknown }).matchMedia;
+    delete (window.Element.prototype as { animate?: unknown }).animate;
+    vi.useRealTimers();
+  }
 });

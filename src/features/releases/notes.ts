@@ -15,6 +15,7 @@ export const RELEASE_NOTES: Release[] = [
     new: [],
     fixed: [
       'Tapping Plan or Shop while already on it no longer slides the screen away and back.',
+      'Tapping another tab just after opening the shopping list no longer sends you back to the list.',
       'Back on a recipe after leaving Cook mode goes back to where you opened the recipe, not into Cook mode again.',
       'The screen no longer zooms in when you tap into a text field, or when you double-tap.',
     ],
