@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest';
-import { highlightStep } from './cookMode';
+import { highlightStep, openedFromRecipe, returnServings } from './cookMode';
 
 test('no ingredients mentioned: one unmatched part', () => {
   expect(highlightStep('Preheat the oven.', ['chicken thigh', 'lime'])).toEqual([
@@ -36,4 +36,21 @@ test('multiple different ingredients in one step', () => {
 
 test('no ingredient names at all', () => {
   expect(highlightStep('Serve warm.', [])).toEqual([{ text: 'Serve warm.', matched: false }]);
+});
+
+test('openedFromRecipe: only the marker the recipe page sets', () => {
+  expect(openedFromRecipe({ fromRecipe: true })).toBe(true);
+  expect(openedFromRecipe({ fromRecipe: 'yes' })).toBe(false);
+  expect(openedFromRecipe({})).toBe(false);
+  expect(openedFromRecipe(null)).toBe(false);
+  expect(openedFromRecipe(undefined)).toBe(false);
+});
+
+test('returnServings: a positive whole number, or null', () => {
+  expect(returnServings({ servings: 6 })).toBe(6);
+  expect(returnServings({ servings: 0 })).toBeNull();
+  expect(returnServings({ servings: 2.5 })).toBeNull();
+  expect(returnServings({ servings: '6' })).toBeNull();
+  expect(returnServings({ fromRecipe: true })).toBeNull();
+  expect(returnServings(null)).toBeNull();
 });

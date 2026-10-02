@@ -13,7 +13,10 @@ export const RELEASE_NOTES: Release[] = [
     version: 'next',
     date: '',
     new: [],
-    fixed: ['Tapping Plan or Shop while already on it no longer slides the screen away and back.'],
+    fixed: [
+      'Tapping Plan or Shop while already on it no longer slides the screen away and back.',
+      'Back on a recipe after leaving Cook mode goes back to where you opened the recipe, not into Cook mode again.',
+    ],
   },
   {
     version: '1.0.0',
