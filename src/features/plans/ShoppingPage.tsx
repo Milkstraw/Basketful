@@ -15,10 +15,10 @@ import {
   ShoppingBasket,
   Trash2,
 } from 'lucide-react';
-import { Link, Navigate, useLocation, useNavigate, useParams, useSearchParams } from 'react-router';
+import { Link, Navigate, useNavigate, useParams, useSearchParams } from 'react-router';
 import { toast } from 'sonner';
 import { TopBar } from '@/app/AppShell';
-import { useCurrentPathname } from '@/app/PageTransition';
+import { useIsLiveScreen } from '@/app/PageTransition';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
@@ -487,16 +487,16 @@ export function ShoppingPage() {
     storeList.find((s) => s.is_default) ??
     storeList[0];
 
-  // Only while this list is where the router is. A list on its way out is
-  // still mounted, and its stores can arrive mid-exit: a replace from here
-  // resolves against this screen's path, so it would overwrite the tab just
-  // tapped and land the reader back on the list.
-  const live = useCurrentPathname() === useLocation().pathname;
+  // Only while this list is where the history is. A list on its way out is
+  // still mounted, and its stores can arrive mid-exit or in the moment after
+  // a tap: a replace from here resolves against this list's path, so it would
+  // overwrite the tab just tapped and land the reader back on the list.
+  const isLive = useIsLiveScreen();
   useEffect(() => {
-    if (live && selected && storeParam !== selected.id) {
+    if (selected && storeParam !== selected.id && isLive()) {
       setSearchParams({ store: selected.id }, { replace: true });
     }
-  }, [live, selected, storeParam, setSearchParams]);
+  }, [selected, storeParam, setSearchParams, isLive]);
 
   useEffect(() => {
     if (selected && householdId) localStorage.setItem(lastTabKey(householdId), selected.id);

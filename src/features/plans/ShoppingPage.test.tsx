@@ -1,5 +1,14 @@
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
-import { Link, MemoryRouter, Route, Routes, useLocation } from 'react-router';
+import {
+  Link,
+  MemoryRouter,
+  Route,
+  Routes,
+  UNSAFE_NavigationContext,
+  useLocation,
+  type Navigator,
+} from 'react-router';
+import { useContext, useEffect } from 'react';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import type { ShopItem } from './shop';
 import { PageTransitions } from '@/app/PageTransition';
@@ -14,6 +23,8 @@ const mutations = vi.hoisted(() => ({
   deleteItem: vi.fn(),
   restoreItem: vi.fn(),
 }));
+/** Re-renders every mounted `useStores`, as a query resolving would. */
+const storeListeners = vi.hoisted(() => new Set<() => void>());
 const state = vi.hoisted(() => ({
   plan: null as unknown,
   items: [] as ShopItem[],
@@ -31,18 +42,28 @@ vi.mock('./api', () => ({
     isError: false,
   }),
 }));
-vi.mock('./shopApi', () => ({
-  usePlanItems: () => ({ data: state.items, isPending: false, isError: false, refetch: vi.fn() }),
-  usePlanItemsRealtime: () => {},
-  useStores: () => ({ data: state.stores, isPending: false }),
-  useToggleChecked: () => ({ mutate: mutations.toggleChecked, isPending: false }),
-  useToggleSkipped: () => ({ mutate: mutations.toggleSkipped, isPending: false }),
-  useQuickAddItem: () => ({ mutate: mutations.quickAdd, isPending: false }),
-  useSetItemPlacement: () => ({ mutateAsync: mutations.setPlacement, isPending: false }),
-  useUpdateItemQuantity: () => ({ mutateAsync: mutations.updateQuantity, isPending: false }),
-  useDeleteItem: () => ({ mutate: mutations.deleteItem, isPending: false }),
-  useRestoreItem: () => ({ mutate: mutations.restoreItem, isPending: false }),
-}));
+vi.mock('./shopApi', async () => {
+  const { useEffect, useReducer } = await vi.importActual<typeof import('react')>('react');
+  return {
+    useStores: () => {
+      const [, bump] = useReducer((n: number) => n + 1, 0);
+      useEffect(() => {
+        storeListeners.add(bump);
+        return () => void storeListeners.delete(bump);
+      }, []);
+      return { data: state.stores, isPending: false };
+    },
+    usePlanItems: () => ({ data: state.items, isPending: false, isError: false, refetch: vi.fn() }),
+    usePlanItemsRealtime: () => {},
+    useToggleChecked: () => ({ mutate: mutations.toggleChecked, isPending: false }),
+    useToggleSkipped: () => ({ mutate: mutations.toggleSkipped, isPending: false }),
+    useQuickAddItem: () => ({ mutate: mutations.quickAdd, isPending: false }),
+    useSetItemPlacement: () => ({ mutateAsync: mutations.setPlacement, isPending: false }),
+    useUpdateItemQuantity: () => ({ mutateAsync: mutations.updateQuantity, isPending: false }),
+    useDeleteItem: () => ({ mutate: mutations.deleteItem, isPending: false }),
+    useRestoreItem: () => ({ mutate: mutations.restoreItem, isPending: false }),
+  };
+});
 vi.mock('@/features/recipes/detailApi', () => ({
   usePlanDefaults: () => ({ data: { defaultServings: 4, weekStartDow: 0 }, isPending: false }),
 }));
@@ -301,4 +322,36 @@ test('stores arriving while the list is leaving do not pull the reader back to i
     delete (window.Element.prototype as { animate?: unknown }).animate;
     vi.useRealTimers();
   }
+});
+
+// The router pushes a tap's history entry at once and renders it in a
+// transition. Stores arriving in that gap re-render the list while even the
+// transition context still names it, so only the history itself can tell.
+test('stores arriving between a tap and its render do not overwrite the tap', () => {
+  const stores = state.stores;
+  state.stores = [];
+  const grabbed: { history?: Navigator } = {};
+  function Grab() {
+    const { navigator } = useContext(UNSAFE_NavigationContext);
+    useEffect(() => {
+      grabbed.history = navigator;
+    }, [navigator]);
+    return null;
+  }
+  render(
+    <MemoryRouter initialEntries={['/plan/2026-09-13/shop']}>
+      <Grab />
+      <PageTransitions>
+        <Route path="/plan/:weekStart/shop" element={<ShoppingPage />} />
+        <Route path="/settings" element={<h1>Settings</h1>} />
+      </PageTransitions>
+      <Where />
+    </MemoryRouter>,
+  );
+  act(() => {
+    grabbed.history!.push('/settings');
+    state.stores = stores;
+    storeListeners.forEach((bump) => bump());
+  });
+  expect(screen.getByTestId('where').textContent).toBe('/settings');
 });

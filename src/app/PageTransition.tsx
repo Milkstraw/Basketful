@@ -18,7 +18,13 @@ import {
   type CSSProperties,
   type ReactNode,
 } from 'react';
-import { Routes, useLocation, useNavigationType, type Location } from 'react-router';
+import {
+  Routes,
+  UNSAFE_NavigationContext,
+  useLocation,
+  useNavigationType,
+  type Location,
+} from 'react-router';
 import {
   exitDuration,
   isShellRoute,
@@ -169,6 +175,28 @@ export function useCurrentPathname(): string {
   const transition = useContext(TransitionContext);
   const displayed = useLocation().pathname;
   return transition?.current ?? displayed;
+}
+
+/**
+ * Asks, at the moment it is called, whether the calling screen is still where
+ * the history is. For a screen that rewrites its own URL from an effect.
+ *
+ * Neither `useLocation` nor `useCurrentPathname` can answer that. A screen on
+ * its way out still renders under its own location, and the router pushes a
+ * tap's history entry at once but renders it in a transition, so for a moment
+ * after the tap even the context still names the old screen. A replace made
+ * then resolves against the old path and overwrites the entry just pushed.
+ * The navigator is the history object for BrowserRouter and MemoryRouter
+ * alike; its `location` is the real one. If it has none, the context answers.
+ */
+export function useIsLiveScreen(): () => boolean {
+  const { navigator } = useContext(UNSAFE_NavigationContext);
+  const pathname = useLocation().pathname;
+  const current = useCurrentPathname();
+  return useCallback(() => {
+    const real = (navigator as { location?: { pathname: string } }).location?.pathname;
+    return (real ?? current) === pathname;
+  }, [navigator, pathname, current]);
 }
 
 /**
