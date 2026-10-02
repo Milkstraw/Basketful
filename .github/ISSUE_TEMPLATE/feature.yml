@@ -1,0 +1,37 @@
+name: Feature
+description: Something new, or a change to how Basketful works.
+labels: [feature]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: The problem
+      description: What is hard or missing today, and when you run into it.
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: What you would like
+      description: How it should work from your side of the screen.
+    validations:
+      required: true
+  - type: textarea
+    id: acceptance
+    attributes:
+      label: Acceptance criteria
+      description: >-
+        Given / When / Then. Claude fills this in if you leave it empty, and
+        builds only once you add the `ready` label. Most features also get a spec
+        file in docs/specs/, linked here once written.
+      placeholder: |
+        - Given ..., when ..., then ...
+  - type: textarea
+    id: nongoals
+    attributes:
+      label: Out of scope
+      description: What this deliberately does not include.
+  - type: textarea
+    id: questions
+    attributes:
+      label: Open questions

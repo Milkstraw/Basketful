@@ -37,7 +37,7 @@ import { reportError } from '@/lib/report';
 import { weekStart as weekStartOf } from '@/lib/servings';
 import type { UnitSystem } from '@/lib/units';
 import { cn } from '@/lib/utils';
-import { usePlan, usePlanListState } from './api';
+import { usePlan } from './api';
 import {
   DEFAULT_AISLE_ORDER,
   aisleGroups,
@@ -59,23 +59,19 @@ import {
   useUpdateItemQuantity,
   type Store,
 } from './shopApi';
-import { activeListWeekStart, addDays, isDateString, weekRangeLabel } from './weeks';
+import { activeWeekStart, addDays, isDateString, weekRangeLabel } from './weeks';
 
 const lastTabKey = (householdId: string) => `basketful:shop-tab:${householdId}`;
 
-/** /shop opens the active plan's list directly (spec 12 nav). */
+/** /shop opens this week's list (spec 12 nav). Spec: docs/specs/FIX-open-on-current-week.md. */
 export function ShopRedirect() {
   const household = useHousehold();
   const defaults = usePlanDefaults(household.data?.household_id);
-  const thisWeek = weekStartOf(new Date(), defaults.data?.weekStartDow ?? 0);
-  const householdId = defaults.data ? household.data?.household_id : undefined;
-  const current = usePlanListState(householdId, thisWeek);
-  const next = usePlanListState(householdId, addDays(thisWeek, 7));
-  if (defaults.isError || current.isError || next.isError) {
-    return <Navigate to={`/plan/${thisWeek}/shop`} replace />;
+  if (defaults.isError) {
+    return <Navigate to={`/plan/${weekStartOf(new Date(), 0)}/shop`} replace />;
   }
-  if (!defaults.data || current.isPending || next.isPending) return <ShopSkeleton />;
-  const week = activeListWeekStart(new Date(), defaults.data.weekStartDow, current.data, next.data);
+  if (!defaults.data) return <ShopSkeleton />;
+  const week = activeWeekStart(new Date(), defaults.data.weekStartDow);
   return <Navigate to={`/plan/${week}/shop`} replace />;
 }
 

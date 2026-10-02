@@ -1,0 +1,55 @@
+name: Bug
+description: Something in Basketful is broken or behaves wrongly.
+labels: [bug]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened
+      description: What you saw. A screenshot helps.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      placeholder: |
+        1. Open the Plan tab
+        2. Tap ...
+        3. See ...
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: What should have happened
+    validations:
+      required: true
+  - type: input
+    id: device
+    attributes:
+      label: Device and browser
+      placeholder: iPhone 15, Safari / installed app
+  - type: dropdown
+    id: frequency
+    attributes:
+      label: How often
+      options:
+        - Every time
+        - Sometimes
+        - Once, not reproduced yet
+  - type: textarea
+    id: acceptance
+    attributes:
+      label: Acceptance criteria
+      description: >-
+        Given / When / Then. Claude fills this in if you leave it empty, and
+        builds only once you add the `ready` label. For a small fix this issue is the
+        spec.
+      placeholder: |
+        - Given ..., when ..., then ...
+  - type: textarea
+    id: nongoals
+    attributes:
+      label: Out of scope
+      description: Anything this fix should deliberately not touch.

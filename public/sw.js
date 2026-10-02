@@ -9,11 +9,15 @@
 // Data is always live (spec 12 "PWA") — only the shell is cached. Every
 // early `return` below (before respondWith) means "let the browser handle
 // this request untouched", which is what keeps that promise.
+//
+// REL-04: /version.json is excluded too. It is how a running app learns a
+// newer deploy exists, so a cached copy would only ever agree with it.
 const CACHE_NAME = 'basketful-shell-v1';
 const SHELL_ASSETS = ['/', '/index.html', '/manifest.webmanifest'];
 
 function isExcluded(url) {
   if (url.pathname.startsWith('/.netlify/functions/')) return true;
+  if (url.pathname === '/version.json') return true;
   if (url.hostname.endsWith('.supabase.co')) return true;
   if (url.hostname === '127.0.0.1' && url.port === '54321') return true;
   return false;

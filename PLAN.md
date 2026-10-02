@@ -480,7 +480,7 @@ Re-import re-runs this step and overwrites the object.
 
 **Photo upload for manual recipes** (MUST, phase 3): the edit form has a
 photo field that opens the phone's camera or library (`<input type="file"
-accept="image/*" capture="environment">`). The client resizes on a canvas to
+accept="image/*">`, with no `capture` attribute: `capture` hides the library on iOS). The client resizes on a canvas to
 1600 px longest edge, JPEG 0.82, and uploads directly to the same bucket path
 via the Supabase client (RLS allows it), then sets `image_path`. Also
 available on imported recipes to replace the copied image. Removing a photo

@@ -39,13 +39,14 @@ follow-up commit adds the fix and tests for them. The e2e runs in
   frame.
 
 - **Today:** two of the four tabs are not routes. `TAB_PATHS`
-  (`src/app/motion.ts:9`) points the nav pill (`src/app/AppShell.tsx:34`, a
-  plain `<Link to>`) at `/plan` and `/shop`, and both are redirect-only:
-  `PlanRedirect` (`src/features/plans/PlanPage.tsx:107`) and `ShopRedirect`
-  (`src/features/plans/ShoppingPage.tsx:67`) read the active week from a query
-  and render `<Navigate replace>` to `/plan/:weekStart` and
-  `/plan/:weekStart/shop`. Recipes and Settings redirect nowhere — which is
-  exactly the split the report describes.
+  (`src/app/motion.ts:9`) points the nav pill (`src/app/AppShell.tsx`, a plain
+  `<Link to>`) at `/plan` and `/shop`, and both are redirect-only:
+  `PlanRedirect` (`src/features/plans/PlanPage.tsx:106`) and `ShopRedirect`
+  (`src/features/plans/ShoppingPage.tsx:67`) take the household's start day
+  from `usePlanDefaults`, work out the active week, and render
+  `<Navigate replace>` to `/plan/:weekStart` and `/plan/:weekStart/shop`.
+  Recipes and Settings redirect nowhere — which is exactly the split the report
+  describes.
 
 - **The mechanism:** `PageTransitions` treated every `REPLACE` as "commit now",
   setting `deadline.current = 0` and `setOutgoing(null)`. That cancels an exit
@@ -59,7 +60,7 @@ follow-up commit adds the fix and tests for them. The e2e runs in
   3. The `REPLACE` lands, takes the cancel branch, drops the held screen and
      clears the timer. No exit phase ever renders.
 
-- **Why the first time works:** on the first visit the redirect's queries are
+- **Why the first time works:** on the first visit the redirect's query is
   pending, so the route renders `PlanSkeleton` / `ShopSkeleton` instead of
   `<Navigate>`. The exit runs to completion; the redirect route is not mounted
   during the hold (the held screen is), so it remounts after the commit and
@@ -71,7 +72,7 @@ follow-up commit adds the fix and tests for them. The e2e runs in
   the incoming route renders is mounted while the old screen is held, so a
   query that resolves during the hold cannot redirect until after the commit.
   In particular `ShoppingPage`'s `?store=` rewrite
-  (`ShoppingPage.tsx:493-497`) always arrives with the hold already over.
+  (`ShoppingPage.tsx:489-493`) always arrives with the hold already over.
 
 - **The re-tap trap:** on `/plan/:weekStart`, tapping Plan pushes `/plan`, a
   different path, so the same-path rule does not see it. The redirect then
