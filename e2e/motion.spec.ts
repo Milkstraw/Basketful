@@ -139,3 +139,20 @@ test('a second tap on Plan, already on Plan, does not swipe', async ({ page }) =
   await expectSettled(page);
   expect(await sawExit(page)).toBe(false);
 });
+
+// #88: the same for Shop. /shop redirects to the week's list, so a second tap
+// on Shop is a push to a new path that comes straight back.
+test('a second tap on Shop, already on Shop, does not swipe', async ({ page }) => {
+  await signIn(page);
+
+  await page.getByRole('link', { name: 'Shop' }).click();
+  await expect(page).toHaveURL(/\/plan\/[^/]+\/shop/);
+  await expectSettled(page);
+  const list = new URL(page.url()).pathname;
+
+  await watchForExit(page);
+  await page.getByRole('link', { name: 'Shop' }).click();
+  await expect(page).toHaveURL((url) => url.pathname === list);
+  await expectSettled(page);
+  expect(await sawExit(page)).toBe(false);
+});

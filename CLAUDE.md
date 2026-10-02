@@ -106,7 +106,13 @@ npm run lint && npm run typecheck && npm test
 ```
 
 All three must pass. If a Playwright smoke test exists for the area you
-touched, run it against `npm run dev` too.
+touched, run it against `npm run dev:local` too (`npx supabase start` first).
+
+CI runs the whole Playwright suite (`npm run test:e2e`, an iPhone 13 in
+WebKit) on every push and PR, in the `e2e` job; a failure uploads the HTML
+report and traces as the `playwright-report` artifact. **Whenever a phone flow
+breaks, add an `e2e/` test that fails on the bug and passes on the fix**, in
+the same branch as the fix.
 
 A `pre-push` hook in `.githooks/` refuses any push to `main`: all work lands
 through a PR from its issue branch. `npm install` points git at it; to wire it
