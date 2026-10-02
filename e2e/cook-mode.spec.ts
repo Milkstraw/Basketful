@@ -15,7 +15,11 @@ async function signIn(page: Page) {
   await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
 }
 
-/** A fresh recipe, then the library with it found and opened, so the history is library → recipe. */
+/**
+ * A fresh recipe, then the library and the recipe as two history entries, so
+ * the history is library → recipe. Loaded by URL rather than by searching the
+ * library, whose results re-render under a click.
+ */
 async function openFromLibrary(page: Page, title: string) {
   await page.goto('/recipes/new');
   await page.getByLabel('Title').fill(title);
@@ -23,11 +27,11 @@ async function openFromLibrary(page: Page, title: string) {
   await page.getByLabel('Ingredients').fill('1 onion');
   await page.getByRole('button', { name: 'Save recipe' }).click();
   await expect(page.getByRole('heading', { name: title })).toBeVisible();
+  const recipe = new URL(page.url()).pathname;
 
   await page.goto('/recipes');
-  await page.getByRole('button', { name: 'Search' }).click();
-  await page.getByRole('searchbox', { name: 'Search recipes' }).fill(title);
-  await page.getByRole('link', { name: new RegExp(title) }).click();
+  await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
+  await page.goto(recipe);
   await expect(page.getByRole('heading', { name: title })).toBeVisible();
 }
 

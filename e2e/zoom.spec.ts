@@ -72,14 +72,11 @@ test('focusing a field in Settings, aisle picker included, does not zoom', async
   await expectNoZoomOnFocus(page, page.locator('main'));
 
   // The item sheet holds the native aisle and store selects.
-  const name = `smoke zoom ${Date.now()}-${testInfo.workerIndex}`;
-  await page.getByRole('textbox', { name: 'New ingredient name' }).fill(name);
-  await page.getByRole('button', { name: 'Add', exact: true }).click();
-  // The catalog may tidy the name it stores, so take the first row's edit.
-  await page
-    .getByRole('button', { name: /^Edit / })
-    .first()
-    .click();
+  const name = `zoomcheck${Date.now()}w${testInfo.workerIndex}`;
+  const newIngredient = page.getByRole('textbox', { name: 'New ingredient name' });
+  await newIngredient.fill(name);
+  await newIngredient.press('Enter');
+  await page.getByRole('button', { name: `Edit ${name}` }).click();
   const sheet = page.getByRole('dialog');
   await expect(sheet.locator('select').first()).toBeVisible();
   await expectNoZoomOnFocus(page, sheet, 3);
