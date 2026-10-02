@@ -1,4 +1,4 @@
-import { expect, test, type Locator, type Page } from '@playwright/test';
+import { expect, test, type Locator, type Page } from './fixtures';
 
 // #78: iOS zooms the page on focusing any field whose text is under 16 px and
 // never zooms back out. WebKit here is not iOS and may not zoom on its own, so
@@ -14,10 +14,6 @@ async function signIn(page: Page) {
   // Sign-in restores the route it was asked from (/recipes) once; wait for it
   // so a later goto() is not pulled back to the library.
   await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
-  // And let the library's first fetches finish: WebKit can fail or stall a
-  // goto() that starts while they are in flight ("internal error", or a load
-  // that never fires), which CI hit on the step straight after sign-in.
-  await page.waitForLoadState('networkidle');
 }
 
 /** Text fields only: a checkbox or a hidden file input brings up no keyboard. */

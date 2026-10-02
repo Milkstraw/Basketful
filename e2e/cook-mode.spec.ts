@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Page } from './fixtures';
 
 // #80: leaving Cook mode with its exit button used to push a second copy of
 // the recipe, so the recipe's Back reopened Cook mode instead of returning to
@@ -13,10 +13,6 @@ async function signIn(page: Page) {
   // Sign-in restores the route it was asked from (/recipes) once; wait for it
   // so a later goto() is not pulled back to the library.
   await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
-  // And let the library's first fetches finish: WebKit can fail or stall a
-  // goto() that starts while they are in flight ("internal error", or a load
-  // that never fires), which CI hit on the step straight after sign-in.
-  await page.waitForLoadState('networkidle');
 }
 
 /**

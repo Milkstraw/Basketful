@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test';
+import { expect, settle, test, type Page } from './fixtures';
 
 // Spec 10 smoke: two onion recipes → "yellow onion — 2" with a link icon →
 // sources page → recipe detail with / without the source icon; a check
@@ -13,10 +13,6 @@ async function signIn(page: Page) {
   // Sign-in restores the route it was asked from (/recipes) once; wait for it
   // so a later goto() is not pulled back to the library.
   await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
-  // And let the library's first fetches finish: WebKit can fail or stall a
-  // goto() that starts while they are in flight ("internal error", or a load
-  // that never fires), which CI hit on the step straight after sign-in.
-  await page.waitForLoadState('networkidle');
 }
 
 /** A Sunday (default week start) far in the future, unique per run, so earlier runs' plans don't add onions. */
@@ -129,6 +125,8 @@ test('two onion recipes share one row, sources, and a synced check', async ({
       }),
     ),
   );
+  // The second phone is outside the fixture, so it settles by hand.
+  await settle(phone);
   await phone.goto(shop);
   await subscribed;
   const phoneBox = phone.getByRole('checkbox', { name: 'Mark yellow onion bought' });

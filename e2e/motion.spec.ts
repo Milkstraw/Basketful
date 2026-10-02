@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Page } from './fixtures';
 
 // P4-04, docs/design/motion.md. The transition holds a screen while it leaves,
 // so the risk it carries is content stranded off frame or left invisible. Both
@@ -14,10 +14,6 @@ async function signIn(page: Page) {
   // Sign-in restores the route it was asked from (/recipes) once; wait for it
   // so a later goto() is not pulled back to the library.
   await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
-  // And let the library's first fetches finish: WebKit can fail or stall a
-  // goto() that starts while they are in flight ("internal error", or a load
-  // that never fires), which CI hit on the step straight after sign-in.
-  await page.waitForLoadState('networkidle');
 }
 
 /**

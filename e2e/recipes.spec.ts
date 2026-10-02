@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect, test } from './fixtures';
 
 // Spec 10 smoke: import → library with tags; edit → our version → switcher →
 // filter. Needs the local stack (`npx supabase start`) and `npm run dev:local`
@@ -45,10 +45,6 @@ test('import, edit as our version, and filter', async ({ page }) => {
   // Sign-in restores the route it was asked from (/recipes) once; wait for it
   // so a later goto() is not pulled back to the library.
   await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
-  // And let the library's first fetches finish: WebKit can fail or stall a
-  // goto() that starts while they are in flight ("internal error", or a load
-  // that never fires), which CI hit on the step straight after sign-in.
-  await page.waitForLoadState('networkidle');
 
   // Import and save.
   await page.goto('/recipes/import');
@@ -92,10 +88,6 @@ test('add a recipe to a day from the plan', async ({ page }) => {
   // Sign-in restores the route it was asked from (/recipes) once; wait for it
   // so a later goto() is not pulled back to the library.
   await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
-  // And let the library's first fetches finish: WebKit can fail or stall a
-  // goto() that starts while they are in flight ("internal error", or a load
-  // that never fires), which CI hit on the step straight after sign-in.
-  await page.waitForLoadState('networkidle');
 
   await page.goto('/recipes/new');
   await page.getByLabel('Title').fill(title);
