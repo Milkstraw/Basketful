@@ -1,5 +1,12 @@
 name: CI
-on: [push, pull_request]
+# Once per PR (each push to it re-runs), and on main after a merge. Not on
+# every push to every branch as well: that ran each job twice per push to a
+# PR, and the repo is private, so Actions minutes are metered. A branch with
+# no PR yet relies on the local gate in CLAUDE.md "Before every push".
+on:
+  push:
+    branches: [main]
+  pull_request:
 jobs:
   check:
     runs-on: ubuntu-latest
