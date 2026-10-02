@@ -18,6 +18,7 @@ import {
 import { DEFAULT_AISLE_ORDER } from '@/features/plans/shop';
 import type { CatalogItem, CatalogItemEdits } from './catalogApi';
 import type { Store } from './storesApi';
+import { FORM_TEXT } from '@/components/formText';
 
 export function CatalogItemSheet({
   item,
@@ -85,7 +86,7 @@ export function CatalogItemSheet({
             Aisle
           </span>
           <select
-            className="h-12 rounded-pill bg-bg-top px-4 text-body text-ink"
+            className={`h-12 rounded-pill bg-bg-top px-4 ${FORM_TEXT} text-ink`}
             value={categoryValue}
             onChange={(e) => setCategory(e.target.value)}
           >
@@ -102,7 +103,7 @@ export function CatalogItemSheet({
             Store
           </span>
           <select
-            className="h-12 rounded-pill bg-bg-top px-4 text-body text-ink"
+            className={`h-12 rounded-pill bg-bg-top px-4 ${FORM_TEXT} text-ink`}
             value={storeIdValue}
             onChange={(e) => setStoreId(e.target.value)}
           >

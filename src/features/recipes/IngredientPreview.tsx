@@ -3,8 +3,9 @@
 import { Badge } from '@/components/ui/badge';
 import { Input } from '@/components/ui/input';
 import type { IngredientRow } from './api';
+import { FORM_TEXT } from '@/components/formText';
 
-const small = 'h-10 rounded-[14px] px-3 text-[14px]';
+const small = `h-10 rounded-[14px] px-3 ${FORM_TEXT}`;
 
 export function IngredientPreview({
   rows,
