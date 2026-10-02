@@ -51,7 +51,8 @@ test('recipe → Cook mode → exit → Back lands on the library', async ({ pag
 
   await page.getByRole('button', { name: 'Back' }).click();
   await expect(page).toHaveURL(/\/recipes(\?|$)/);
-  await expect(page.getByRole('heading', { name: title })).toBeHidden();
+  // The library lists the recipe as a card (an h2); its own page's h1 is gone.
+  await expect(page.getByRole('heading', { level: 1, name: title })).toBeHidden();
 
   // Back again goes further back, never into Cook mode.
   await page.goBack();
