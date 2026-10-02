@@ -22,7 +22,7 @@ body:
       label: Acceptance criteria
       description: >-
         Given / When / Then. Claude fills this in if you leave it empty, and
-        waits for your nod before building. Most features also get a spec
+        builds only once you add the `ready` label. Most features also get a spec
         file in docs/specs/, linked here once written.
       placeholder: |
         - Given ..., when ..., then ...
