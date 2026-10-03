@@ -57,6 +57,7 @@ Two things collide when specs are picked up in parallel rather than in order:
 | Spec | Issue | Status |
 | --- | --- | --- |
 | [#67 — Issue-per-branch workflow](67-issue-workflow.md) | [#67](https://github.com/Milkstraw/Grocery-List/issues/67) | Done |
+| [#74 — Step ingredients](74-step-ingredients.md) | [#74](https://github.com/Milkstraw/Grocery-List/issues/74) | Built |
 
 ## Phase 5–8 specs (historical)
 
