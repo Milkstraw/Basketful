@@ -19,6 +19,7 @@ export const RELEASE_NOTES: Release[] = [
       'Back on a recipe after leaving Cook mode goes back to where you opened the recipe, not into Cook mode again.',
       'The screen no longer zooms in when you tap into a text field, or when you double-tap.',
       'Opening an item on the shopping list, the library filters, or an ingredient in Settings no longer brings up the keyboard until you tap a field.',
+      'When a recipe link cannot be imported, the Add by hand button now looks like a button on a computer screen.',
     ],
   },
   {
