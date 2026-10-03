@@ -1,5 +1,5 @@
 import { fireEvent, render, screen } from '@testing-library/react';
-import { expect, test, vi } from 'vitest';
+import { describe, expect, test, vi } from 'vitest';
 import type { IngredientRow } from './api';
 import { RecipeForm, type FormAction } from './RecipeForm';
 
@@ -9,6 +9,7 @@ vi.mock('./api', () => ({
   useCreateTag: () => ({ mutateAsync: vi.fn() }),
 }));
 vi.mock('./detailApi', () => ({ usePlanDefaults: () => ({ data: undefined }) }));
+vi.mock('@/features/settings/catalogApi', () => ({ useCatalog: () => ({ data: undefined }) }));
 
 const row = (name: string): IngredientRow => ({
   position: 0,
@@ -112,4 +113,73 @@ test('fixing a marked field clears its mark without another submit', () => {
   fireEvent.change(title(), { target: { value: 'Soup' } });
   expect(title().getAttribute('aria-invalid')).toBe('false');
   expect(screen.queryByText('Give the recipe a title.')).toBeNull();
+});
+
+// #84: ingredients the steps never mention, and names that look broken.
+describe('the check note', () => {
+  const lines = (...l: string[]) => ({ ingredientLines: l });
+  const steps = [{ text: 'Brown the beef.' }, { text: 'Serve.' }];
+  const note = () => screen.queryByRole('status')?.textContent ?? null;
+
+  test('two or more ingredients no step mentions are named', () => {
+    renderForm({
+      initial: {
+        title: 'Tacos',
+        ...lines('1 lb beef', '1 cup sour cream', '2 tsp dill'),
+        instructions: steps,
+      },
+    });
+    expect(note()).toBe(
+      "2 ingredients aren't in any step: sour cream, dill. Check their names before saving.",
+    );
+  });
+
+  test('one, or none, says nothing', () => {
+    renderForm({ initial: { title: 'Tacos', ...lines('1 lb beef', 'salt'), instructions: steps } });
+    expect(note()).toBeNull();
+  });
+
+  // Today's parser reads these lines cleanly; broken names come from rows saved
+  // before the fix, which the edit screen hands the form as rows.
+  const saved = (...names: string[]) => ({ ingredientRows: names.map(row) });
+
+  test('a broken name is named even when it is the only problem', () => {
+    renderForm({
+      initial: { title: 'Tacos', ...saved('beef', 'tomatoes ('), instructions: steps },
+    });
+    expect(note()).toBe('Looks broken: tomatoes (. Fix the name before saving.');
+  });
+
+  test('a recipe with no steps gets no unmatched note, but broken names are flagged', () => {
+    renderForm({
+      initial: { title: 'Pizza', ...saved('flour', 'salt', 'egg', 'each garlic powder') },
+    });
+    expect(note()).toBe('Looks broken: each garlic powder. Fix the name before saving.');
+  });
+
+  test('editing a name in the preview updates the note', () => {
+    renderForm({
+      initial: { title: 'Tacos', ...lines('1 lb beef', 'tomatoes ('), instructions: steps },
+    });
+    expect(note()).toContain('Looks broken: tomatoes (');
+    fireEvent.change(screen.getByLabelText('Name for tomatoes ('), {
+      target: { value: 'tomatoes' },
+    });
+    expect(note()).toBeNull();
+  });
+
+  test('editing the steps updates the note', () => {
+    renderForm({
+      initial: {
+        title: 'Tacos',
+        ...lines('1 lb beef', '1 cup sour cream', '2 tsp dill'),
+        instructions: steps,
+      },
+    });
+    expect(note()).toContain("2 ingredients aren't in any step");
+    fireEvent.change(screen.getByLabelText('Instructions'), {
+      target: { value: 'Brown the beef.\nTop with sour cream and dill.' },
+    });
+    expect(note()).toBeNull();
+  });
 });
