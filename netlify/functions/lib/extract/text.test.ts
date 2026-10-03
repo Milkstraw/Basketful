@@ -1,0 +1,175 @@
+import { describe, expect, test } from 'vitest';
+import { extractRecipes } from './index';
+import { extractFromText, extractPlainText, SNAPSHOT_TEXT_LIMIT, textMinutes } from './text';
+
+// What Safari puts on the clipboard when you select a WP Recipe Maker card on
+// a phone: buttons, checkboxes, and labels on their own lines.
+const WPRM_COPY = `Creamy Tomato Soup
+5 from 23 votes
+Print Recipe Pin Recipe
+A weeknight soup from the pantry.
+Prep Time
+10
+minutes
+Cook Time
+30
+minutes
+Servings
+4
+people
+Ingredients
+1x2x3x
+US CustomaryMetric
+▢ 2 tablespoons olive oil
+▢ 1 onion (, finely chopped)
+For the topping:
+▢ ½ cup cream
+Instructions
+1. Heat the oil in a large pot.
+2. Add the onion and cook until soft.
+Step 3: Stir in the cream.
+Notes
+Freezes well for a month.
+Nutrition
+Calories: 210kcal
+`;
+
+describe('extractPlainText', () => {
+  test('reads a copied recipe card: title, meta, ingredients with sections, numbered steps, notes', () => {
+    const r = extractPlainText(WPRM_COPY);
+    expect(r).toMatchObject({
+      confidence: 'low',
+      source: 'heuristic',
+      title: 'Creamy Tomato Soup',
+      servings: 4,
+      prepMinutes: 10,
+      cookMinutes: 30,
+      ingredients: [
+        '2 tablespoons olive oil',
+        '1 onion (, finely chopped)',
+        'For the topping:',
+        '½ cup cream',
+      ],
+      instructions: [
+        { text: 'Heat the oil in a large pot.' },
+        { text: 'Add the onion and cook until soft.' },
+        { text: 'Stir in the cream.' },
+      ],
+      notes: 'Freezes well for a month.',
+      image: null,
+    });
+    expect(r.snapshot).toEqual({ text: WPRM_COPY });
+  });
+
+  test('labels and values on one line, colons on headings, bullets and a bare "For the" section', () => {
+    const r = extractPlainText(
+      [
+        'Lentil Soup',
+        'Serves: 6',
+        'Prep time: 15 mins',
+        'Total time: 1 hr 5 min',
+        '',
+        'Ingredients:',
+        '- 1 cup lentils',
+        '• 4 cups stock',
+        'For the garnish',
+        '* parsley',
+        '',
+        'Directions:',
+        'Rinse the lentils.',
+        'Sauce:',
+        'Simmer for 40 minutes.',
+      ].join('\r\n'),
+    );
+    expect(r.servings).toBe(6);
+    expect(r.prepMinutes).toBe(15);
+    expect(r.totalMinutes).toBe(65);
+    expect(r.ingredients).toEqual(['1 cup lentils', '4 cups stock', 'For the garnish:', 'parsley']);
+    expect(r.instructions).toEqual([
+      { text: 'Rinse the lentils.' },
+      { section: 'Sauce', text: 'Simmer for 40 minutes.' },
+    ]);
+  });
+
+  test('a step that starts with an amount keeps it', () => {
+    const r = extractPlainText('Eggs\nIngredients\n2 eggs\nMethod\n2 eggs go in the pan first.');
+    expect(r.instructions).toEqual([{ text: '2 eggs go in the pan first.' }]);
+  });
+
+  test('stops at a second ingredients heading: the next recipe on the page', () => {
+    const r = extractPlainText(
+      'Soup\nIngredients\n1 cup stock\nInstructions\nHeat.\nBread\nIngredients\n2 cups flour',
+    );
+    expect(r.ingredients).toEqual(['1 cup stock']);
+    expect(r.instructions).toEqual([{ text: 'Heat.' }, { text: 'Bread' }]);
+  });
+
+  test('no ingredients heading, or a heading with nothing under it, is nothing found', () => {
+    const none = extractPlainText('Just a story about my grandmother.\nShe liked soup.');
+    expect(none).toMatchObject({
+      confidence: 'none',
+      title: 'Just a story about my grandmother.',
+      ingredients: [],
+    });
+    expect(extractPlainText('Soup\nIngredients\nSauce:\nInstructions\nHeat.').confidence).toBe(
+      'none',
+    );
+  });
+
+  test('the snapshot keeps the paste, cut to the limit', () => {
+    const long = `Soup\nIngredients\n1 cup stock\n${'x'.repeat(SNAPSHOT_TEXT_LIMIT)}`;
+    const snapshot = extractPlainText(long).snapshot as { text: string };
+    expect(snapshot.text).toHaveLength(SNAPSHOT_TEXT_LIMIT);
+  });
+});
+
+describe('textMinutes', () => {
+  test.each([
+    ['15 minutes', 15],
+    ['1 hour 30 mins', 90],
+    ['1 hr 5 min', 65],
+    ['2 hours', 120],
+    ['45', 45],
+    ['soon', null],
+    ['0 minutes', null],
+  ])('%s', (value, minutes) => expect(textMinutes(value)).toBe(minutes));
+});
+
+describe('extractFromText', () => {
+  const jsonLd = {
+    '@context': 'https://schema.org',
+    '@type': 'Recipe',
+    name: 'Soup',
+    recipeIngredient: ['1 cup stock'],
+    recipeInstructions: [{ '@type': 'HowToStep', text: 'Heat.' }],
+    image: '/soup.jpg',
+  };
+  const source = `<html><head><script type="application/ld+json">${JSON.stringify(jsonLd)}</script></head><body><p>Soup</p></body></html>`;
+
+  test('pasted page source reads the same as importing that page', () => {
+    expect(extractFromText(source, 'https://example.com/soup')).toEqual(
+      extractRecipes(source, 'https://example.com/soup'),
+    );
+  });
+
+  test('a bare JSON-LD document reads as structured data', () => {
+    const [r] = extractFromText(JSON.stringify(jsonLd), null);
+    expect(r).toMatchObject({
+      confidence: 'high',
+      source: 'jsonld',
+      title: 'Soup',
+      ingredients: ['1 cup stock'],
+    });
+  });
+
+  test('source with no recipe in it is nothing found, and keeps the paste as its snapshot', () => {
+    const [r] = extractFromText('<html><body><h1>About us</h1></body></html>', null);
+    expect(r).toMatchObject({ confidence: 'none', title: 'About us' });
+    expect(r!.snapshot).toEqual({ text: '<html><body><h1>About us</h1></body></html>' });
+  });
+
+  test('plain text goes to the line reader', () => {
+    const [r] = extractFromText(WPRM_COPY, null);
+    expect(r).toMatchObject({ confidence: 'low', title: 'Creamy Tomato Soup' });
+  });
+});
