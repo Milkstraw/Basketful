@@ -116,10 +116,17 @@ the timing.
   its items already carry, so nothing replays wholesale. That is why the
   stage's key is the path and never `location.key`, which the router mints
   afresh for a query-only entry.
-- A redirect (`/plan` -> `/plan/:week`) skips the exit for the same reason, but
-  it does change the path, so the stage re-keys and the new screen rises from
-  delay 0. On a cold Shop tab that means the skeleton rises under `/shop` and
-  the real list rises again under `/plan/:week/shop`.
+- A redirect (`/plan` -> `/plan/:week`) starts no exit of its own for the
+  same reason, and it does not cancel the one already running either: with
+  the week cached, the redirect fires in the same tick the tab lands, and
+  cancelling there cost every hop onto Plan and Shop its swipe
+  (`docs/specs/FIX-redirect-cancels-page-transition.md`). A redirect that
+  lands back on the screen being held — a second tap on Plan or Shop, whose
+  pill links are `/plan` and `/shop` rather than the path on screen — commits
+  at once, like any same-tab tap. A redirect does change the path, so the
+  stage re-keys and the new screen rises from delay 0. On a cold Shop tab that
+  means the skeleton rises under `/shop` and the real list rises again under
+  `/plan/:week/shop`.
 - A list that re-orders in place still animates, and the owner has chosen to
   keep that: React moves those nodes rather than recreating them, and a moved
   node restarts its CSS animation. Each card keeps the delay it was marked

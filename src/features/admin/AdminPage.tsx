@@ -22,6 +22,7 @@ import {
 } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { Skeleton } from '@/components/ui/skeleton';
+import { FORM_TEXT } from '@/components/formText';
 import { useLibrary } from '@/features/recipes/libraryApi';
 import {
   adminErrorMessage,
@@ -92,7 +93,7 @@ function Note({ children }: { children: React.ReactNode }) {
   return <p className="text-row text-muted">{children}</p>;
 }
 
-const selectClass = 'h-12 rounded-pill bg-bg-top px-4 text-body text-ink';
+const selectClass = `h-12 rounded-pill bg-bg-top px-4 ${FORM_TEXT} text-ink`;
 
 export function AdminPage() {
   const admin = usePlatformAdmin();

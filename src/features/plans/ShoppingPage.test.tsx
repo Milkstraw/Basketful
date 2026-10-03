@@ -1,7 +1,17 @@
-import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
-import { MemoryRouter, Route, Routes, useLocation } from 'react-router';
+import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
+import {
+  Link,
+  MemoryRouter,
+  Route,
+  Routes,
+  UNSAFE_NavigationContext,
+  useLocation,
+  type Navigator,
+} from 'react-router';
+import { useContext, useEffect } from 'react';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import type { ShopItem } from './shop';
+import { PageTransitions } from '@/app/PageTransition';
 import { ShopRedirect, ShoppingPage } from './ShoppingPage';
 
 const mutations = vi.hoisted(() => ({
@@ -13,6 +23,8 @@ const mutations = vi.hoisted(() => ({
   deleteItem: vi.fn(),
   restoreItem: vi.fn(),
 }));
+/** Re-renders every mounted `useStores`, as a query resolving would. */
+const storeListeners = vi.hoisted(() => new Set<() => void>());
 const state = vi.hoisted(() => ({
   plan: null as unknown,
   items: [] as ShopItem[],
@@ -30,18 +42,28 @@ vi.mock('./api', () => ({
     isError: false,
   }),
 }));
-vi.mock('./shopApi', () => ({
-  usePlanItems: () => ({ data: state.items, isPending: false, isError: false, refetch: vi.fn() }),
-  usePlanItemsRealtime: () => {},
-  useStores: () => ({ data: state.stores, isPending: false }),
-  useToggleChecked: () => ({ mutate: mutations.toggleChecked, isPending: false }),
-  useToggleSkipped: () => ({ mutate: mutations.toggleSkipped, isPending: false }),
-  useQuickAddItem: () => ({ mutate: mutations.quickAdd, isPending: false }),
-  useSetItemPlacement: () => ({ mutateAsync: mutations.setPlacement, isPending: false }),
-  useUpdateItemQuantity: () => ({ mutateAsync: mutations.updateQuantity, isPending: false }),
-  useDeleteItem: () => ({ mutate: mutations.deleteItem, isPending: false }),
-  useRestoreItem: () => ({ mutate: mutations.restoreItem, isPending: false }),
-}));
+vi.mock('./shopApi', async () => {
+  const { useEffect, useReducer } = await vi.importActual<typeof import('react')>('react');
+  return {
+    useStores: () => {
+      const [, bump] = useReducer((n: number) => n + 1, 0);
+      useEffect(() => {
+        storeListeners.add(bump);
+        return () => void storeListeners.delete(bump);
+      }, []);
+      return { data: state.stores, isPending: false };
+    },
+    usePlanItems: () => ({ data: state.items, isPending: false, isError: false, refetch: vi.fn() }),
+    usePlanItemsRealtime: () => {},
+    useToggleChecked: () => ({ mutate: mutations.toggleChecked, isPending: false }),
+    useToggleSkipped: () => ({ mutate: mutations.toggleSkipped, isPending: false }),
+    useQuickAddItem: () => ({ mutate: mutations.quickAdd, isPending: false }),
+    useSetItemPlacement: () => ({ mutateAsync: mutations.setPlacement, isPending: false }),
+    useUpdateItemQuantity: () => ({ mutateAsync: mutations.updateQuantity, isPending: false }),
+    useDeleteItem: () => ({ mutate: mutations.deleteItem, isPending: false }),
+    useRestoreItem: () => ({ mutate: mutations.restoreItem, isPending: false }),
+  };
+});
 vi.mock('@/features/recipes/detailApi', () => ({
   usePlanDefaults: () => ({ data: { defaultServings: 4, weekStartDow: 0 }, isPending: false }),
 }));
@@ -231,13 +253,13 @@ test('an empty list offers a way back to the plan', () => {
   expect(screen.getAllByTestId('where').at(-1)!.textContent).toBe('/plan/2026-09-13');
 });
 
-// Today is in the week of Sep 13 (the suite's fake clock), so "next week" is
-// Sep 20. A list built for next week used to be unreachable: the tab opened
-// this week's empty list and nothing led anywhere else.
-test('the Shop tab opens next week when that is where the list is', () => {
+// Today is in the week of Sep 13 (the suite's pinned clock). The tab used to
+// jump to next week when the list was built there; it no longer does, and the
+// week chevrons are the way across. docs/specs/FIX-open-on-current-week.md.
+test('the Shop tab stays on this week even when next week has the list', () => {
   state.nextWeek = { status: 'shopping', hasList: true };
   renderAt('/shop');
-  expect(screen.getAllByTestId('where')[0]!.textContent).toMatch(/^\/plan\/2026-09-20\/shop/);
+  expect(screen.getAllByTestId('where')[0]!.textContent).toMatch(/^\/plan\/2026-09-13\/shop/);
 });
 
 test('the Shop tab stays on this week when this week has the list', () => {
@@ -256,4 +278,98 @@ test('the week chevrons walk the list a week at a time', () => {
   renderAt('/plan/2026-09-13/shop?store=winco');
   fireEvent.click(screen.getByRole('button', { name: 'Previous week' }));
   expect(screen.getAllByTestId('where')[0]!.textContent).toMatch(/^\/plan\/2026-09-06\/shop/);
+});
+
+// The list writes the selected store into its own query string. Tapping another
+// tab holds the list on stage while it leaves, and its stores can arrive in
+// that window. A replace from the leaving list resolved against its own path
+// and overwrote the tab just tapped, landing the reader back on the list.
+test('stores arriving while the list is leaving do not pull the reader back to it', () => {
+  Object.defineProperty(window, 'matchMedia', {
+    configurable: true,
+    value: () => ({ matches: false }),
+  });
+  Object.defineProperty(window.Element.prototype, 'animate', {
+    configurable: true,
+    value: () => ({}),
+  });
+  vi.useFakeTimers();
+  const stores = state.stores;
+  state.stores = [];
+  try {
+    render(
+      <MemoryRouter initialEntries={['/plan/2026-09-13/shop']}>
+        <Link to="/settings">Settings</Link>
+        <PageTransitions>
+          <Route path="/plan/:weekStart/shop" element={<ShoppingPage />} />
+          <Route path="/settings" element={<h1>Settings</h1>} />
+        </PageTransitions>
+        <Where />
+      </MemoryRouter>,
+    );
+    expect(screen.getByTestId('where').textContent).toBe('/plan/2026-09-13/shop');
+
+    // The stores land in the same tick the tap starts the list's exit.
+    state.stores = stores;
+    fireEvent.click(screen.getByRole('link', { name: 'Settings' }));
+    expect(screen.getByTestId('where').textContent).toBe('/settings');
+
+    act(() => void vi.advanceTimersByTime(2000));
+    expect(screen.getByTestId('where').textContent).toBe('/settings');
+    expect(screen.getByRole('heading', { name: 'Settings' })).toBeTruthy();
+  } finally {
+    delete (window as { matchMedia?: unknown }).matchMedia;
+    delete (window.Element.prototype as { animate?: unknown }).animate;
+    vi.useRealTimers();
+  }
+});
+
+// The router pushes a tap's history entry at once and renders it in a
+// transition. Stores arriving in that gap re-render the list while even the
+// transition context still names it, so only the history itself can tell.
+test('stores arriving between a tap and its render do not overwrite the tap', () => {
+  const stores = state.stores;
+  state.stores = [];
+  const grabbed: { history?: Navigator } = {};
+  function Grab() {
+    const { navigator } = useContext(UNSAFE_NavigationContext);
+    useEffect(() => {
+      grabbed.history = navigator;
+    }, [navigator]);
+    return null;
+  }
+  render(
+    <MemoryRouter initialEntries={['/plan/2026-09-13/shop']}>
+      <Grab />
+      <PageTransitions>
+        <Route path="/plan/:weekStart/shop" element={<ShoppingPage />} />
+        <Route path="/settings" element={<h1>Settings</h1>} />
+      </PageTransitions>
+      <Where />
+    </MemoryRouter>,
+  );
+  act(() => {
+    grabbed.history!.push('/settings');
+    state.stores = stores;
+    storeListeners.forEach((bump) => bump());
+  });
+  expect(screen.getByTestId('where').textContent).toBe('/settings');
+});
+
+// #97: the item sheet is mostly for the aisle, store, skip and delete, so it
+// opens with no field focused and no keyboard over it. Quantity takes focus
+// when tapped and saves as before.
+test('the item sheet opens focused on itself, not Quantity, and Quantity still saves', async () => {
+  renderAt('/plan/2026-09-13/shop?store=winco');
+  fireEvent.click(screen.getByRole('button', { name: 'Yellow onion options' }));
+  const sheet = screen.getByRole('dialog');
+  const quantity = within(sheet).getByRole('textbox', { name: 'Quantity' });
+  expect(document.activeElement).toBe(sheet);
+  expect(document.activeElement).not.toBe(quantity);
+
+  quantity.focus();
+  expect(document.activeElement).toBe(quantity);
+  fireEvent.change(quantity, { target: { value: '3' } });
+  await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Save' })));
+  expect(mutations.updateQuantity).toHaveBeenCalledWith({ id: 'onion', quantityDisplay: '3' });
 });

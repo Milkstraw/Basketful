@@ -1,5 +1,6 @@
+import { useEffect } from 'react';
 import { act, render, screen } from '@testing-library/react';
-import { MemoryRouter, Route, useNavigate, useSearchParams } from 'react-router';
+import { MemoryRouter, Navigate, Route, useNavigate, useSearchParams } from 'react-router';
 import { beforeEach, expect, test, vi } from 'vitest';
 import { ENTER, EXIT, exitDuration } from './motion';
 import { PageTransitions, TransitionStage } from './PageTransition';
@@ -195,6 +196,193 @@ test('a second navigation mid-exit keeps the first deadline', async () => {
     await act(async () => void vi.advanceTimersByTime(20));
     expect(stage().dataset.pagePhase).toBe('in');
     expect(screen.getByRole('heading').textContent).toBe('Recipes');
+  } finally {
+    restore();
+  }
+});
+
+// docs/specs/FIX-redirect-cancels-page-transition.md. Two of the four tabs are
+// redirect-only routes: /plan and /shop read the active week from a query and
+// replace themselves with /plan/:weekStart. With that query warm the redirect
+// fires in the incoming route's first render — before the exit is even set up
+// — and a REPLACE used to cancel the screen already leaving, so every hop onto
+// Plan or Shop lost its swipe the moment the week was cached.
+function Redirect({ to }: { to: string }) {
+  return <Navigate to={to} replace />;
+}
+
+/** Four items, like `Screen`, so the holds below are `exitDuration(4)` too. */
+function TabScreen({ name }: { name: string }) {
+  const navigate = useNavigate();
+  return (
+    <TransitionStage>
+      <h1>{name}</h1>
+      <button type="button" onClick={() => navigate('/plan')}>
+        To plan
+      </button>
+      <button type="button" onClick={() => navigate('/shop')}>
+        To shop
+      </button>
+      <button type="button" onClick={() => navigate('/recipes')}>
+        To recipes
+      </button>
+    </TransitionStage>
+  );
+}
+
+/** ShoppingPage writes the selected store into the query string on arrival. */
+function StoreTab() {
+  const [params, setParams] = useSearchParams();
+  const store = params.get('store');
+  useEffect(() => {
+    if (!store) setParams({ store: 'aldi' }, { replace: true });
+  }, [store, setParams]);
+  return <TabScreen name="Shop" />;
+}
+
+function redirectingApp(entry = '/recipes') {
+  return render(
+    <MemoryRouter initialEntries={[entry]}>
+      <PageTransitions>
+        <Route path="/recipes" element={<TabScreen name="Recipes" />} />
+        <Route path="/plan" element={<Redirect to="/plan/2026-09-21" />} />
+        <Route path="/plan/:weekStart" element={<TabScreen name="Plan" />} />
+        <Route path="/shop" element={<Redirect to="/plan/2026-09-21/shop" />} />
+        <Route path="/plan/:weekStart/shop" element={<StoreTab />} />
+      </PageTransitions>
+    </MemoryRouter>,
+  );
+}
+
+test('a tab that redirects still holds the old screen while it leaves', async () => {
+  const restore = enableMotion();
+  try {
+    redirectingApp();
+    await act(async () => screen.getByRole('button', { name: 'To plan' }).click());
+
+    // The redirect lands under the outgoing screen rather than replacing it.
+    expect(screen.getByRole('heading').textContent).toBe('Recipes');
+    expect(stage().dataset.pagePhase).toBe('out');
+    expect(stage().style.getPropertyValue('--motion-dir')).toBe('-1');
+
+    // ...and the route commits to where the redirect went, not to the redirect.
+    await act(async () => void vi.advanceTimersByTime(exitDuration(4)));
+    expect(screen.getByRole('heading').textContent).toBe('Plan');
+    expect(stage().dataset.pagePhase).toBe('in');
+  } finally {
+    restore();
+  }
+});
+
+test('a page writing its own query string does not cut the exit short', async () => {
+  const restore = enableMotion();
+  try {
+    redirectingApp();
+    await act(async () => screen.getByRole('button', { name: 'To shop' }).click());
+    expect(screen.getByRole('heading').textContent).toBe('Recipes');
+    expect(stage().dataset.pagePhase).toBe('out');
+
+    await act(async () => void vi.advanceTimersByTime(exitDuration(4)));
+    expect(screen.getByRole('heading').textContent).toBe('Shop');
+    expect(stage().dataset.pagePhase).toBe('in');
+  } finally {
+    restore();
+  }
+});
+
+/**
+ * The cold-cache redirect: a skeleton while the week loads, then the replace.
+ * It is not mounted while the old screen is held, so its timer only runs once
+ * the hold has committed and the replace always lands after it.
+ */
+function SlowRedirect({ to }: { to: string }) {
+  const navigate = useNavigate();
+  useEffect(() => {
+    const timer = setTimeout(() => void navigate(to, { replace: true }), 1000);
+    return () => clearTimeout(timer);
+  }, [to, navigate]);
+  return (
+    <TransitionStage>
+      <h1>Loading</h1>
+    </TransitionStage>
+  );
+}
+
+test('a redirect landing after the hold has expired holds nothing', async () => {
+  const restore = enableMotion();
+  try {
+    render(
+      <MemoryRouter initialEntries={['/recipes']}>
+        <PageTransitions>
+          <Route path="/recipes" element={<TabScreen name="Recipes" />} />
+          <Route path="/plan" element={<SlowRedirect to="/plan/2026-09-21" />} />
+          <Route path="/plan/:weekStart" element={<TabScreen name="Plan" />} />
+        </PageTransitions>
+      </MemoryRouter>,
+    );
+    await act(async () => screen.getByRole('button', { name: 'To plan' }).click());
+    expect(stage().dataset.pagePhase).toBe('out');
+    await act(async () => void vi.advanceTimersByTime(exitDuration(4)));
+    expect(screen.getByRole('heading').textContent).toBe('Loading');
+    expect(stage().dataset.pagePhase).toBe('in');
+
+    // The replace lands with no time left on the hold: the skeleton is not
+    // held on its way out, the destination simply enters.
+    await act(async () => void vi.advanceTimersByTime(1000));
+    expect(screen.getByRole('heading').textContent).toBe('Plan');
+    expect(stage().dataset.pagePhase).toBe('in');
+  } finally {
+    restore();
+  }
+});
+
+// The pill links to /plan and /shop, never to the path on screen, so a second
+// tap on the live Plan or Shop tab is a push to a new path. The redirect then
+// replaces straight back to the screen that would be leaving, and that has to
+// commit like any other same-tab tap rather than sweep the screen off and
+// bring it back as itself.
+test('a second tap on the Plan tab, already on Plan, does not swipe', async () => {
+  const restore = enableMotion();
+  try {
+    redirectingApp('/plan/2026-09-21');
+    await act(async () => screen.getByRole('button', { name: 'To plan' }).click());
+    expect(stage().dataset.pagePhase).toBe('in');
+    expect(screen.getByRole('heading').textContent).toBe('Plan');
+
+    await act(async () => void vi.advanceTimersByTime(exitDuration(4)));
+    expect(stage().dataset.pagePhase).toBe('in');
+    expect(screen.getByRole('heading').textContent).toBe('Plan');
+  } finally {
+    restore();
+  }
+});
+
+test('a second tap on the Shop tab, already on Shop, does not swipe', async () => {
+  const restore = enableMotion();
+  try {
+    redirectingApp('/plan/2026-09-21/shop');
+    await act(async () => screen.getByRole('button', { name: 'To shop' }).click());
+    expect(stage().dataset.pagePhase).toBe('in');
+    expect(screen.getByRole('heading').textContent).toBe('Shop');
+
+    await act(async () => void vi.advanceTimersByTime(exitDuration(4)));
+    expect(stage().dataset.pagePhase).toBe('in');
+    expect(screen.getByRole('heading').textContent).toBe('Shop');
+  } finally {
+    restore();
+  }
+});
+
+test('leaving a page the redirect landed on still swipes', async () => {
+  const restore = enableMotion();
+  try {
+    redirectingApp();
+    await act(async () => screen.getByRole('button', { name: 'To plan' }).click());
+    await act(async () => void vi.advanceTimersByTime(exitDuration(4)));
+
+    await act(async () => screen.getByRole('button', { name: 'To recipes' }).click());
+    expect(stage().dataset.pagePhase).toBe('out');
+    expect(stage().style.getPropertyValue('--motion-dir')).toBe('1');
   } finally {
     restore();
   }

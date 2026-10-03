@@ -95,7 +95,6 @@ export function PhotoField({
         ref={inputRef}
         type="file"
         accept="image/*"
-        capture="environment"
         className="hidden"
         aria-label={imagePath ? 'Replace photo' : 'Add photo'}
         onChange={onFile}

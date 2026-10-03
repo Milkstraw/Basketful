@@ -36,7 +36,7 @@ import {
   type Store,
 } from './storesApi';
 
-function RenameDialog({
+export function RenameDialog({
   store,
   onClose,
   onSave,
@@ -60,6 +60,7 @@ function RenameDialog({
           aria-label="Store name"
           value={name || store.name}
           onChange={(e) => setName(e.target.value)}
+          // Renaming is this dialog's only job, so it opens ready to type (#97).
           autoFocus
         />
         <DialogFooter>

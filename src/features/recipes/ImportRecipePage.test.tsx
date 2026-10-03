@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { MemoryRouter, Route, Routes } from 'react-router';
 import { beforeEach, expect, test, vi } from 'vitest';
@@ -302,4 +302,31 @@ test('a save that fails names its reason instead of a catch-all', async () => {
   fireEvent.click(await screen.findByRole('button', { name: 'Save recipe' }));
   await waitFor(() => expect(toastError).toHaveBeenCalled());
   expect(toastError.mock.calls[0]![0]).toContain('ingredients');
+});
+
+// #100: in the warning box, a button stretched across the column with its label
+// centred, in the box's own white, so on a wide screen it read as stray text.
+test('the warning box keeps its buttons left-aligned, sized to their label, and visible', async () => {
+  api.importRecipe.mockRejectedValue(new FunctionError(502, 'http_error', 403));
+  renderPage();
+  await fetchLink();
+  const box = await screen.findByRole('status');
+  const button = within(box).getByRole('link', { name: 'Add by hand' });
+  // The column holding the message and the button does not stretch its children.
+  expect(button.parentElement!.className).toContain('items-start');
+  // A fill that differs from the box's white, in both themes.
+  expect(button.className.split(' ')).toContain('bg-sand');
+  expect(button.className.split(' ')).not.toContain('bg-surface');
+  expect(box.className).toContain('bg-surface');
+});
+
+// #100: the same holds for the other warning box with a light button.
+test('Re-import in the already-imported box is left-aligned and visible', async () => {
+  api.findExistingRecipe.mockResolvedValue({ id: 'r9', title: 'Old Lentil Soup' });
+  renderPage();
+  await fetchLink();
+  const reimport = await screen.findByRole('button', { name: 'Re-import' });
+  expect(reimport.className.split(' ')).toContain('bg-sand');
+  expect(reimport.className.split(' ')).not.toContain('bg-surface');
+  expect(reimport.closest('[role="status"] > div')!.className).toContain('items-start');
 });

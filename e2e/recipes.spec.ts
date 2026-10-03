@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect, test } from './fixtures';
 
 // Spec 10 smoke: import → library with tags; edit → our version → switcher →
 // filter. Needs the local stack (`npx supabase start`) and `npm run dev:local`

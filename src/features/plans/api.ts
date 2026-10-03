@@ -32,46 +32,6 @@ export function usePlan(householdId: string | undefined, weekStart: string) {
   });
 }
 
-/** This week's plan status alone, for the active-plan rule. */
-export function usePlanStatus(householdId: string | undefined, weekStart: string) {
-  return useQuery({
-    queryKey: ['plans', householdId, weekStart, 'status'],
-    enabled: !!householdId,
-    queryFn: async () => {
-      const { data, error } = await supabase
-        .from('plans')
-        .select('status')
-        .eq('household_id', householdId!)
-        .eq('week_start', weekStart)
-        .maybeSingle();
-      if (error) throw error;
-      return data?.status ?? null;
-    },
-  });
-}
-
-/**
- * A week's status and whether its grocery list exists (4.7), for the Shop
- * tab's choice of week. One row, same shape whether or not the week has a
- * plan, so the caller never has to tell "no plan" from "still loading".
- */
-export function usePlanListState(householdId: string | undefined, weekStart: string) {
-  return useQuery({
-    queryKey: ['plans', householdId, weekStart, 'list-state'],
-    enabled: !!householdId,
-    queryFn: async () => {
-      const { data, error } = await supabase
-        .from('plans')
-        .select('status, generated_at')
-        .eq('household_id', householdId!)
-        .eq('week_start', weekStart)
-        .maybeSingle();
-      if (error) throw error;
-      return { status: data?.status ?? null, hasList: !!data?.generated_at };
-    },
-  });
-}
-
 /**
  * refetchType 'all' for the same reason as useAddToWeek: most of the writes
  * below regenerate the grocery list (4.7), and its query is inactive while the

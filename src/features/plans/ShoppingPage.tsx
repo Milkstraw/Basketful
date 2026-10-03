@@ -18,6 +18,7 @@ import {
 import { Link, Navigate, useNavigate, useParams, useSearchParams } from 'react-router';
 import { toast } from 'sonner';
 import { TopBar } from '@/app/AppShell';
+import { useIsLiveScreen } from '@/app/PageTransition';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
@@ -37,7 +38,7 @@ import { reportError } from '@/lib/report';
 import { weekStart as weekStartOf } from '@/lib/servings';
 import type { UnitSystem } from '@/lib/units';
 import { cn } from '@/lib/utils';
-import { usePlan, usePlanListState } from './api';
+import { usePlan } from './api';
 import {
   DEFAULT_AISLE_ORDER,
   aisleGroups,
@@ -59,23 +60,19 @@ import {
   useUpdateItemQuantity,
   type Store,
 } from './shopApi';
-import { activeListWeekStart, addDays, isDateString, weekRangeLabel } from './weeks';
+import { activeWeekStart, addDays, isDateString, weekRangeLabel } from './weeks';
 
 const lastTabKey = (householdId: string) => `basketful:shop-tab:${householdId}`;
 
-/** /shop opens the active plan's list directly (spec 12 nav). */
+/** /shop opens this week's list (spec 12 nav). Spec: docs/specs/FIX-open-on-current-week.md. */
 export function ShopRedirect() {
   const household = useHousehold();
   const defaults = usePlanDefaults(household.data?.household_id);
-  const thisWeek = weekStartOf(new Date(), defaults.data?.weekStartDow ?? 0);
-  const householdId = defaults.data ? household.data?.household_id : undefined;
-  const current = usePlanListState(householdId, thisWeek);
-  const next = usePlanListState(householdId, addDays(thisWeek, 7));
-  if (defaults.isError || current.isError || next.isError) {
-    return <Navigate to={`/plan/${thisWeek}/shop`} replace />;
+  if (defaults.isError) {
+    return <Navigate to={`/plan/${weekStartOf(new Date(), 0)}/shop`} replace />;
   }
-  if (!defaults.data || current.isPending || next.isPending) return <ShopSkeleton />;
-  const week = activeListWeekStart(new Date(), defaults.data.weekStartDow, current.data, next.data);
+  if (!defaults.data) return <ShopSkeleton />;
+  const week = activeWeekStart(new Date(), defaults.data.weekStartDow);
   return <Navigate to={`/plan/${week}/shop`} replace />;
 }
 
@@ -490,11 +487,16 @@ export function ShoppingPage() {
     storeList.find((s) => s.is_default) ??
     storeList[0];
 
+  // Only while this list is where the history is. A list on its way out is
+  // still mounted, and its stores can arrive mid-exit or in the moment after
+  // a tap: a replace from here resolves against this list's path, so it would
+  // overwrite the tab just tapped and land the reader back on the list.
+  const isLive = useIsLiveScreen();
   useEffect(() => {
-    if (selected && storeParam !== selected.id) {
+    if (selected && storeParam !== selected.id && isLive()) {
       setSearchParams({ store: selected.id }, { replace: true });
     }
-  }, [selected, storeParam, setSearchParams]);
+  }, [selected, storeParam, setSearchParams, isLive]);
 
   useEffect(() => {
     if (selected && householdId) localStorage.setItem(lastTabKey(householdId), selected.id);

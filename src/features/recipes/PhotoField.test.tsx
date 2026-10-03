@@ -52,3 +52,10 @@ test('an existing photo shows a thumbnail and a remove control that clears the p
     expect.objectContaining({ onError: expect.any(Function) }),
   );
 });
+
+test('the picker offers the photo library and files, not only the camera', () => {
+  render(<PhotoField recipeId="r1" householdId="h1" imagePath={null} />);
+  const input = screen.getByLabelText('Add photo') as HTMLInputElement;
+  expect(input.accept).toBe('image/*');
+  expect(input.hasAttribute('capture')).toBe(false);
+});

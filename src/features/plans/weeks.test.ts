@@ -1,6 +1,5 @@
 import { describe, expect, test } from 'vitest';
 import {
-  activeListWeekStart,
   activeWeekStart,
   addDays,
   dayLabel,
@@ -49,43 +48,23 @@ test('week names relative to today', () => {
 });
 
 describe('activeWeekStart', () => {
-  test('this week when it has no plan or is not done', () => {
-    expect(activeWeekStart(wednesdayNight, 0, null)).toBe('2026-09-13');
-    expect(activeWeekStart(wednesdayNight, 0, 'shopping')).toBe('2026-09-13');
-  });
-  test('next week once this week is done', () => {
-    expect(activeWeekStart(wednesdayNight, 0, 'done')).toBe('2026-09-20');
-  });
-  test('uses the week start day', () => {
-    expect(activeWeekStart(wednesdayNight, 1, 'done')).toBe('2026-09-21');
-  });
-});
-
-describe('activeListWeekStart', () => {
-  const none = { status: null, hasList: false };
-  const list = { status: 'shopping', hasList: true };
-
-  test('this week, when this week has the list', () => {
-    expect(activeListWeekStart(wednesdayNight, 0, list, none)).toBe('2026-09-13');
-    expect(activeListWeekStart(wednesdayNight, 0, list, list)).toBe('2026-09-13');
+  // The done rule and the Shop tab's list rule were both removed on
+  // 2026-09-21: docs/specs/FIX-open-on-current-week.md.
+  test('the week containing today, whatever this week s plan says', () => {
+    expect(activeWeekStart(wednesdayNight, 0)).toBe('2026-09-13');
   });
 
-  test('next week when only next week has a list built', () => {
-    expect(activeListWeekStart(wednesdayNight, 0, none, list)).toBe('2026-09-20');
-  });
-
-  test('next week once this week is done, list or no list', () => {
-    expect(activeListWeekStart(wednesdayNight, 0, { status: 'done', hasList: true }, none)).toBe(
-      '2026-09-20',
-    );
-  });
-
-  test('this week when neither week has one, so a new list lands where expected', () => {
-    expect(activeListWeekStart(wednesdayNight, 0, none, none)).toBe('2026-09-13');
+  test('a finished week does not push the app forward', () => {
+    expect(activeWeekStart(wednesdayNight, 0)).toBe('2026-09-13');
   });
 
   test('uses the week start day', () => {
-    expect(activeListWeekStart(wednesdayNight, 1, none, list)).toBe('2026-09-21');
+    expect(activeWeekStart(wednesdayNight, 1)).toBe('2026-09-14');
+  });
+
+  test('a start day later in the week than today looks back, not forward', () => {
+    // Sunday the 13th with weeks starting Monday belongs to the 7th.
+    expect(activeWeekStart(new Date(2026, 8, 13, 20, 0), 1)).toBe('2026-09-07');
   });
 });
 
