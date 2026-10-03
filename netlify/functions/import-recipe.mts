@@ -2,6 +2,9 @@
 // on the page (spec 4.4). Reads nothing from and writes nothing to the
 // database; the client previews and saves, storing each recipe's snapshot in
 // recipes.import_snapshot.
+//
+// #99: POST { text, url? } instead for a recipe the person pasted because the
+// site blocks us. Nothing is fetched; url is only the source link they typed.
 import {
   authenticateRequest,
   supabaseUserLookup,
@@ -9,15 +12,19 @@ import {
   type Authenticate,
 } from './lib/auth';
 import { extractRecipes, type ExtractedRecipe } from './lib/extract/index';
+import { extractFromText } from './lib/extract/text';
 import { logEvent, reportError } from './lib/report';
 import { FETCH_ERROR_STATUS, FetchError, safeFetch, type SafeFetchResult } from './lib/safe-fetch';
 
 export interface ImportResponse {
-  /** The URL after redirects; what the client stores as source_url. */
-  url: string;
+  /** The URL after redirects; what the client stores as source_url. Null for a paste with no link. */
+  url: string | null;
   /** Never empty. The first is the recipe to preview; a roundup page has more. */
   recipes: ExtractedRecipe[];
 }
+
+/** The same cap as a fetched page. */
+export const MAX_TEXT_BYTES = 2 * 1024 * 1024;
 
 const HTML_TYPES = new Set(['text/html', 'application/xhtml+xml', 'application/ld+json']);
 
@@ -45,13 +52,44 @@ function pageHtml(page: SafeFetchResult): string {
   return `<script type="application/ld+json">${text.replace(/<\//g, '<\\/')}</script>`;
 }
 
+function pasted(body: { url?: unknown; text?: unknown }): Response {
+  const { text, url } = body;
+  if (typeof text !== 'string' || !text.trim() || (url != null && typeof url !== 'string')) {
+    return json(400, {
+      error: 'bad_request',
+      message: 'Body must be { "text": string, "url"?: string }',
+    });
+  }
+  if (new TextEncoder().encode(text).length > MAX_TEXT_BYTES) {
+    return json(413, { error: 'text_too_large', message: 'Pasted text is over 2 MB' });
+  }
+  const link = url?.trim() || null;
+  let host: string | undefined;
+  try {
+    host = link ? new URL(link).host : undefined;
+  } catch {
+    // Only a label for the log.
+  }
+  const recipes = extractFromText(text, link);
+  logEvent('import_recipe', {
+    outcome: 'ok',
+    mode: 'paste',
+    host,
+    confidence: recipes[0]?.confidence,
+    source: recipes[0]?.source,
+    count: recipes.length,
+  });
+  return json(200, { url: link, recipes } satisfies ImportResponse);
+}
+
 export function createHandler(deps: Deps) {
   return async (req: Request): Promise<Response> => {
     if (req.method !== 'POST') return json(405, { error: 'method_not_allowed' });
     const auth = await authenticateRequest(req, deps.authenticate);
     if ('failure' in auth) return unauthorized('import_recipe', auth.failure);
 
-    const body = (await req.json().catch(() => null)) as { url?: unknown } | null;
+    const body = (await req.json().catch(() => null)) as { url?: unknown; text?: unknown } | null;
+    if (body && 'text' in body) return pasted(body);
     if (typeof body?.url !== 'string' || !body.url.trim()) {
       return json(400, { error: 'bad_request', message: 'Body must be { "url": string }' });
     }
