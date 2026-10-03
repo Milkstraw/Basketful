@@ -1,12 +1,14 @@
 // URL import from the browser (spec 4.4): the import-recipe and
-// reimport-recipe functions, and the dedupe lookup.
+// reimport-recipe functions, and the dedupe lookup. #99: pasted text goes to
+// the same import-recipe function.
 import { supabase } from '@/lib/supabase';
 import type { ExtractedRecipe } from '../../../netlify/functions/lib/extract/types';
 
 export type { ExtractedRecipe };
 
 export interface ImportResult {
-  url: string;
+  /** The page's URL after redirects, or the source link typed with a paste; null for a paste without one. */
+  url: string | null;
   recipes: ExtractedRecipe[];
 }
 
@@ -61,6 +63,11 @@ export async function importRecipe(url: string): Promise<ImportResult> {
   return (await postFunction('import-recipe', { url })).json();
 }
 
+/** #99: read pasted text. Nothing is fetched; link is only the source the person typed. */
+export async function importText(text: string, link: string | null): Promise<ImportResult> {
+  return (await postFunction('import-recipe', { text, ...(link ? { url: link } : {}) })).json();
+}
+
 export async function reimportRecipe(payload: {
   recipeId: string;
   version: Record<string, unknown>;
@@ -83,11 +90,13 @@ export function importErrorMessage(error: unknown): string {
       return 'That link is not a web page.';
     case 'too_large':
       return 'That page is too large to import.';
+    case 'text_too_large':
+      return 'That text is too long to read.';
     case 'timeout':
       return 'The site took too long to answer.';
     case 'http_error':
       return error.siteStatus === 403 || error.siteStatus === 401
-        ? 'The site refused the request. Add this recipe by hand.'
+        ? 'The site refused the request. Paste the recipe text instead, or add it by hand.'
         : `The site answered with an error${error.siteStatus ? ` (${error.siteStatus})` : ''}.`;
     case 'no_session':
     case 'unauthorized':
@@ -99,6 +108,14 @@ export function importErrorMessage(error: unknown): string {
     default:
       return 'The import failed. Try again or add the recipe by hand.';
   }
+}
+
+/** #99: errors where the site is the problem, so pasting the page's text can get round it. */
+export function canPasteInstead(error: unknown): boolean {
+  return (
+    error instanceof FunctionError &&
+    ['http_error', 'timeout', 'too_large', 'bad_content_type'].includes(error.code)
+  );
 }
 
 export interface ExistingRecipe {

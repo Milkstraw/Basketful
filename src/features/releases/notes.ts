@@ -13,6 +13,7 @@ export const RELEASE_NOTES: Release[] = [
     version: 'next',
     date: '',
     new: [
+      'When a recipe site will not let the app read a link, you can paste the recipe text from the page instead.',
       'Each step of a recipe, and Cook mode, now lists the ingredients that step uses, with amounts; anything no step uses shows as Also needed.',
       'Step ingredient lists know common other names, like scallions for green onions and coriander for cilantro.',
       'The recipe form warns about ingredients no step mentions and names that look broken, and Settings lists Recipes to check.',

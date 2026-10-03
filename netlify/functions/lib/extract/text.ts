@@ -44,7 +44,6 @@ function heading(line: string): string {
 /** A line as written, without list markers, checkboxes or stray spacing. */
 function tidy(line: string): string {
   return line
-    .replace(/[   ]/g, ' ')
     .replace(/^[\s▢☐□■◻◽●•▪◦‣*\-–]+(?=\S)/u, '')
     .replace(/\s+/g, ' ')
     .trim();

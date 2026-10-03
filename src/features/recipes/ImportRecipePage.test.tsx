@@ -1,7 +1,7 @@
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { MemoryRouter, Route, Routes } from 'react-router';
-import { beforeEach, expect, test, vi } from 'vitest';
+import { beforeEach, describe, expect, test, vi } from 'vitest';
 import { ImportRecipePage } from './ImportRecipePage';
 import { FunctionError, type ImportResult } from './importApi';
 
@@ -33,6 +33,7 @@ vi.mock('@/features/auth/AuthProvider', () => ({
 
 const api = vi.hoisted(() => ({
   importRecipe: vi.fn(),
+  importText: vi.fn(),
   findExistingRecipe: vi.fn(),
   reimportRecipe: vi.fn(),
   postFunction: vi.fn(),
@@ -79,6 +80,15 @@ const imported: ImportResult = {
   ],
 };
 
+const pastedRecipe = {
+  ...imported.recipes[0]!,
+  confidence: 'low' as const,
+  source: 'heuristic' as const,
+  image: null,
+  recipeCuisine: [],
+  snapshot: { text: 'Lentil Soup\nIngredients\n1 cup lentils\n4 cups stock' },
+};
+
 beforeEach(() => {
   units.system = 'us';
   units.pending = false;
@@ -87,6 +97,7 @@ beforeEach(() => {
     error: null,
   });
   api.importRecipe.mockReset().mockResolvedValue(imported);
+  api.importText.mockReset().mockResolvedValue({ ...imported, url: null, recipes: [pastedRecipe] });
   api.findExistingRecipe.mockReset().mockResolvedValue(null);
   api.reimportRecipe.mockReset().mockResolvedValue(undefined);
   // The image preview: a failed load shows the placeholder, which is fine here.
@@ -273,16 +284,168 @@ test('a link already in the library offers Open existing or Re-import', async ()
   expect(copyRecipeImage).toHaveBeenCalledWith(expect.objectContaining({ recipeId: 'r9' }));
 });
 
-test('a site that refuses the request says so and offers manual entry', async () => {
+test('a site that refuses the request says so and offers pasting or manual entry', async () => {
   api.importRecipe.mockRejectedValue(new FunctionError(502, 'http_error', 403));
   renderPage();
   await fetchLink();
-  expect(
-    await screen.findByText('The site refused the request. Add this recipe by hand.'),
-  ).toBeTruthy();
-  expect(screen.getByRole('link', { name: 'Add by hand' }).getAttribute('href')).toBe(
+  const message = await screen.findByText(
+    'The site refused the request. Paste the recipe text instead, or add it by hand.',
+  );
+  const box = message.closest('[role="status"]') as HTMLElement;
+  expect(within(box).getByRole('link', { name: 'Add by hand' }).getAttribute('href')).toBe(
     '/recipes/new',
   );
+  expect(within(box).getByRole('button', { name: 'Paste the recipe instead' })).toBeTruthy();
+});
+
+test('a session error offers no paste: pasting cannot fix it', async () => {
+  api.importRecipe.mockRejectedValue(new FunctionError(401, 'no_session'));
+  renderPage();
+  await fetchLink();
+  await screen.findByText('Your session expired. Sign in again.');
+  expect(screen.queryByRole('button', { name: 'Paste the recipe instead' })).toBeNull();
+});
+
+async function pasteText(text = 'Lentil Soup\nIngredients\n1 cup lentils\n4 cups stock') {
+  fireEvent.change(screen.getByLabelText('Recipe text'), { target: { value: text } });
+  fireEvent.click(screen.getByRole('button', { name: 'Get recipe' }));
+}
+
+describe('pasting the recipe text (#99)', () => {
+  test('from a refusal: the link carries over, the preview reads the paste, and it saves with that source', async () => {
+    api.importRecipe.mockRejectedValue(new FunctionError(502, 'http_error', 403));
+    api.importText.mockResolvedValue({
+      url: 'https://example.com/lentil-soup',
+      recipes: [pastedRecipe],
+    });
+    renderPage();
+    await fetchLink('https://example.com/lentil-soup');
+    fireEvent.click(await screen.findByRole('button', { name: 'Paste the recipe instead' }));
+
+    expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('From pasted text');
+    expect((screen.getByLabelText('Source link (optional)') as HTMLInputElement).value).toBe(
+      'https://example.com/lentil-soup',
+    );
+    // The refusal is gone once the paste form is up.
+    expect(screen.queryByText(/site refused/)).toBeNull();
+
+    await pasteText();
+    expect(api.importText).toHaveBeenCalledWith(
+      'Lentil Soup\nIngredients\n1 cup lentils\n4 cups stock',
+      'https://example.com/lentil-soup',
+    );
+    expect(((await screen.findByLabelText('Title')) as HTMLInputElement).value).toBe('Lentil Soup');
+    expect((screen.getByLabelText('Ingredients') as HTMLTextAreaElement).value).toBe(
+      '1 cup lentils\n4 cups stock',
+    );
+    expect(
+      screen.getByText('The recipe was read from the pasted text. Check every field.'),
+    ).toBeTruthy();
+    expect(api.findExistingRecipe).toHaveBeenCalledWith('h1', ['example.com/lentil-soup']);
+    // No image preview: the paste path contacts no outside site.
+    expect(api.postFunction).not.toHaveBeenCalled();
+    expect(screen.getByText('No image. Add a photo later.')).toBeTruthy();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Save recipe' }));
+    await screen.findByRole('heading', { name: 'Detail' });
+    expect(rpc.mock.calls[0]![1]).toMatchObject({
+      p_recipe: {
+        source_url: 'https://example.com/lentil-soup',
+        source_url_normalized: 'example.com/lentil-soup',
+        source_domain: 'example.com',
+        image_source_url: null,
+        import_snapshot: pastedRecipe.snapshot,
+      },
+    });
+    expect(copyRecipeImage).not.toHaveBeenCalled();
+  });
+
+  test('from the import screen with no link: saves with no source', async () => {
+    renderPage();
+    fireEvent.click(screen.getByRole('button', { name: 'Paste recipe text' }));
+    await pasteText();
+    expect(api.importText).toHaveBeenCalledWith(expect.any(String), null);
+    fireEvent.click(await screen.findByRole('button', { name: 'Save recipe' }));
+    await screen.findByRole('heading', { name: 'Detail' });
+    expect(rpc.mock.calls[0]![1].p_recipe).toMatchObject({
+      source_url: null,
+      source_url_normalized: null,
+      source_domain: null,
+    });
+    expect(screen.queryByText('example.com')).toBeNull();
+  });
+
+  test('a source link already in the library offers Open existing or Re-import', async () => {
+    api.importText.mockResolvedValue({
+      url: 'https://example.com/lentil-soup',
+      recipes: [pastedRecipe],
+    });
+    api.findExistingRecipe.mockResolvedValue({ id: 'r9', title: 'Old Lentil Soup' });
+    renderPage();
+    fireEvent.click(screen.getByRole('button', { name: 'Paste recipe text' }));
+    fireEvent.change(screen.getByLabelText('Source link (optional)'), {
+      target: { value: 'https://example.com/lentil-soup' },
+    });
+    await pasteText();
+    expect(await screen.findByRole('link', { name: 'Open existing' })).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Re-import' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Replace original' }));
+    await screen.findByRole('heading', { name: 'Detail' });
+    expect(api.reimportRecipe).toHaveBeenCalledWith(
+      expect.objectContaining({
+        recipeId: 'r9',
+        recipe: expect.objectContaining({ source_url: 'https://example.com/lentil-soup' }),
+      }),
+    );
+  });
+
+  test('text with no recipe in it says so, offers Add by hand, and shows no form', async () => {
+    api.importText.mockResolvedValue({
+      url: null,
+      recipes: [{ ...pastedRecipe, confidence: 'none', source: 'none', ingredients: [] }],
+    });
+    renderPage();
+    fireEvent.click(screen.getByRole('button', { name: 'Paste recipe text' }));
+    await pasteText('Just a story.');
+    const message = await screen.findByText(/No recipe was found in that text\./);
+    const box = message.closest('[role="status"]') as HTMLElement;
+    expect(within(box).getByRole('link', { name: 'Add by hand' })).toBeTruthy();
+    expect(screen.queryByLabelText('Title')).toBeNull();
+  });
+
+  test('a source link that is not a web link blocks Get recipe and says why', async () => {
+    renderPage();
+    fireEvent.click(screen.getByRole('button', { name: 'Paste recipe text' }));
+    fireEvent.change(screen.getByLabelText('Recipe text'), { target: { value: 'Soup' } });
+    fireEvent.change(screen.getByLabelText('Source link (optional)'), {
+      target: { value: 'not a link' },
+    });
+    expect(screen.getByText('That does not look like a web link.')).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Get recipe' }).hasAttribute('disabled')).toBe(true);
+  });
+
+  test('pasting again re-reads the form with the new text', async () => {
+    renderPage();
+    fireEvent.click(screen.getByRole('button', { name: 'Paste recipe text' }));
+    await pasteText();
+    await screen.findByLabelText('Title');
+    api.importText.mockResolvedValue({
+      url: null,
+      recipes: [{ ...pastedRecipe, title: 'Bean Soup' }],
+    });
+    await pasteText('Bean Soup\nIngredients\n1 cup beans');
+    await waitFor(() =>
+      expect((screen.getByLabelText('Title') as HTMLInputElement).value).toBe('Bean Soup'),
+    );
+  });
+
+  test('back to a link from the paste form', async () => {
+    renderPage();
+    fireEvent.click(screen.getByRole('button', { name: 'Paste recipe text' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Import from a link instead' }));
+    expect(screen.getByLabelText('Recipe link')).toBeTruthy();
+    expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('From a link');
+  });
 });
 
 test('an image that fails to copy still saves the recipe', async () => {
@@ -313,7 +476,7 @@ test('the warning box keeps its buttons left-aligned, sized to their label, and 
   const box = await screen.findByRole('status');
   const button = within(box).getByRole('link', { name: 'Add by hand' });
   // The column holding the message and the button does not stretch its children.
-  expect(button.parentElement!.className).toContain('items-start');
+  expect(button.closest('[role="status"] > div')!.className).toContain('items-start');
   // A fill that differs from the box's white, in both themes.
   expect(button.className.split(' ')).toContain('bg-sand');
   expect(button.className.split(' ')).not.toContain('bg-surface');
