@@ -108,6 +108,15 @@ npm run lint && npm run typecheck && npm test
 All three must pass. If a Playwright smoke test exists for the area you
 touched, run it against `npm run dev:local` too (`npx supabase start` first).
 
+If you changed `src/lib/ingredients/**`, the step matcher, or the allergy groups, and the
+owner has shared a Settings export, also run
+`npm run check:export -- <path-to-export>` and read the totals it prints (add
+`--compare <the previous report>` to see only the lines that changed). The export
+stays outside the repo: the script refuses to write the report anywhere inside it,
+and `.gitignore` covers `*.zip` and `basketful-export*`. It is household data: never
+commit it or a report built from it, and never post either on GitHub. Share the
+report with the owner in chat.
+
 CI runs the whole Playwright suite (`npm run test:e2e`, an iPhone 13 in
 WebKit) on every PR and on `main`, in the `e2e` job; a failure uploads the HTML
 report and traces as the `playwright-report` artifact. **Whenever a phone flow

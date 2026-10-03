@@ -9,3 +9,7 @@ playwright-report
 .env.*
 !.env.example
 !.env.localdb
+
+# #90: a household export and the reports built from it are household data.
+*.zip
+basketful-export*
