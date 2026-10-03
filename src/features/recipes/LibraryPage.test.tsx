@@ -232,3 +232,13 @@ test('a library with only Basketful recipes is empty, and offers them', () => {
   fireEvent.click(screen.getByRole('button', { name: 'Browse Basketful recipes' }));
   expect(cardTitles()).toEqual(['Red Lentil Soup']);
 });
+
+// #97: the filter sheet is mostly toggles and tags, so its Ingredient field
+// does not take focus (and raise the keyboard) when it opens.
+test('the filter sheet opens focused on itself, not the Ingredient field', async () => {
+  renderPage();
+  fireEvent.click(screen.getByRole('button', { name: 'Filters' }));
+  const sheet = await screen.findByRole('dialog', { name: 'Filters' });
+  expect(document.activeElement).toBe(sheet);
+  expect(document.activeElement).not.toBe(within(sheet).getByLabelText('Ingredient'));
+});

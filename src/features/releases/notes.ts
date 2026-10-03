@@ -18,6 +18,7 @@ export const RELEASE_NOTES: Release[] = [
       'Tapping another tab just after opening the shopping list no longer sends you back to the list.',
       'Back on a recipe after leaving Cook mode goes back to where you opened the recipe, not into Cook mode again.',
       'The screen no longer zooms in when you tap into a text field, or when you double-tap.',
+      'Opening an item on the shopping list, the library filters, or an ingredient in Settings no longer brings up the keyboard until you tap a field.',
     ],
   },
   {
