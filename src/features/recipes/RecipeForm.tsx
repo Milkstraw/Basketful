@@ -7,10 +7,12 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Skeleton } from '@/components/ui/skeleton';
 import { detectTags, type TagDef, type TagInput } from '@/features/tagging/detect';
+import { useCatalog } from '@/features/settings/catalogApi';
 import { chipState, tagRows, type Override } from '@/features/tagging/selection';
 import type { TagRow } from '@/features/tagging/selection';
 import { normalizeName, type AliasIndex } from '@/lib/ingredients/normalize';
 import { parseIngredients } from '@/lib/ingredients/parse';
+import { checkNote, checkRecipe } from '@/lib/ingredients/recipeCheck';
 import { formatInstructions, parseInstructions, type Step } from '@/lib/instructions';
 import { toast } from 'sonner';
 import { findExistingTag } from '@/features/tagging/custom';
@@ -192,6 +194,14 @@ export function RecipeForm({
     [title, rows, aliases.data, vocabulary.data, structured],
   );
 
+  // #84: ingredients the steps never mention, and names that look broken. Advice
+  // only; it follows every edit to a line or a step.
+  const catalog = useCatalog(householdId);
+  const note = useMemo(
+    () => checkNote(checkRecipe(parseInstructions(instructionText), rows, catalog.data ?? [])),
+    [instructionText, rows, catalog.data],
+  );
+
   // Spec 4.1: a typed tag that already exists (any family) is selected, not copied into Other.
   const addTag = async (label: string) => {
     if (!vocabulary.data || !householdId) return;
@@ -320,6 +330,17 @@ export function RecipeForm({
         </Field>
         <IngredientPreview rows={rows} onChange={setRows} errors={errors.rows} />
       </div>
+
+      {note.length > 0 && (
+        <div
+          role="status"
+          className="flex flex-col gap-1.5 rounded-card border border-warn-line bg-surface p-4 text-row"
+        >
+          {note.map((line) => (
+            <p key={line}>{line}</p>
+          ))}
+        </div>
+      )}
 
       <Field label="Instructions">
         {(id) => (

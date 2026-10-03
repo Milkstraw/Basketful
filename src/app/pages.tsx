@@ -8,6 +8,7 @@ import { CatalogSection } from '@/features/settings/CatalogSection';
 import { DefaultServingsSection } from '@/features/settings/DefaultServingsSection';
 import { ExportSection } from '@/features/settings/ExportSection';
 import { InstallSection } from '@/features/settings/InstallSection';
+import { RecipesToCheckSection } from '@/features/settings/RecipesToCheckSection';
 import { StoresSection } from '@/features/settings/StoresSection';
 import { ThemeSection } from '@/features/settings/ThemeSection';
 import { UnitsSection } from '@/features/settings/UnitsSection';
@@ -48,6 +49,7 @@ export function SettingsPage() {
         <ThemeSection />
         <StoresSection />
         <CatalogSection />
+        <RecipesToCheckSection />
         <ExportSection />
         <InstallSection />
         <WhatsNewSection />

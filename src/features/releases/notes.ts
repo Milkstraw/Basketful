@@ -12,8 +12,13 @@ export const RELEASE_NOTES: Release[] = [
   {
     version: 'next',
     date: '',
-    new: [],
+    new: [
+      'Each step of a recipe, and Cook mode, now lists the ingredients that step uses, with amounts; anything no step uses shows as Also needed.',
+      'Step ingredient lists know common other names, like scallions for green onions and coriander for cilantro.',
+      'The recipe form warns about ingredients no step mentions and names that look broken, and Settings lists Recipes to check.',
+    ],
     fixed: [
+      'Imported amounts written as a sum, like ¼ cup + 2 tbsp, now come in as one amount.',
       'Tapping Plan or Shop while already on it no longer slides the screen away and back.',
       'Tapping another tab just after opening the shopping list no longer sends you back to the list.',
       'Back on a recipe after leaving Cook mode goes back to where you opened the recipe, not into Cook mode again.',

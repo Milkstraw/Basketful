@@ -57,6 +57,8 @@ Two things collide when specs are picked up in parallel rather than in order:
 | Spec | Issue | Status |
 | --- | --- | --- |
 | [#67 — Issue-per-branch workflow](67-issue-workflow.md) | [#67](https://github.com/Milkstraw/Grocery-List/issues/67) | Done |
+| [#74 — Step ingredients](74-step-ingredients.md) | [#74](https://github.com/Milkstraw/Grocery-List/issues/74) | Built |
+| [#84 — Recipes to check](84-recipes-to-check.md) | [#84](https://github.com/Milkstraw/Grocery-List/issues/84) | Built |
 
 ## Phase 5–8 specs (historical)
 
@@ -101,6 +103,10 @@ re-tap on Plan or Shop) commits instead of swiping.
 [REL-01…05 — version and release notes](REL-01-05-release-notes.md) (migration
 0031): the version in Settings, a "What's new" card after each release, and a
 banner when a newer build is waiting.
+
+[FIX — compound amounts](FIX-compound-amounts.md) sums `¼ cup + 2 tbsp`
+style amounts (Mealime) into one quantity instead of leaving `+ 2 tbsp` in
+the ingredient name.
 
 P7-07 is written but **deliberately deferred** — pick it up when a sign-up is
 actually missed, not before, as an issue that links this spec.

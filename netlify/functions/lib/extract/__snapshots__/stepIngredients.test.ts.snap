@@ -1,0 +1,661 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`step ingredients per fixture > allrecipes.html 1`] = `
+{
+  "alsoNeeded": [],
+  "steps": [
+    {
+      "lists": [],
+      "step": "Gather the ingredients. Preheat the oven to 350 degrees F (175 degrees",
+    },
+    {
+      "lists": [
+        "[ground beef]",
+        "[egg]",
+        "[onion]",
+        "[milk]",
+        "[dried bread crumbs]",
+        "[salt]",
+        "[pepper]",
+      ],
+      "step": "Combine ground beef, onion, milk, bread crumbs, and egg in a large bow",
+    },
+    {
+      "lists": [
+        "[ketchup]",
+        "[brown sugar]",
+        "[prepared mustard]",
+      ],
+      "step": "Stir ketchup, brown sugar, and mustard together in a small bowl until ",
+    },
+    {
+      "lists": [],
+      "step": "Bake in the preheated oven until no longer pink in the center, about 1",
+    },
+    {
+      "lists": [],
+      "step": "Serve hot and enjoy!",
+    },
+  ],
+}
+`;
+
+exports[`step ingredients per fixture > bonappetit.html 1`] = `
+{
+  "alsoNeeded": [],
+  "steps": [
+    {
+      "lists": [
+        "[all-purpose flour]",
+        "[Diamond Crystal or ¾ tsp. (4 g) Morton kosher salt]",
+        "[baking soda]",
+      ],
+      "step": "Place racks in upper and lower thirds of oven; preheat to 375°. Whisk ",
+    },
+    {
+      "lists": [
+        "[(1½ sticks; 169 g) unsalted butter]",
+      ],
+      "step": "Cook ½ cup (1 stick; 113 g) unsalted butter in a large saucepan over m",
+    },
+    {
+      "lists": [
+        "[(packed) dark brown sugar]",
+        "[granulated sugar]",
+        "[large egg]",
+        "[large egg yolks]",
+        "[vanilla extract]",
+        "[bittersweet chocolate (60%–70% cacao)]",
+      ],
+      "step": "Once butter is melted, add 1 cup (200 g) (packed) dark brown sugar and",
+    },
+    {
+      "lists": [],
+      "step": "Using a 1½-oz. scoop (3 Tbsp.), portion out 16 balls of dough and divi",
+    },
+    {
+      "lists": [],
+      "step": "Do Ahead: Dough balls can be portioned 3 months ahead; freeze on cooki",
+    },
+    {
+      "lists": [],
+      "step": "Editor’s note: This recipe was first printed in April 2019 as “BA’s Be",
+    },
+  ],
+}
+`;
+
+exports[`step ingredients per fixture > foodnetwork-403.html 1`] = `
+{
+  "alsoNeeded": [],
+  "steps": [],
+}
+`;
+
+exports[`step ingredients per fixture > kingarthurbaking.html 1`] = `
+{
+  "alsoNeeded": [],
+  "steps": [
+    {
+      "lists": [
+        "[King Arthur Unbleached All-Purpose Flour]",
+      ],
+      "step": "Weigh your flour; or measure it by gently spooning it into a cup, then",
+    },
+    {
+      "lists": [
+        "King Arthur Unbleached All-Purpose Flour",
+        "[milk]",
+        "[to 152g hot water]",
+        "[melted butter or 1/4 cup (50g) vegetable oil]",
+        "[granulated sugar]",
+        "[table salt]",
+        "[instant yeast]",
+      ],
+      "step": "In a large bowl, combine all of the ingredients. Mix and knead everyth",
+    },
+    {
+      "lists": [],
+      "step": "Transfer the dough to a lightly greased bowl, cover the bowl, and allo",
+    },
+    {
+      "lists": [],
+      "step": "Gently deflate the dough and transfer it to a lightly oiled work surfa",
+    },
+    {
+      "lists": [],
+      "step": "Place the log in a lightly greased 8 1/2" x 4 1/2" loaf pan, cover the",
+    },
+    {
+      "lists": [],
+      "step": "Bake the bread for 30 to 35 minutes, until it's light golden brown. Te",
+    },
+    {
+      "lists": [],
+      "step": "Remove the bread from the oven, and cool it on a rack before slicing. ",
+    },
+  ],
+}
+`;
+
+exports[`step ingredients per fixture > mealime.html 1`] = `
+{
+  "alsoNeeded": [],
+  "steps": [
+    {
+      "lists": [
+        "[garlic]",
+        "[ginger root]",
+        "[lime]",
+        "[crushed red pepper]",
+        "[natural peanut butter]",
+        "[soy sauce]",
+      ],
+      "step": "Peel and mince or press the garlic. Peel and mince or grate the ginger",
+    },
+    {
+      "lists": [
+        "[medium carrots]",
+        "[medium zucchini squash]",
+      ],
+      "step": "Wash and dry the carrots and zucchini. Trim off and discard the ends o",
+    },
+    {
+      "lists": [],
+      "step": "Preheat a skillet over medium heat.",
+    },
+    {
+      "lists": [
+        "[chicken breasts]",
+        "[black pepper]",
+        "[salt]",
+      ],
+      "step": "Holding a knife parallel to the cutting board, cut the chicken in half",
+    },
+    {
+      "lists": [
+        "chicken breasts",
+        "[virgin coconut oil]",
+      ],
+      "step": "Add coconut oil to the skillet and swirl to coat the bottom. Add the c",
+    },
+    {
+      "lists": [
+        "medium carrots",
+        "medium zucchini squash",
+        "virgin coconut oil",
+      ],
+      "step": "Once the chicken has been removed, add more coconut oil to the skillet",
+    },
+    {
+      "lists": [
+        "[small bunch cilantro]",
+      ],
+      "step": "Wash and dry the cilantro. Shave the leaves off the stems; discard the",
+    },
+    {
+      "lists": [
+        "chicken breasts",
+      ],
+      "step": "Cut the chicken into bite-sized cubes and add to the bowl. Toss the sa",
+    },
+    {
+      "lists": [
+        "[sesame seeds]",
+      ],
+      "step": "To serve, place the salad in bowls, pour the sauce over top, and sprin",
+    },
+  ],
+}
+`;
+
+exports[`step ingredients per fixture > minimalistbaker-wprm.html 1`] = `
+{
+  "alsoNeeded": [
+    "chopped sturdy greens",
+  ],
+  "steps": [
+    {
+      "lists": [
+        "[water]",
+        "[garlic]",
+        "[small shallots]",
+        "[large carrots]",
+        "[stalks celery]",
+        "[sea salt]",
+        "[black pepper]",
+      ],
+      "step": "Heat a large pot over medium heat. Once hot, add water (or oil), garli",
+    },
+    {
+      "lists": [],
+      "step": "Sauté for 4-5 minutes or until slightly tender and golden brown. Be ca",
+    },
+    {
+      "lists": [
+        "sea salt",
+        "black pepper",
+        "[yellow or red baby potatoes]",
+      ],
+      "step": "Add potatoes and season with a bit more salt and pepper. Stir and cook",
+    },
+    {
+      "lists": [
+        "[vegetable broth]",
+        "[fresh rosemary or thyme]",
+        "[uncooked green or brown lentils]",
+      ],
+      "step": "Add vegetable broth and rosemary or thyme and increase heat to medium ",
+    },
+    {
+      "lists": [
+        "sea salt",
+        "black pepper",
+        "[Garlic & Herb Flatbread] (mentioned)",
+      ],
+      "step": "Add your greens, stir, and cover. Cook for 3-4 minutes more to wilt. T",
+    },
+    {
+      "lists": [
+        "[Fresh parsley] (mentioned)",
+        "[Brown Rice]",
+        "[Spelt Dinner Rolls] (mentioned)",
+      ],
+      "step": "Enjoy as is or serve with rice, cauliflower rice, or a side of flatbre",
+    },
+    {
+      "lists": [
+        "vegetable broth",
+      ],
+      "step": "Store leftovers covered in the refrigerator up to 5 days or in the fre",
+    },
+  ],
+}
+`;
+
+exports[`step ingredients per fixture > nytcooking.html 1`] = `
+{
+  "alsoNeeded": [
+    "minus 2 tablespoons cake flour",
+    "bread flour",
+    "light brown sugar",
+    "granulated sugar",
+  ],
+  "steps": [
+    {
+      "lists": [
+        "[baking soda]",
+        "[baking powder]",
+        "[coarse sea salt]",
+      ],
+      "step": "Sift flours, baking soda, baking powder and salt into a bowl. Set asid",
+    },
+    {
+      "lists": [
+        "[unsalted butter]",
+        "[large eggs]",
+        "[natural vanilla extract]",
+        "[bittersweet chocolate disks or fèves]",
+      ],
+      "step": "Using a mixer fitted with paddle attachment, cream butter and sugars t",
+    },
+    {
+      "lists": [],
+      "step": "When ready to bake, preheat oven to 350 degrees. Line a baking sheet w",
+    },
+    {
+      "lists": [
+        "bittersweet chocolate disks or fèves",
+      ],
+      "step": "Scoop 6 3 ½-ounce mounds of dough (the size of generous golf balls) on",
+    },
+  ],
+}
+`;
+
+exports[`step ingredients per fixture > pinchofyum-tasty.html 1`] = `
+{
+  "alsoNeeded": [
+    "white sugar",
+    "packed light brown sugar",
+  ],
+  "steps": [
+    {
+      "lists": [
+        "[salted butter]",
+      ],
+      "step": "Preheat the oven to 350 degrees. Microwave the butter for about 40 sec",
+    },
+    {
+      "lists": [
+        "salted butter",
+        "[vanilla]",
+        "[egg]",
+      ],
+      "step": "Using a stand mixer or electric beaters, beat the butter with the suga",
+    },
+    {
+      "lists": [
+        "[all purpose flour]",
+        "[baking soda]",
+        "[salt]",
+        "[chocolate chips]",
+      ],
+      "step": "Add the flour, baking soda, and salt. Mix until crumbles form. Use you",
+    },
+    {
+      "lists": [],
+      "step": "Roll the dough into 12 large balls (or 9 for HUGELY awesome cookies) a",
+    },
+    {
+      "lists": [],
+      "step": "Let them cool on the pan for a good 30 minutes or so (I mean, okay, ea",
+    },
+  ],
+}
+`;
+
+exports[`step ingredients per fixture > recipetineats-wprm.html 1`] = `
+{
+  "alsoNeeded": [
+    "garlic powder",
+    "onion powder",
+    "dried oregano",
+    "cumin powder",
+    "paprika",
+    "cayenne pepper",
+    "salt",
+    "black pepper",
+    "Shredded iceberg lettuce",
+    "tomatoes",
+    "red or white onion",
+    "Sour cream",
+    "Taco sauce",
+    "Other: coriander/cilantro",
+  ],
+  "steps": [
+    {
+      "lists": [],
+      "step": "Preheat oven to 180C/350F.",
+    },
+    {
+      "lists": [
+        "[oil]",
+        "[garlic cloves]",
+        "[onion]",
+      ],
+      "step": "Heat oil in a large skillet over high heat. Add garlic and onion - coo",
+    },
+    {
+      "lists": [
+        "[beef]",
+      ],
+      "step": "Add beef and cook for 2 minutes, breaking it up as you go, until it ch",
+    },
+    {
+      "lists": [],
+      "step": "Add Taco Seasonings and cook for 2 minutes until beef is cooked throug",
+    },
+    {
+      "lists": [
+        "[tomato paste]",
+        "[water]",
+      ],
+      "step": "Add tomato paste and water. Cook for 1 minute or until water is evapor",
+    },
+    {
+      "lists": [
+        "[crispy taco shells]",
+        "[Shredded cheese]",
+      ],
+      "step": "Place taco shells in a baking pan (I can fit 10 in). Fill with taco me",
+    },
+    {
+      "lists": [],
+      "step": "Bake 5 to 7 minutes until cheese is melted by which time the shells wi",
+    },
+    {
+      "lists": [],
+      "step": "Serve tacos hot, straight out of the oven. Lay out toppings and sauces",
+    },
+  ],
+}
+`;
+
+exports[`step ingredients per fixture > seriouseats.html 1`] = `
+{
+  "alsoNeeded": [
+    "Diamond Crystal kosher salt or 1 teaspoon table salt",
+  ],
+  "steps": [
+    {
+      "lists": [
+        "[unsalted butter]",
+        "[standard ice cube]",
+      ],
+      "step": "Melt butter in a medium saucepan over medium-high heat. Cook, gently s",
+    },
+    {
+      "lists": [
+        "[all-purpose flour]",
+        "[baking soda]",
+        "[granulated sugar]",
+        "[large eggs]",
+        "[vanilla extract]",
+      ],
+      "step": "Meanwhile, whisk together flour, baking soda, and salt in a large bowl",
+    },
+    {
+      "lists": [
+        "unsalted butter",
+        "all-purpose flour",
+        "[dark brown sugar]",
+        "[semisweet chocolate]",
+      ],
+      "step": "Fit paddle attachment onto mixer. When brown butter mixture has cooled",
+    },
+    {
+      "lists": [],
+      "step": "When ready to bake, adjust oven racks to upper- and lower-middle posit",
+    },
+    {
+      "lists": [
+        "[Coarse sea salt] (mentioned)",
+      ],
+      "step": "Remove baking sheets from oven. While cookies are still hot, sprinkle ",
+    },
+    {
+      "lists": [],
+      "step": "Repeat steps 4 and 5 for remaining cookie dough. Allow cookies to cool",
+    },
+  ],
+}
+`;
+
+exports[`step ingredients per fixture > simplyrecipes.html 1`] = `
+{
+  "alsoNeeded": [
+    "Firm mozzarella cheese",
+    "Fresh soft mozzarella cheese",
+    "Fontina cheese",
+    "Parmesan cheese",
+    "Feta cheese",
+    "Bell peppers",
+    "Italian pepperoncini",
+    "Italian sausage",
+    "Sliced black olives",
+    "Chopped fresh basil",
+    "Baby arugula",
+    "Pesto",
+    "Pepperoni",
+    "Onions",
+    "Ham",
+  ],
+  "steps": [
+    {
+      "lists": [
+        "[warm water]",
+        "[(2 1/4 teaspoons) active dry yeast]",
+      ],
+      "step": "Place the warm water in the large bowl of a heavy duty stand mixer. Sp",
+    },
+    {
+      "lists": [
+        "[bread flour]",
+        "[extra virgin olive oil]",
+        "[salt]",
+        "[sugar]",
+        "[Extra virgin olive oil]",
+      ],
+      "step": "Add the flour, salt, sugar, and olive oil, and using the mixing paddle",
+    },
+    {
+      "lists": [
+        "extra virgin olive oil",
+        "Extra virgin olive oil",
+      ],
+      "step": "Spread a thin layer of olive oil over the inside of a large bowl. Plac",
+    },
+    {
+      "lists": [],
+      "step": "Place a pizza stone on a rack in the lower third of your oven. Preheat",
+    },
+    {
+      "lists": [
+        "bread flour",
+      ],
+      "step": "Remove the plastic cover from the dough. Dust your hands with flour an",
+    },
+    {
+      "lists": [
+        "[Tomato sauce] (mentioned)",
+        "[Mushrooms] (mentioned)",
+      ],
+      "step": "Prepare your desired toppings. Note that you are not going to want to ",
+    },
+    {
+      "lists": [],
+      "step": "Working one ball of dough at a time, take one ball of dough and flatte",
+    },
+    {
+      "lists": [
+        "extra virgin olive oil",
+        "Extra virgin olive oil",
+      ],
+      "step": "Use your fingertips to press down and make dents along the surface of ",
+    },
+    {
+      "lists": [
+        "[Cornmeal]",
+      ],
+      "step": "Lightly sprinkle your pizza peel (or flat baking sheet) with cornmeal.",
+    },
+    {
+      "lists": [],
+      "step": "Spoon on the tomato sauce, sprinkle with cheese, and place your desire",
+    },
+    {
+      "lists": [
+        "Cornmeal",
+      ],
+      "step": "Sprinkle some cornmeal on the baking stone in the oven (watch your han",
+    },
+    {
+      "lists": [],
+      "step": "Bake pizza in the 475°F oven, one at a time, until the crust is browne",
+    },
+    {
+      "lists": [],
+      "step": "Enjoy!",
+    },
+  ],
+}
+`;
+
+exports[`step ingredients per fixture > smittenkitchen.html 1`] = `
+{
+  "alsoNeeded": [],
+  "steps": [
+    {
+      "lists": [
+        "[(3 to 4) yukon gold potatoes]",
+        "[small white or yellow onion]",
+      ],
+      "step": "Prepare potatoes and onions: Peel potatoes and onion and slice them ve",
+    },
+    {
+      "lists": [
+        "(3 to 4) yukon gold potatoes",
+        "small white or yellow onion",
+      ],
+      "step": "Cook potatoes and onions: Place potatoes and onions in an 8- to 10-inc",
+    },
+    {
+      "lists": [
+        "(3 to 4) yukon gold potatoes",
+        "small white or yellow onion",
+        "[olive oil]",
+        "[large eggs]",
+      ],
+      "step": "Drain potatoes and onions: Transfer potatoes and onion to a colander s",
+    },
+    {
+      "lists": [
+        "(3 to 4) yukon gold potatoes",
+        "small white or yellow onion",
+        "large eggs",
+      ],
+      "step": "Make the tortilla batter: In the bottom of a large bowl, lightly beat ",
+    },
+    {
+      "lists": [
+        "(3 to 4) yukon gold potatoes",
+        "olive oil",
+        "large eggs",
+      ],
+      "step": "Cook the tortilla: Add 2 tablespoons of the drained cooking oil back t",
+    },
+    {
+      "lists": [],
+      "step": "Loosen the tortilla with a spatula then slide it onto a large dinner p",
+    },
+    {
+      "lists": [],
+      "step": "Return the skillet to the stove and cook tortilla to your desired done",
+    },
+    {
+      "lists": [],
+      "step": "Serve: Slice onto a plate and serve in wedges, hot, cold or at room te",
+    },
+    {
+      "lists": [
+        "small white or yellow onion",
+        "olive oil",
+      ],
+      "step": "*Go ahead, save your cooking oil: I always save my cooking oil from th",
+    },
+    {
+      "lists": [],
+      "step": "Notes:",
+    },
+    {
+      "lists": [
+        "(3 to 4) yukon gold potatoes",
+        "small white or yellow onion",
+        "olive oil",
+      ],
+      "step": "Because this is one of my favorite dishes on earth, and I make it regu",
+    },
+    {
+      "lists": [],
+      "step": "Favorite ways to eat this: Alongside tomato bread or in a spread with ",
+    },
+    {
+      "lists": [
+        "[Salt and freshly ground black pepper]",
+      ],
+      "step": "You can add: Truly anything to this — a cup of slivered greens, slices",
+    },
+  ],
+}
+`;

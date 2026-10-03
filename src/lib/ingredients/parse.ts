@@ -1,7 +1,7 @@
 // Ingredient line parsing (spec 4.3, 6, 10). Pure: text in, rows out, shaped
 // like recipe_ingredients so the save RPC can take them as-is.
 import { parseIngredient, type Ingredient } from 'parse-ingredient';
-import { isMeasured, systemOf, type UnitSystem } from '@/lib/units';
+import { convert, isMeasured, sameKind, systemOf, type UnitSystem } from '@/lib/units';
 
 export interface ParsedLine {
   raw_text: string;
@@ -95,6 +95,25 @@ function takeAlternateAmount(description: string): { amount: Ingredient; rest: s
   if (text === null) return null;
   const amount = one(text);
   return amount?.quantity != null ? { amount, rest: amount.description } : null;
+}
+
+// Sites that scale recipes write an amount that fits no one unit as a sum:
+// "¼ cup + 2 tbsp almond flour". parse-ingredient reads the first amount and
+// leaves "+ 2 tbsp" in the name. Returns the second amount in the first's unit
+// and the name left over, or null when there is no sum we can add up.
+const PLUS = /^(?:\+|plus\s)\s*/i;
+function takeAddedAmount(
+  description: string,
+  unit: string | null,
+): { quantity: number; rest: string } | null {
+  const plus = PLUS.exec(description);
+  if (!plus) return null;
+  const added = one(description.slice(plus[0].length));
+  if (added?.quantity == null || added.quantity2 != null) return null;
+  const addedUnit = unitOf(added);
+  if (!sameKind(unit, addedUnit)) return null;
+  const quantity = convert(added.quantity, addedUnit, unit);
+  return quantity === null ? null : { quantity, rest: added.description };
 }
 
 // parse-ingredient calls any line starting with "For " a header, which would
@@ -200,6 +219,16 @@ export function parseIngredientLine(line: string, system: UnitSystem = 'us'): Pa
       description = description.slice(paren[0].length);
     }
   }
+  // The sum comes before a bracketed alternate ("1 cup plus 1 Tbsp. (200 g) flour")
+  // or after it ("1 cup (120 g) plus 2 tablespoons flour"), so it is tried on both sides.
+  const addSum = () => {
+    const added =
+      quantity !== null && quantityMax === null ? takeAddedAmount(description, unit) : null;
+    if (!added) return;
+    quantity = Math.round((quantity! + added.quantity) * 1000) / 1000;
+    description = added.rest;
+  };
+  addSum();
   // Given the amount in both systems, keep the one the user reads in (spec 4.7).
   // The site's own pairing beats converting: "500 g / 1 lb" is the author's
   // shopping number, where converting 500 g ourselves would render 1.1 lb.
@@ -216,6 +245,9 @@ export function parseIngredientLine(line: string, system: UnitSystem = 'us'): Pa
     // Either way the amount we did not take is a duplicate, not part of the name.
     description = alternate.rest;
   }
+  // ponytail: reading in metric, "(120 g)" is taken and a tablespoon cannot be added
+  // to grams, so that line keeps "plus ..." in its name; needs densities to fix.
+  addSum();
 
   if (ing.unitOfMeasureID && SIZE_WORDS.has(ing.unitOfMeasureID)) {
     description = `${ing.unitOfMeasure} ${description}`;

@@ -65,6 +65,32 @@ describe('real pages with JSON-LD', () => {
     expect(recipe?.recipeCategory).toEqual(['Entrée', 'Side', 'Soup']);
   });
 
+  test('mealime: JSON-LD with no amounts on pantry lines, steps that name them', () => {
+    const [recipe] = extract(
+      'mealime.html',
+      'https://www.mealime.com/recipes/thai-chicken-zucchini-noodle-salad-spicy-peanut-sauce/2825',
+    );
+    expect(recipe).toMatchObject({
+      title: 'Thai Chicken & Zucchini Noodle Salad with Spicy Peanut Sauce',
+      servings: 4,
+      cookMinutes: 45,
+      recipeCuisine: ['Thai'],
+    });
+    expect(recipe?.ingredients).toHaveLength(14);
+    expect(recipe?.ingredients[1]).toBe('1 ½ lb chicken breasts, boneless skinless');
+    expect(recipe?.instructions).toHaveLength(9);
+    const parsed = parseIngredients(recipe!.ingredients);
+    expect(parsed).toHaveLength(14);
+    expect(parsed.find((l) => l.raw_text === 'natural peanut butter')).toMatchObject({
+      quantity: null,
+      name: 'natural peanut butter',
+    });
+    expect(parsed.find((l) => l.raw_text.startsWith('2 (1 inch)'))).toMatchObject({
+      quantity: 2,
+      name: 'ginger root',
+    });
+  });
+
   test('recipetineats (WordPress Recipe Maker): trailing parentheticals, dual amounts, EACH', () => {
     const [recipe] = extract(
       'recipetineats-wprm.html',
