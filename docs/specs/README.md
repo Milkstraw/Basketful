@@ -110,3 +110,4 @@ the ingredient name.
 
 P7-07 is written but **deliberately deferred** — pick it up when a sign-up is
 actually missed, not before, as an issue that links this spec.
+| [#99 — Paste the recipe text](99-paste-import.md) | [#99](https://github.com/Milkstraw/Grocery-List/issues/99) | Done |

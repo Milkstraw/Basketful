@@ -1,6 +1,11 @@
 // @vitest-environment node
 import { describe, expect, test, vi } from 'vitest';
-import { createHandler, decodeBody, MAX_TEXT_BYTES, type Deps } from '../functions/import-recipe.mts';
+import {
+  createHandler,
+  decodeBody,
+  MAX_TEXT_BYTES,
+  type Deps,
+} from '../functions/import-recipe.mts';
 import { FetchError, type SafeFetchResult } from '../functions/lib/safe-fetch';
 
 const page = (body: string, contentType = 'text/html; charset=utf-8'): SafeFetchResult => ({
@@ -141,8 +146,10 @@ describe('import-recipe with pasted text (#99)', () => {
     expect((await run(post({ text: 'Soup' }, null))).status).toBe(401);
   });
 
-  test('empty text or a non-string link is a bad request', async () => {
+  test('empty text, a non-string link, or a body that is not an object is a bad request', async () => {
     const { run } = handler();
+    expect((await run(post('hello'))).status).toBe(400);
+    expect((await run(post(5))).status).toBe(400);
     expect((await run(post({ text: '  ' }))).status).toBe(400);
     expect((await run(post({ text: 42 }))).status).toBe(400);
     expect((await run(post({ text: 'Soup', url: 42 }))).status).toBe(400);

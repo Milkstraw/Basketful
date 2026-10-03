@@ -6,7 +6,7 @@
 | **Spec**       | `PLAN.md` §4.4, §6 (Import)            |
 | **Depends on** | nothing                                |
 | **Blocks**     | [#102](https://github.com/Milkstraw/Grocery-List/issues/102) (PDF import reuses the plain-text reading) |
-| **Status**     | In progress                            |
+| **Status**     | Done                                   |
 
 ## Context
 

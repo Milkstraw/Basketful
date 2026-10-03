@@ -11,7 +11,7 @@ import {
   unauthorized,
   type Authenticate,
 } from './lib/auth';
-import { extractRecipes, type ExtractedRecipe } from './lib/extract/index';
+import { extractRecipes, jsonLdAsHtml, type ExtractedRecipe } from './lib/extract/index';
 import { extractFromText } from './lib/extract/text';
 import { logEvent, reportError } from './lib/report';
 import { FETCH_ERROR_STATUS, FetchError, safeFetch, type SafeFetchResult } from './lib/safe-fetch';
@@ -49,7 +49,7 @@ function pageHtml(page: SafeFetchResult): string {
   const text = decodeBody(page);
   if (!page.contentType.toLowerCase().includes('ld+json')) return text;
   // A bare JSON-LD document goes through the same extractor as a page's script block.
-  return `<script type="application/ld+json">${text.replace(/<\//g, '<\\/')}</script>`;
+  return jsonLdAsHtml(text);
 }
 
 function pasted(body: { url?: unknown; text?: unknown }): Response {
@@ -60,7 +60,7 @@ function pasted(body: { url?: unknown; text?: unknown }): Response {
       message: 'Body must be { "text": string, "url"?: string }',
     });
   }
-  if (new TextEncoder().encode(text).length > MAX_TEXT_BYTES) {
+  if (Buffer.byteLength(text, 'utf8') > MAX_TEXT_BYTES) {
     return json(413, { error: 'text_too_large', message: 'Pasted text is over 2 MB' });
   }
   const link = url?.trim() || null;
@@ -89,7 +89,7 @@ export function createHandler(deps: Deps) {
     if ('failure' in auth) return unauthorized('import_recipe', auth.failure);
 
     const body = (await req.json().catch(() => null)) as { url?: unknown; text?: unknown } | null;
-    if (body && 'text' in body) return pasted(body);
+    if (typeof body === 'object' && body !== null && 'text' in body) return pasted(body);
     if (typeof body?.url !== 'string' || !body.url.trim()) {
       return json(400, { error: 'bad_request', message: 'Body must be { "url": string }' });
     }

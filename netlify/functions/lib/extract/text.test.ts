@@ -101,7 +101,26 @@ describe('extractPlainText', () => {
       'Soup\nIngredients\n1 cup stock\nInstructions\nHeat.\nBread\nIngredients\n2 cups flour',
     );
     expect(r.ingredients).toEqual(['1 cup stock']);
-    expect(r.instructions).toEqual([{ text: 'Heat.' }, { text: 'Bread' }]);
+    // "Bread" is the next recipe's title, not a step.
+    expect(r.instructions).toEqual([{ text: 'Heat.' }]);
+    const withNotes = extractPlainText(
+      'Soup\nIngredients\n1 cup stock\nInstructions\nHeat.\nNotes\nGood.\nBread\nIngredients\nflour',
+    );
+    expect(withNotes.notes).toBe('Good.');
+  });
+
+  test('values on the line after the label, with or without the unit beside the number', () => {
+    const r = extractPlainText(
+      'Soup\nPrep Time\n10 minutes\nTotal Time\n1\nhour\n5\nminutes\nServings\n4 people\nIngredients\nsalt',
+    );
+    expect(r).toMatchObject({ prepMinutes: 10, totalMinutes: 65, servings: 4 });
+  });
+
+  test('a title or description that starts with Time, Makes or Serves is not read as a value', () => {
+    const r = extractPlainText(
+      'Time-Saver Chili\nMakes a great lunch.\nIngredients\n1 can beans\nMethod\nHeat.',
+    );
+    expect(r).toMatchObject({ title: 'Time-Saver Chili', servings: null, yieldText: null });
   });
 
   test('no ingredients heading, or a heading with nothing under it, is nothing found', () => {
@@ -129,6 +148,8 @@ describe('textMinutes', () => {
     ['1 hour 30 mins', 90],
     ['1 hr 5 min', 65],
     ['2 hours', 120],
+    ['1h30m', 90],
+    ['1 hr 30', 90],
     ['45', 45],
     ['soon', null],
     ['0 minutes', null],

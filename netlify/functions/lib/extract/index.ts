@@ -26,11 +26,17 @@ export function pageImage($: CheerioAPI, pageUrl: string): string | null {
   return null;
 }
 
-function nothing($: CheerioAPI): ExtractedRecipe {
+/** A JSON-LD document as the page script block the extractor reads; a "</" inside cannot end it. */
+export function jsonLdAsHtml(json: string): string {
+  return `<script type="application/ld+json">${json.replace(/<\//g, '<\\/')}</script>`;
+}
+
+/** The 'none' result: no recipe found, only a title for the manual form. */
+export function emptyRecipe(title: string | null, snapshot: unknown = null): ExtractedRecipe {
   return {
     confidence: 'none',
     source: 'none',
-    title: pageTitle($),
+    title,
     description: null,
     ingredients: [],
     instructions: [],
@@ -45,9 +51,11 @@ function nothing($: CheerioAPI): ExtractedRecipe {
     recipeCategory: [],
     suitableForDiet: [],
     notes: null,
-    snapshot: null,
+    snapshot,
   };
 }
+
+const nothing = ($: CheerioAPI) => emptyRecipe(pageTitle($));
 
 export function extractRecipes(html: string, pageUrl: string): ExtractedRecipe[] {
   const found = extractJsonLd(html, pageUrl);

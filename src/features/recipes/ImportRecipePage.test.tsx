@@ -413,6 +413,33 @@ describe('pasting the recipe text (#99)', () => {
     expect(screen.queryByLabelText('Title')).toBeNull();
   });
 
+  test('nothing found with a link already in the library offers no Re-import with nothing to re-import', async () => {
+    api.importText.mockResolvedValue({
+      url: 'https://example.com/lentil-soup',
+      recipes: [{ ...pastedRecipe, confidence: 'none', source: 'none', ingredients: [] }],
+    });
+    api.findExistingRecipe.mockResolvedValue({ id: 'r9', title: 'Old Lentil Soup' });
+    renderPage();
+    fireEvent.click(screen.getByRole('button', { name: 'Paste recipe text' }));
+    fireEvent.change(screen.getByLabelText('Source link (optional)'), {
+      target: { value: 'https://example.com/lentil-soup' },
+    });
+    await pasteText('Just a story.');
+    await screen.findByText(/No recipe was found in that text\./);
+    expect(screen.queryByRole('button', { name: 'Re-import' })).toBeNull();
+  });
+
+  test('switching to paste waits while a link is being read', async () => {
+    api.importRecipe.mockReturnValue(new Promise(() => {}));
+    renderPage();
+    await fetchLink();
+    await waitFor(() =>
+      expect(
+        screen.getByRole('button', { name: 'Paste recipe text' }).hasAttribute('disabled'),
+      ).toBe(true),
+    );
+  });
+
   test('a source link that is not a web link blocks Get recipe and says why', async () => {
     renderPage();
     fireEvent.click(screen.getByRole('button', { name: 'Paste recipe text' }));

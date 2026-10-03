@@ -3,7 +3,7 @@
 // same tiers as a link import; plain copied text goes through a line reader
 // that finds the ingredients and method blocks by their headings. Never
 // empty, like extractRecipes.
-import { extractRecipes } from './index';
+import { emptyRecipe, extractRecipes, jsonLdAsHtml } from './index';
 import type { ExtractedRecipe, Step } from './types';
 import { parseYield } from './values';
 
@@ -51,12 +51,16 @@ function tidy(line: string): string {
 
 /** "1 hour 30 minutes", "15 mins", "1 hr 5 min", "45" to whole minutes. */
 export function textMinutes(value: string): number | null {
-  const hours = /(\d+(?:\.\d+)?)\s*(?:hours?|hrs?|h)\b/i.exec(value);
-  const minutes = /(\d+)\s*(?:minutes?|mins?|m)\b/i.exec(value);
+  const hours = /(\d+(?:\.\d+)?)\s*(?:hours?|hrs?|h)(?![a-z])/i.exec(value);
+  const minutes = /(\d+)\s*(?:minutes?|mins?|m)(?![a-z])/i.exec(value);
   let total = (hours ? Number(hours[1]) * 60 : 0) + (minutes ? Number(minutes[1]) : 0);
   if (!hours && !minutes) {
     const bare = /^(\d+)$/.exec(value.trim());
     total = bare ? Number(bare[1]) : 0;
+  } else if (hours && !minutes) {
+    // "1 hr 30": the number after the hours is minutes.
+    const rest = /^\s*(\d+)\s*$/.exec(value.slice(hours.index + hours[0].length));
+    if (rest) total += Number(rest[1]);
   }
   return total > 0 ? Math.round(total) : null;
 }
@@ -78,6 +82,17 @@ const stepText = (line: string) =>
     .replace(/^(?:step\s*\d{1,2}\s*[.):-]?|\d{1,2}\s*[.)])\s+(?=\S)/i, '')
     .replace(/^step\s*\d{1,2}$/i, '');
 
+/** A servings or time line: a label alone, or a label with a number. "Makes a great lunch" is not one. */
+function metaMatch(line: string): RegExpExecArray | null {
+  const m = META.exec(line);
+  if (!m) return null;
+  const value = (m[3] ?? '').trim();
+  return !value || /\d/.test(value) ? m : null;
+}
+
+// A piece of a value a card put on its own line: "10", "minutes", "10 minutes", "4 people".
+const VALUE_PIECE = /^(?:\d[\d.\s-]*[a-z]*|[a-z]+)$/i;
+
 interface Meta {
   servings: number | null;
   yieldText: string | null;
@@ -96,16 +111,18 @@ function readMeta(lines: string[]): Meta {
     totalMinutes: null,
   };
   lines.forEach((line, i) => {
-    const m = META.exec(line);
+    const m = metaMatch(line);
     if (!m) return;
     const [, kind = '', what = ''] = m;
     let value = (m[3] ?? '').trim();
     // A card often puts the label, the number and the unit on their own lines.
     if (!value) {
-      value = [lines[i + 1], lines[i + 2]]
-        .filter((l): l is string => !!l && /^(?:\d[\d.\s-]*|[a-z]+)$/i.test(l) && !META.test(l))
-        .slice(0, 2)
-        .join(' ');
+      const pieces: string[] = [];
+      for (const next of lines.slice(i + 1, i + 5)) {
+        if (!VALUE_PIECE.test(next) || META.test(next)) break;
+        pieces.push(next);
+      }
+      value = pieces.join(' ');
       if (!/\d/.test(value)) return;
     }
     if (/time/i.test(what)) {
@@ -123,26 +140,8 @@ function readMeta(lines: string[]): Meta {
   return meta;
 }
 
-const empty = (title: string | null, text: string): ExtractedRecipe => ({
-  confidence: 'none',
-  source: 'none',
-  title,
-  description: null,
-  ingredients: [],
-  instructions: [],
-  servings: null,
-  yieldText: null,
-  prepMinutes: null,
-  cookMinutes: null,
-  totalMinutes: null,
-  image: null,
-  keywords: [],
-  recipeCuisine: [],
-  recipeCategory: [],
-  suitableForDiet: [],
-  notes: null,
-  snapshot: { text: text.slice(0, SNAPSHOT_TEXT_LIMIT) },
-});
+const empty = (title: string | null, text: string): ExtractedRecipe =>
+  emptyRecipe(title, { text: text.slice(0, SNAPSHOT_TEXT_LIMIT) });
 
 /** Plain copied text: the ingredients and method blocks found by their headings. */
 export function extractPlainText(text: string): ExtractedRecipe {
@@ -155,7 +154,7 @@ export function extractPlainText(text: string): ExtractedRecipe {
   const title =
     lines
       .slice(0, start === -1 ? lines.length : start)
-      .find((l) => l.length <= 120 && !META.test(l) && !/^https?:\/\//i.test(l)) ?? null;
+      .find((l) => l.length <= 120 && !metaMatch(l) && !/^https?:\/\//i.test(l)) ?? null;
   if (start === -1) return empty(title, text);
 
   const ingredients: string[] = [];
@@ -163,27 +162,38 @@ export function extractPlainText(text: string): ExtractedRecipe {
   const notes: string[] = [];
   let block: 'ingredients' | 'method' | 'notes' | 'other' = 'ingredients';
   let section: string | undefined;
+  // Takes back the last line read, which turns out to be the next recipe's title.
+  let undoLast = () => {};
 
   for (const line of lines.slice(start + 1)) {
     const h = heading(line);
     if (METHOD.test(h)) {
       block = 'method';
       section = undefined;
+      undoLast = () => {};
       continue;
     }
     if (NOTES.test(h)) {
       block = 'notes';
+      undoLast = () => {};
       continue;
     }
-    if (OTHER.test(h) || INGREDIENTS.test(h)) {
-      // A second ingredients heading is the next recipe on the page: stop.
-      if (INGREDIENTS.test(h)) break;
+    if (INGREDIENTS.test(h)) {
+      // A second ingredients heading is the next recipe on the page, and the
+      // line just before it was that recipe's title: stop.
+      undoLast();
+      break;
+    }
+    if (OTHER.test(h)) {
       block = 'other';
+      undoLast = () => {};
       continue;
     }
+    undoLast = () => {};
     if (block === 'ingredients') {
       const label = sectionLabel(line, true);
       ingredients.push(label ? `${label}:` : line);
+      undoLast = () => void ingredients.pop();
     } else if (block === 'method') {
       const label = sectionLabel(line, false);
       if (label) {
@@ -191,9 +201,13 @@ export function extractPlainText(text: string): ExtractedRecipe {
         continue;
       }
       const step = stepText(line).trim();
-      if (step) instructions.push(section ? { section, text: step } : { text: step });
+      if (step) {
+        instructions.push(section ? { section, text: step } : { text: step });
+        undoLast = () => void instructions.pop();
+      }
     } else if (block === 'notes') {
       notes.push(line);
+      undoLast = () => void notes.pop();
     }
   }
 
@@ -214,7 +228,7 @@ export function extractPlainText(text: string): ExtractedRecipe {
 function asHtml(text: string): string | null {
   const trimmed = text.trim();
   if (/^[[{]/.test(trimmed) && /"@type"\s*:/.test(trimmed)) {
-    return `<script type="application/ld+json">${trimmed.replace(/<\//g, '<\\/')}</script>`;
+    return jsonLdAsHtml(trimmed);
   }
   if (/<(?:html|head|body|script|div|article|ul|ol|li|p|h[1-6])\b[^>]*>/i.test(trimmed)) {
     return trimmed;

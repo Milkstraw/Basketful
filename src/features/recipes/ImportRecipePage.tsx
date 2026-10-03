@@ -315,7 +315,12 @@ export function ImportRecipePage() {
               <ClipboardPaste />
               {fetchRecipe.isPending ? 'Reading the text…' : 'Get recipe'}
             </Button>
-            <Button type="button" variant="link" onClick={() => switchMode('link')}>
+            <Button
+              type="button"
+              variant="link"
+              disabled={fetchRecipe.isPending}
+              onClick={() => switchMode('link')}
+            >
               Import from a link instead
             </Button>
             <Button variant="link" asChild>
@@ -349,7 +354,12 @@ export function ImportRecipePage() {
               <Link2 />
               {fetchRecipe.isPending ? 'Reading the page…' : 'Get recipe'}
             </Button>
-            <Button type="button" variant="link" onClick={() => switchMode('paste')}>
+            <Button
+              type="button"
+              variant="link"
+              disabled={fetchRecipe.isPending}
+              onClick={() => switchMode('paste')}
+            >
               Paste recipe text
             </Button>
             <Button variant="link" asChild>
@@ -382,7 +392,7 @@ export function ImportRecipePage() {
 
         {result && recipe && !fetchRecipe.isPending && (
           <>
-            {existing && !reimport && (
+            {existing && !reimport && !nothingPasted && (
               <Notice>
                 <p>
                   <b className="font-bold">{existing.title}</b> is already in your library from this

@@ -55,7 +55,9 @@ test('a refused link: paste the recipe text instead, preview it, and save it', a
   await page.getByRole('button', { name: 'Get recipe' }).click();
 
   await expect(page.getByLabel('Title')).toHaveValue(title);
-  await expect(page.getByLabel('Ingredients')).toHaveValue('2 tablespoons olive oil\n1 onion');
+  await expect(page.getByRole('textbox', { name: 'Ingredients' })).toHaveValue(
+    '2 tablespoons olive oil\n1 onion',
+  );
   await expect(page.getByLabel('Servings')).toHaveValue('4');
   await expect(
     page.getByText('The recipe was read from the pasted text. Check every field.'),
