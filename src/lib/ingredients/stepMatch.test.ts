@@ -512,3 +512,70 @@ describe('a short recipe, end to end', () => {
     expect(m.steps[2]).toEqual([]);
   });
 });
+
+// #85: common synonyms and spellings, with no setup.
+describe('#85 synonyms and spellings', () => {
+  const table = [
+    ['green onion', 'scallion', 'spring onion'],
+    ['cilantro', 'coriander', 'coriander leaves'],
+    ['chickpea', 'garbanzo', 'garbanzo bean'],
+    ['bell pepper', 'capsicum', 'sweet pepper'],
+    ['zucchini', 'courgette'],
+    ['eggplant', 'aubergine'],
+    ['powdered sugar', "confectioners' sugar", 'icing sugar'],
+    ['arugula', 'rocket'],
+    ['heavy cream', 'double cream', 'whipping cream'],
+    ['shrimp', 'prawn'],
+  ];
+  // Every name in a row stands for every other, in both directions.
+  const pairs = table.flatMap((row) =>
+    row.flatMap((a) => row.filter((b) => b !== a).map((b) => [a, b] as const)),
+  );
+  test.each(pairs)('ingredient %s, step says %s', (name, said) => {
+    expect(one(`Stir in the ${said}.`, [ing(name)])).toEqual([name]);
+  });
+  test('plural names too', () => {
+    expect(one('Slice the scallions.', [ing('green onion', '2 green onions')])).toEqual([
+      'green onions',
+    ]);
+    expect(one('Chop the cilantro.', [ing('coriander', '1 bunch coriander')])).toEqual([
+      'coriander',
+    ]);
+    expect(one('Add the coriander.', [ing('cilantro')])).toEqual(['cilantro']);
+  });
+  test('a synonym inside a longer name', () => {
+    expect(one('Dice the red capsicum.', [ing('red bell pepper')])).toEqual(['red bell pepper']);
+  });
+
+  test.each([
+    ['chili', 'chile'],
+    ['chile', 'chilli'],
+    ['chilli', 'chili'],
+    ['chilies', 'chillies'],
+    ['yogurt', 'yoghurt'],
+    ['yoghurt', 'yogurt'],
+  ])('spelling: %s and %s', (name, said) => {
+    expect(one(`Add the ${said}.`, [ing(name)])).toEqual([name]);
+  });
+  test('the issue examples', () => {
+    expect(one('Stir in the yogurt.', [ing('yoghurt', '2 tbsp yoghurt')])).toEqual(['yoghurt']);
+    expect(one('Seed the jalapeno.', [ing('jalapeño', '1 jalapeño')])).toEqual(['jalapeño']);
+  });
+
+  test.each([
+    ['jalapeño', 'jalapeno'],
+    ['jalapeno', 'jalapeño'],
+    ['purée', 'puree'],
+    ['puree', 'purée'],
+    ['sauté mushroom', 'saute mushrooms'],
+    ['piña', 'pina'],
+  ])('accents fold: %s and %s', (name, said) => {
+    expect(one(`Add the ${said}.`, [ing(name)])).toEqual([name]);
+  });
+
+  test('an exact name beats a synonym of another ingredient', () => {
+    const rows = [ing('bell pepper'), ing('sweet pepper')];
+    expect(one('Dice the sweet pepper.', rows)).toEqual(['sweet pepper']);
+    expect(one('Dice the bell pepper.', rows)).toEqual(['bell pepper']);
+  });
+});

@@ -14,6 +14,7 @@ export const RELEASE_NOTES: Release[] = [
     date: '',
     new: [
       'Each step of a recipe, and Cook mode, now lists the ingredients that step uses, with amounts; anything no step uses shows as Also needed.',
+      'Step ingredient lists know common other names, like scallions for green onions and coriander for cilantro.',
     ],
     fixed: [
       'Imported amounts written as a sum, like ¼ cup + 2 tbsp, now come in as one amount.',

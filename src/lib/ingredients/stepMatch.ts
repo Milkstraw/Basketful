@@ -69,7 +69,29 @@ const FILLER = new Set(
 );
 
 // Rule 7a: kitchen shorthand the catalog is unlikely to carry.
-const SHORTHAND: [short: string, long: string][] = [['mayo', 'mayonnaise']];
+const SHORTHAND = [['mayonnaise', 'mayo']];
+
+// #85: names for one ingredient. Each group is one thing; any member found in an
+// ingredient's name also names it by every other member. The catalog stays the
+// place for household-specific names (and, as owner-edited aliases, always
+// counts as the exact name); this is a small built-in table, not a thesaurus.
+const SYNONYMS = [
+  ['green onion', 'scallion', 'spring onion'],
+  ['cilantro', 'coriander', 'coriander leaves'],
+  ['chickpea', 'garbanzo', 'garbanzo bean'],
+  ['bell pepper', 'capsicum', 'sweet pepper'],
+  ['zucchini', 'courgette'],
+  ['eggplant', 'aubergine'],
+  ['powdered sugar', "confectioners' sugar", 'icing sugar'],
+  ['arugula', 'rocket'],
+  ['heavy cream', 'double cream', 'whipping cream'],
+  ['shrimp', 'prawn'],
+  // Spellings. Accents fold away before matching (é -> e, ñ -> n), which covers
+  // jalapeño/jalapeno, sauté/saute and purée/puree. The plural forms are here
+  // because "chilies" and "chillies" singularize to "chily" and "chilly".
+  ['chili', 'chile', 'chilli', 'chilis', 'chily', 'chilly'],
+  ['yogurt', 'yoghurt'],
+];
 
 // Rules 2 and 5 of "uses vs points at": a pointer word between the verb and
 // the name says the name is something already there.
@@ -132,7 +154,12 @@ interface Tok {
 }
 
 function tokenize(text: string): Tok[] {
-  const lower = text.toLowerCase().replace(/[’‘]/g, "'").replace(/-/g, ' ');
+  const lower = text
+    .normalize('NFD')
+    .replace(/[̀-ͯ]/g, '')
+    .toLowerCase()
+    .replace(/[’‘]/g, "'")
+    .replace(/-/g, ' ');
   const found = lower.match(/[\p{L}\p{N}¼-¾⅐-⅞]+(?:['.][\p{L}\p{N}]+)*|[.,;:!?()[\]/]/gu) ?? [];
   return found.map((w) => {
     const punct = !/[\p{L}\p{N}]/u.test(w) && !FRACTION_CHARS.includes(w[0]!);
@@ -163,6 +190,8 @@ function cannotStandAlone(word: string, phrase: string[]): boolean {
 
 interface Phrase {
   words: string[];
+  /** Reached through the synonym table, not the name as written (#85). */
+  variant: boolean;
 }
 
 interface RunInfo {
@@ -171,6 +200,8 @@ interface RunInfo {
   whole: boolean;
   /** The run ends on the ingredient's main noun. */
   main: boolean;
+  /** The run is in a name as written, not only through a synonym (#85). */
+  exact: boolean;
 }
 
 interface Prepared {
@@ -191,6 +222,29 @@ export function cardName(row: MatchIngredient): string {
   return pick?.name.trim() || stored;
 }
 
+const plain = (text: string) =>
+  tokenize(text)
+    .filter((t) => !t.punct)
+    .map((t) => t.base);
+const GROUPS = [...SHORTHAND, ...SYNONYMS].map((group) => group.map(plain));
+
+/** The name with one synonym swapped for each of its group's other names (#85, rule 7a). */
+function synonymsOf(words: string[]): string[][] {
+  const out: string[][] = [];
+  for (const group of GROUPS) {
+    for (const member of group) {
+      for (let i = 0; i + member.length <= words.length; i++) {
+        if (!member.every((w, k) => words[i + k] === w)) continue;
+        for (const other of group) {
+          if (other !== member)
+            out.push([...words.slice(0, i), ...other, ...words.slice(i + member.length)]);
+        }
+      }
+    }
+  }
+  return out;
+}
+
 function prepare(
   ingredients: MatchIngredient[],
   catalog: MatchCatalogRow[],
@@ -207,21 +261,16 @@ function prepare(
     ];
     const seen = new Set<string>();
     const phrases: Phrase[] = [];
-    const add = (words: string[]) => {
+    const add = (words: string[], variant: boolean) => {
       const key = words.join(' ');
       if (!key || seen.has(key)) return;
       seen.add(key);
-      phrases.push({ words });
+      phrases.push({ words, variant });
     };
-    for (const text of texts) {
-      const words = nameWords(text);
-      add(words);
-      // Rule 7a: shorthand, in both directions.
-      for (const [short, long] of SHORTHAND) {
-        if (words.includes(long)) add(words.map((w) => (w === long ? short : w)));
-        if (words.includes(short)) add(words.map((w) => (w === short ? long : w)));
-      }
-    }
+    // The names as written first, so a synonym never shadows one.
+    const written = texts.map(nameWords);
+    for (const words of written) add(words, false);
+    for (const words of written) for (const alt of synonymsOf(words)) add(alt, true);
     return {
       card,
       group: coreOf(nameWords(row.name)).join(' '),
@@ -345,11 +394,14 @@ export function matchStepIngredients(
   prepared.forEach((p, ing) => {
     const put = (key: string, info: RunInfo) => {
       const list = runs.get(key) ?? [];
-      if (!list.some((r) => r.ing === ing && r.whole === info.whole && r.main === info.main))
-        list.push(info);
+      const same = list.find(
+        (r) => r.ing === ing && r.whole === info.whole && r.main === info.main,
+      );
+      if (same) same.exact ||= info.exact;
+      else list.push(info);
       runs.set(key, list);
     };
-    for (const { words } of p.phrases) {
+    for (const { words, variant } of p.phrases) {
       const core = coreOf(words);
       for (let i = 0; i < words.length; i++) {
         for (let j = i + 1; j <= words.length; j++) {
@@ -362,13 +414,13 @@ export function matchStepIngredients(
             slice[slice.length - 1] === words[words.length - 1] ||
             slice[slice.length - 1] === core[core.length - 1];
           longest = Math.max(longest, slice.length);
-          put(key, { ing, whole, main });
+          put(key, { ing, whole, main, exact: !variant });
           if (whole || slice.length > 1) wholeKeys[ing]!.push(key);
         }
       }
       const coreKey = core.join(' ');
       if (!(core.length === 1 && cannotStandAlone(core[0]!, words))) {
-        put(coreKey, { ing, whole: true, main: true });
+        put(coreKey, { ing, whole: true, main: true, exact: !variant });
         wholeKeys[ing]!.push(coreKey);
         longest = Math.max(longest, core.length);
       }
@@ -436,7 +488,9 @@ export function matchStepIngredients(
   });
 
   /** Rule 6: several ingredients share this run of words. */
-  function resolve(key: string, cands: RunInfo[], step: number): number[] {
+  function resolve(key: string, all: RunInfo[], step: number): number[] {
+    // #85: a name as written beats a synonym of another ingredient's name.
+    const cands = all.some((c) => c.exact) ? all.filter((c) => c.exact) : all;
     const ings = [...new Set(cands.map((c) => c.ing))];
     const groups = new Set(ings.map((i) => prepared[i]!.group));
     if (groups.size === 1) return ings;
