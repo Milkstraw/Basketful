@@ -9,6 +9,9 @@ export function useRecipesForCheck(householdId: string | undefined, enabled: boo
   return useQuery({
     queryKey: ['recipes-to-check', householdId],
     enabled: !!householdId && enabled,
+    // Not kept once Settings is left: a recipe fixed from this list must not
+    // still be on it when the section is opened again.
+    gcTime: 0,
     queryFn: async (): Promise<RecipeWithVersions[]> => {
       const { data, error } = await supabase
         .from('recipes')
