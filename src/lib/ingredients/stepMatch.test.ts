@@ -381,6 +381,20 @@ describe('U6 verbs that are also nouns', () => {
   });
 });
 
+describe('review fixes', () => {
+  test('bring is a verb, so the scan stops there', () => {
+    // Without bring as a verb the scan would run on to "in" and call the stock a pointer.
+    expect(
+      one('Pour the water in the pot, bring the stock to a boil.', [ing('stock'), ing('water')]),
+    ).toEqual(['stock', 'water']);
+  });
+  test('a period after a unit abbreviation does not end the sentence', () => {
+    // "with" is a pointer for mix, in the same sentence as "1 Tbsp. mayo".
+    expect(one('Mix the dip with 1 Tbsp. mayo.', [ing('mayonnaise')])).toEqual([]);
+    expect(one('Add 1 Tbsp. mayo.', [ing('mayonnaise')])).toEqual(['mayonnaise']);
+  });
+});
+
 describe('U7 and U8', () => {
   test('U7: no verb and no pointer counts as used', () => {
     expect(one('Garlic, minced.', [ing('garlic')])).toEqual(['garlic']);

@@ -21,7 +21,9 @@ export function useStepMatches(
   householdId: string | undefined,
 ): StepMatches | null {
   const catalog = useCatalog(householdId);
-  const waiting = catalog.isPending && catalog.fetchStatus !== 'idle';
+  // Wait only while it is really fetching: offline it is paused, and the lists
+  // should still show, with the recipe's own names alone.
+  const waiting = catalog.isPending && catalog.fetchStatus === 'fetching';
   return useMemo(
     () => (rows && !waiting ? matchStepIngredients(steps, rows, catalog.data ?? []) : null),
     [steps, rows, waiting, catalog.data],

@@ -291,7 +291,7 @@ function isVerbAt(toks: Tok[], i: number, sentStart: number): boolean {
   const prev = i > sentStart ? toks[i - 1] : undefined;
   const afterComma = !prev || prev.punct;
   if (t.w.endsWith('ed') && !VERBS.has(t.w)) return false;
-  if (t.w.endsWith('ing') && t.w.length > 4) {
+  if (t.w.endsWith('ing') && t.w.length > 4 && !VERBS.has(t.w)) {
     const stem = t.w.slice(0, -3);
     const bases = [stem, `${stem}e`, stem.replace(/(.)\1$/, '$1')];
     if (!bases.some((b) => VERBS.has(b))) return false;
@@ -363,6 +363,8 @@ function usesIngredient(toks: Tok[], s: number, sentStart: number, depth: number
   return false;
 }
 
+const ABBREVIATIONS = new Set('tsp tbsp tbs oz lb lbs pkg approx min hr sec qt pt gal'.split(' '));
+
 const REMAINING =
   /\b(?:remaining ingredients?|rest of the ingredients?|all (?:of )?the (?:other |remaining )?ingredients?|everything else)\b/i;
 
@@ -370,7 +372,6 @@ const REMAINING =
 
 interface Hit {
   ing: number;
-  pos: number;
   use: boolean;
 }
 
@@ -433,7 +434,9 @@ export function matchStepIngredients(
     let start = 0;
     toks.forEach((t, i) => {
       starts[i] = start;
-      if (['.', ';', '!', '?', ':'].includes(t.w)) start = i + 1;
+      // A period after a unit abbreviation ("1 Tbsp. oil") does not end the sentence.
+      const abbreviation = t.w === '.' && ABBREVIATIONS.has(toks[i - 1]?.w ?? '');
+      if (['.', ';', '!', '?', ':'].includes(t.w) && !abbreviation) start = i + 1;
     });
     return starts;
   });
@@ -459,11 +462,9 @@ export function matchStepIngredients(
 
   const hits: Hit[][] = steps.map(() => []);
   const triggers: { step: number }[] = [];
-  const consumedAll: boolean[][] = [];
 
   stepToks.forEach((toks, s) => {
     const consumed = toks.map(() => false);
-    consumedAll.push(consumed);
     for (let len = longest; len >= 1; len--) {
       for (let pos = 0; pos + len <= toks.length; pos++) {
         const span = toks.slice(pos, pos + len);
@@ -475,7 +476,7 @@ export function matchStepIngredients(
         for (let k = 0; k < len; k++) consumed[pos + k] = true;
         if (!winners.length) continue;
         const use = usesIngredient(toks, pos, sentenceStart[s]![pos]!, bracketDepth[s]!);
-        for (const ing of winners) hits[s]!.push({ ing, pos, use });
+        for (const ing of winners) hits[s]!.push({ ing, use });
       }
     }
     // Rule 7: "spices" and "seasonings" that no ingredient's name already used up.

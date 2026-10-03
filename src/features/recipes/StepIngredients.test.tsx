@@ -13,6 +13,7 @@ const state = vi.hoisted(() => ({
   recipe: null as unknown,
   ingredients: [] as unknown[],
   instructions: [] as { text: string }[],
+  catalog: { data: undefined as unknown[] | undefined, isPending: true, fetchStatus: 'idle' },
 }));
 
 vi.mock('./detailApi', () => ({
@@ -36,9 +37,7 @@ vi.mock('./images', () => ({
   useSignedImageUrl: () => ({ data: undefined }),
   copyRecipeImage: vi.fn(),
 }));
-vi.mock('@/features/settings/catalogApi', () => ({
-  useCatalog: () => ({ data: [], isPending: true, fetchStatus: 'idle' }),
-}));
+vi.mock('@/features/settings/catalogApi', () => ({ useCatalog: () => state.catalog }));
 vi.mock('@/lib/useWakeLock', () => ({ useWakeLock: () => {} }));
 vi.mock('@/features/auth/AuthProvider', () => ({
   useSession: () => ({ user: { id: 'me' } }),
@@ -80,6 +79,7 @@ const STEPS = [
 beforeEach(() => {
   state.ingredients = ALL;
   state.instructions = STEPS;
+  state.catalog = { data: undefined, isPending: true, fetchStatus: 'idle' };
   state.recipe = {
     id: 'r1',
     household_id: 'h1',
@@ -210,6 +210,29 @@ describe('the recipe page', () => {
     expect(screen.queryByText('Also needed:')).toBeNull();
     // The Ingredients card is unchanged.
     expect(screen.getByRole('heading', { name: 'Ingredients' })).toBeTruthy();
+  });
+});
+
+describe('while the household catalog has not arrived', () => {
+  const lists = () => screen.queryAllByRole('list', { name: 'Ingredients for this step' });
+
+  test('lists wait while it is being fetched', () => {
+    state.catalog = { data: undefined, isPending: true, fetchStatus: 'fetching' };
+    renderDetail(4);
+    expect(lists()).toHaveLength(0);
+    expect(screen.queryByText('Also needed:')).toBeNull();
+  });
+
+  test('lists show without it when the fetch is paused (offline)', () => {
+    state.catalog = { data: undefined, isPending: true, fetchStatus: 'paused' };
+    renderDetail(4);
+    expect(lists().length).toBeGreaterThan(0);
+  });
+
+  test('lists show without it when the fetch failed', () => {
+    state.catalog = { data: undefined, isPending: false, fetchStatus: 'idle' };
+    renderDetail(4);
+    expect(lists().length).toBeGreaterThan(0);
   });
 });
 

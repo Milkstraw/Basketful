@@ -21,11 +21,11 @@ export function RecipesToCheckSection() {
   const recipes = useRecipesForCheck(householdId, open);
   // The catalog changes what a step uses (aliases, Spices), so wait for it too.
   const catalog = useCatalog(householdId, open);
-  const loading = recipes.isPending || catalog.isPending;
-  const rows =
-    recipes.data && catalog.data
-      ? recipesToCheck(recipes.data, catalog.data, session?.user.id)
-      : [];
+  const loading = recipes.isPending || (catalog.isPending && catalog.fetchStatus === 'fetching');
+  // A catalog that failed to load costs only its aliases; it must not read as "nothing to check".
+  const rows = recipes.data
+    ? recipesToCheck(recipes.data, catalog.data ?? [], session?.user.id)
+    : [];
 
   return (
     <section className="flex flex-col gap-3 rounded-card bg-surface p-5">

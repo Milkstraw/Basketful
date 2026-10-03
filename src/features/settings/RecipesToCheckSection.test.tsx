@@ -10,6 +10,8 @@ const state = vi.hoisted(() => ({
   recipes: [] as unknown[],
   /** Every `enabled` the section asked the recipes query for, in order. */
   enabledBy: [] as boolean[],
+  /** What the catalog query answers once opened. */
+  catalog: { data: [] as unknown[] | undefined, isPending: false, fetchStatus: 'idle' },
 }));
 
 vi.mock('./recipesToCheckApi', () => ({
@@ -22,7 +24,7 @@ vi.mock('./recipesToCheckApi', () => ({
 }));
 vi.mock('./catalogApi', () => ({
   useCatalog: (_h: string | undefined, enabled = true) =>
-    enabled ? { data: [], isPending: false } : { data: undefined, isPending: true },
+    enabled ? state.catalog : { data: undefined, isPending: true, fetchStatus: 'idle' },
 }));
 vi.mock('@/features/auth/AuthProvider', () => ({
   useSession: () => ({ user: { id: 'me' } }),
@@ -54,6 +56,7 @@ const recipe = (
 beforeEach(() => {
   state.enabledBy = [];
   state.recipes = [];
+  state.catalog = { data: [], isPending: false, fetchStatus: 'idle' };
 });
 afterEach(cleanup);
 
@@ -109,4 +112,13 @@ test('only a locked original gets the parser-fix line', () => {
   renderSection();
   open();
   expect(screen.queryByText(/Imported before a parser fix/)).toBeNull();
+});
+
+test('a catalog that failed to load does not turn into "Nothing to check."', () => {
+  state.catalog = { data: undefined, isPending: false, fetchStatus: 'idle' };
+  state.recipes = [recipe('r1', 'Edited', { ingredients: rows('beef', 'tomatoes (') })];
+  renderSection();
+  open();
+  expect(screen.getByRole('list', { name: 'Recipes to check' })).toBeTruthy();
+  expect(screen.queryByText('Nothing to check.')).toBeNull();
 });
