@@ -138,6 +138,77 @@ exports[`step ingredients per fixture > kingarthurbaking.html 1`] = `
 }
 `;
 
+exports[`step ingredients per fixture > mealime.html 1`] = `
+{
+  "alsoNeeded": [],
+  "steps": [
+    {
+      "lists": [
+        "[garlic]",
+        "[ginger root]",
+        "[lime]",
+        "[crushed red pepper]",
+        "[natural peanut butter]",
+        "[soy sauce]",
+      ],
+      "step": "Peel and mince or press the garlic. Peel and mince or grate the ginger",
+    },
+    {
+      "lists": [
+        "[medium carrots]",
+        "[medium zucchini squash]",
+      ],
+      "step": "Wash and dry the carrots and zucchini. Trim off and discard the ends o",
+    },
+    {
+      "lists": [],
+      "step": "Preheat a skillet over medium heat.",
+    },
+    {
+      "lists": [
+        "[chicken breasts]",
+        "[black pepper]",
+        "[salt]",
+      ],
+      "step": "Holding a knife parallel to the cutting board, cut the chicken in half",
+    },
+    {
+      "lists": [
+        "chicken breasts",
+        "[virgin coconut oil]",
+      ],
+      "step": "Add coconut oil to the skillet and swirl to coat the bottom. Add the c",
+    },
+    {
+      "lists": [
+        "medium carrots",
+        "medium zucchini squash",
+        "virgin coconut oil",
+      ],
+      "step": "Once the chicken has been removed, add more coconut oil to the skillet",
+    },
+    {
+      "lists": [
+        "[small bunch cilantro]",
+      ],
+      "step": "Wash and dry the cilantro. Shave the leaves off the stems; discard the",
+    },
+    {
+      "lists": [
+        "chicken breasts",
+      ],
+      "step": "Cut the chicken into bite-sized cubes and add to the bowl. Toss the sa",
+    },
+    {
+      "lists": [
+        "[sesame seeds]",
+      ],
+      "step": "To serve, place the salad in bowls, pour the sauce over top, and sprin",
+    },
+  ],
+}
+`;
+
 exports[`step ingredients per fixture > minimalistbaker-wprm.html 1`] = `
 {
   "alsoNeeded": [

@@ -34,3 +34,26 @@ describe('step ingredients per fixture', () => {
     });
   }
 });
+
+// The acceptance criteria of #74, on the real Mealime page they were written from.
+test('mealime: the Thai salad criteria', () => {
+  const [recipe] = extractRecipes(
+    readFileSync(resolve(dir, 'mealime.html'), 'utf8'),
+    'https://example.com/',
+  );
+  const m = matchStepIngredients(recipe!.instructions, parseIngredients(recipe!.ingredients));
+  const labels = (step: number) => m.steps[step - 1]!.map((x) => x.label);
+  expect(labels(1)).toEqual([
+    'garlic',
+    'ginger root',
+    'lime',
+    'crushed red pepper',
+    'natural peanut butter',
+    'soy sauce',
+  ]);
+  expect(labels(4)).toEqual(['chicken breasts', 'black pepper', 'salt']);
+  expect(m.steps[3]![0]).toMatchObject({ label: 'chicken breasts', showAmount: true });
+  expect(m.steps[4]![0]).toMatchObject({ label: 'chicken breasts', showAmount: false });
+  expect(labels(6)).not.toContain('chicken breasts');
+  expect(m.alsoNeeded).toEqual([]);
+});
