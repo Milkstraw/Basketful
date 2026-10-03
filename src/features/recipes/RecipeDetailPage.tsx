@@ -56,6 +56,7 @@ import { AddToWeekSheet } from '@/features/plans/AddToWeekSheet';
 import { dayLabel, isDateString } from '@/features/plans/weeks';
 import type { TagDef } from '@/features/tagging/detect';
 import type { Step } from '@/lib/instructions';
+import type { StepMatches } from '@/lib/ingredients/stepMatch';
 import { reportError } from '@/lib/report';
 import { servingsMultiplier } from '@/lib/servings';
 import { formatAmount } from '@/lib/units';
@@ -79,6 +80,8 @@ import {
   type RecipeDetail,
 } from './detailApi';
 import { FROM_RECIPE, returnServings } from './cookMode';
+import { AlsoNeeded, StepIngredientList } from './StepIngredients';
+import { NO_STEPS, useStepMatches } from './stepLists';
 import { copyRecipeImage, useSignedImageUrl } from './images';
 import { useSetFavorite } from './libraryApi';
 import { TINTS } from './tints';
@@ -236,7 +239,17 @@ function Ingredients({ rows, multiplier }: { rows: IngredientRow[]; multiplier: 
   );
 }
 
-function Steps({ steps }: { steps: Step[] }) {
+function Steps({
+  steps,
+  matches,
+  rows,
+  multiplier,
+}: {
+  steps: Step[];
+  matches: StepMatches | null;
+  rows: IngredientRow[];
+  multiplier: number;
+}) {
   if (!steps.length) return null;
   // Numbering runs on across sections.
   const numbered = steps.map((step, i) => ({ ...step, n: i + 1 }));
@@ -252,12 +265,20 @@ function Steps({ steps }: { steps: Step[] }) {
                 <span className="w-6 shrink-0 font-semibold text-olive-ink tabular-nums">
                   {step.n}
                 </span>
-                <span>{step.text}</span>
+                <div className="min-w-0 grow">
+                  <span>{step.text}</span>
+                  <StepIngredientList
+                    items={matches?.steps[step.n - 1]}
+                    rows={rows}
+                    multiplier={multiplier}
+                  />
+                </div>
               </li>
             ))}
           </ol>
         </div>
       ))}
+      <AlsoNeeded matches={matches} rows={rows} multiplier={multiplier} />
     </section>
   );
 }
@@ -304,6 +325,12 @@ export function RecipeDetailPage() {
       })
     : undefined;
   const ingredients = useIngredients(version?.id);
+  const steps = version?.instructions ?? NO_STEPS;
+  const stepMatches = useStepMatches(
+    steps,
+    ingredients.data,
+    recipe.data?.household_id ?? household.data?.household_id,
+  );
   const originalVersion = versions.find((v) => v.kind === 'original');
   const viewingVariant = version?.kind === 'variant';
   const originalIngredients = useIngredients(viewingVariant ? originalVersion?.id : undefined);
@@ -714,7 +741,12 @@ export function RecipeDetailPage() {
           <Ingredients rows={ingredients.data} multiplier={multiplier} />
         ) : null}
 
-        <Steps steps={version.instructions ?? []} />
+        <Steps
+          steps={steps}
+          matches={stepMatches}
+          rows={ingredients.data ?? []}
+          multiplier={multiplier}
+        />
 
         {version.notes && (
           <section className="flex flex-col gap-2 rounded-card bg-surface p-5">

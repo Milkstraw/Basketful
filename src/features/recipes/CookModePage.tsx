@@ -11,12 +11,14 @@ import { useLocation, useNavigate, useParams, useSearchParams } from 'react-rout
 import { EmptyState } from '@/components/EmptyState';
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
-import { useSession } from '@/features/auth/AuthProvider';
+import { useHousehold, useSession } from '@/features/auth/AuthProvider';
 import { formatAmount } from '@/lib/units';
 import { useWakeLock } from '@/lib/useWakeLock';
 import { cn } from '@/lib/utils';
 import { highlightStep, openedFromRecipe } from './cookMode';
 import { useIngredients, usePlanDefaults, useRecipe, useViewPref } from './detailApi';
+import { AlsoNeeded, StepIngredientList } from './StepIngredients';
+import { NO_STEPS, useStepMatches } from './stepLists';
 import { pickVersion } from './versions';
 
 export function CookModePage() {
@@ -40,6 +42,12 @@ export function CookModePage() {
       })
     : undefined;
   const ingredients = useIngredients(version?.id);
+  const household = useHousehold();
+  const stepMatches = useStepMatches(
+    version?.instructions ?? NO_STEPS,
+    ingredients.data,
+    data?.household_id ?? household.data?.household_id,
+  );
 
   if (recipe.isPending || pref.isPending) {
     return (
@@ -128,6 +136,20 @@ export function CookModePage() {
                 ),
               )}
             </p>
+            <StepIngredientList
+              items={stepMatches?.steps[stepIndex]}
+              rows={ingredients.data ?? []}
+              multiplier={multiplier}
+              className="flex flex-col gap-1 text-row text-muted"
+            />
+            {stepIndex === steps.length - 1 && (
+              <AlsoNeeded
+                matches={stepMatches}
+                rows={ingredients.data ?? []}
+                multiplier={multiplier}
+                className="text-row text-muted"
+              />
+            )}
           </>
         ) : (
           <p className="text-cook text-muted">No steps for this recipe.</p>

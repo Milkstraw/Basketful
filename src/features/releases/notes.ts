@@ -12,7 +12,9 @@ export const RELEASE_NOTES: Release[] = [
   {
     version: 'next',
     date: '',
-    new: [],
+    new: [
+      'Each step of a recipe, and Cook mode, now lists the ingredients that step uses, with amounts; anything no step uses shows as Also needed.',
+    ],
     fixed: [
       'Imported amounts written as a sum, like ¼ cup + 2 tbsp, now come in as one amount.',
       'Tapping Plan or Shop while already on it no longer slides the screen away and back.',
