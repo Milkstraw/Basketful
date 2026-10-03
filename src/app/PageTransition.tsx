@@ -18,7 +18,13 @@ import {
   type CSSProperties,
   type ReactNode,
 } from 'react';
-import { Routes, useLocation, useNavigationType, type Location } from 'react-router';
+import {
+  Routes,
+  UNSAFE_NavigationContext,
+  useLocation,
+  useNavigationType,
+  type Location,
+} from 'react-router';
 import {
   exitDuration,
   isShellRoute,
@@ -65,6 +71,12 @@ export function PageTransitions({ children }: { children: ReactNode }) {
   const itemCount = useRef(0);
   /** When the screen now leaving is due to be committed. 0 when nothing is. */
   const deadline = useRef(0);
+  /**
+   * The location `outgoing` holds, kept where the navigation effect can read
+   * it without re-running on every hold. Only `commit` and the hold below
+   * write it, together with the state, so the two cannot drift.
+   */
+  const held = useRef<Location | null>(null);
   const report = useCallback((count: number) => {
     itemCount.current = count;
   }, []);
@@ -73,20 +85,29 @@ export function PageTransitions({ children }: { children: ReactNode }) {
     const from = previous.current;
     previous.current = location;
     const now = Date.now();
+    const commit = () => {
+      deadline.current = 0;
+      held.current = null;
+      setOutgoing(null);
+    };
     // A redirect (/plan -> /plan/:week, /shop -> /plan/:week/shop) or a query
     // string the page writes for itself (the store tab) is the app's move, not
     // the reader's: it starts no exit of its own. It must not cancel the one
     // already running either. The tab tap that led here is still leaving, and
     // cutting it short is what left every hop into Plan and Shop with no swipe
     // once the redirect's query was warm enough to answer in the same tick.
+    //
+    // Unless it lands on the screen being held. The pill links to /plan and
+    // /shop, never to the path on screen, so a second tap on Plan is a push to
+    // a new path that starts an exit, and the redirect brings it straight back
+    // to where it started. That is the same-tab tap below in two steps.
     if (navigationType === 'REPLACE') {
       const remaining = deadline.current - now;
-      if (remaining <= 0) {
-        deadline.current = 0;
-        setOutgoing(null);
+      if (remaining <= 0 || held.current?.pathname === location.pathname) {
+        commit();
         return;
       }
-      const timer = setTimeout(() => setOutgoing(null), remaining);
+      const timer = setTimeout(commit, remaining);
       return () => clearTimeout(timer);
     }
     // A second tap on the same tab, and cook mode, which is outside the shell:
@@ -99,15 +120,16 @@ export function PageTransitions({ children }: { children: ReactNode }) {
       !isShellRoute(location.pathname) ||
       !motionEnabled()
     ) {
-      deadline.current = 0;
-      setOutgoing(null);
+      commit();
       return;
     }
     // Tapping a third tab mid-exit keeps the screen already leaving and only
     // re-aims it, so a screen the reader never saw is never put on stage.
-    setOutgoing((current) => {
-      const held = current?.location ?? from;
-      return { location: held, direction: transitionDirection(held.pathname, location.pathname) };
+    const leaving = held.current ?? from;
+    held.current = leaving;
+    setOutgoing({
+      location: leaving,
+      direction: transitionDirection(leaving.pathname, location.pathname),
     });
     // The screen already leaving keeps its original deadline. This effect
     // re-runs on every navigation and its cleanup kills the pending timer, so
@@ -117,7 +139,7 @@ export function PageTransitions({ children }: { children: ReactNode }) {
     // blank with the entrance spent by the time it arrived.
     deadline.current = Math.max(now, deadline.current || 0);
     if (deadline.current <= now) deadline.current = now + exitDuration(itemCount.current);
-    const timer = setTimeout(() => setOutgoing(null), deadline.current - now);
+    const timer = setTimeout(commit, deadline.current - now);
     return () => clearTimeout(timer);
   }, [location, navigationType]);
 
@@ -153,6 +175,28 @@ export function useCurrentPathname(): string {
   const transition = useContext(TransitionContext);
   const displayed = useLocation().pathname;
   return transition?.current ?? displayed;
+}
+
+/**
+ * Asks, at the moment it is called, whether the calling screen is still where
+ * the history is. For a screen that rewrites its own URL from an effect.
+ *
+ * Neither `useLocation` nor `useCurrentPathname` can answer that. A screen on
+ * its way out still renders under its own location, and the router pushes a
+ * tap's history entry at once but renders it in a transition, so for a moment
+ * after the tap even the context still names the old screen. A replace made
+ * then resolves against the old path and overwrites the entry just pushed.
+ * The navigator is the history object for BrowserRouter and MemoryRouter
+ * alike; its `location` is the real one. If it has none, the context answers.
+ */
+export function useIsLiveScreen(): () => boolean {
+  const { navigator } = useContext(UNSAFE_NavigationContext);
+  const pathname = useLocation().pathname;
+  const current = useCurrentPathname();
+  return useCallback(() => {
+    const real = (navigator as { location?: { pathname: string } }).location?.pathname;
+    return (real ?? current) === pathname;
+  }, [navigator, pathname, current]);
 }
 
 /**

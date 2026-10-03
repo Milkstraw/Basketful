@@ -94,7 +94,9 @@ household, so two members can hold different grids over one plan.
 [FIX — a redirect cancels the exit](FIX-redirect-cancels-page-transition.md) has
 landed: `/plan` and `/shop` are redirect-only routes, and a `REPLACE` used to
 cancel the screen already leaving, so every hop onto Plan or Shop lost its
-swipe once the week was cached. One branch in `PageTransition.tsx`.
+swipe once the week was cached. One branch in `PageTransition.tsx`. Revised
+after review (#88): a redirect that lands back on the screen being held (a
+re-tap on Plan or Shop) commits instead of swiping.
 
 [REL-01…05 — version and release notes](REL-01-05-release-notes.md) (migration
 0031): the version in Settings, a "What's new" card after each release, and a

@@ -116,10 +116,18 @@ function Notice({ children }: { children: React.ReactNode }) {
       className="flex gap-3 rounded-card border border-warn-line bg-surface p-4 text-row"
     >
       <AlertTriangle className="size-5 shrink-0 text-warn" />
-      <div className="flex flex-col gap-3">{children}</div>
+      {/* items-start: a button stays the width of its label under the message,
+          rather than stretching across the box with its label centred (#100). */}
+      <div className="flex min-w-0 flex-col items-start gap-3">{children}</div>
     </div>
   );
 }
+
+/**
+ * A light button inside a Notice. The surface variant is the box's own white,
+ * so it vanished into it; sand stands off it in both themes (#100).
+ */
+const noticeButton = 'bg-sand hover:bg-sand/70';
 
 export function ImportRecipePage() {
   const navigate = useNavigate();
@@ -254,7 +262,7 @@ export function ImportRecipePage() {
         {fetchRecipe.isError && (
           <Notice>
             <p>{importErrorMessage(fetchRecipe.error)}</p>
-            <Button variant="surface" asChild>
+            <Button variant="surface" className={noticeButton} asChild>
               <Link to="/recipes/new">Add by hand</Link>
             </Button>
           </Notice>
@@ -274,7 +282,11 @@ export function ImportRecipePage() {
                   <Button asChild>
                     <Link to={`/recipes/${existing.id}`}>Open existing</Link>
                   </Button>
-                  <Button variant="surface" onClick={() => setReimport(true)}>
+                  <Button
+                    variant="surface"
+                    className={noticeButton}
+                    onClick={() => setReimport(true)}
+                  >
                     Re-import
                   </Button>
                 </div>

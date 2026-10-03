@@ -1,5 +1,12 @@
 name: CI
-on: [push, pull_request]
+# Once per PR (each push to it re-runs), and on main after a merge. Not on
+# every push to every branch as well: that ran each job twice per push to a
+# PR, and the repo is private, so Actions minutes are metered. A branch with
+# no PR yet relies on the local gate in CLAUDE.md "Before every push".
+on:
+  push:
+    branches: [main]
+  pull_request:
 jobs:
   check:
     runs-on: ubuntu-latest
@@ -39,3 +46,32 @@ jobs:
       # that table, so a missing schema fails loudly rather than passing.
       - run: npx supabase start -x gotrue,realtime,storage-api,imgproxy,kong,mailpit,postgrest,postgres-meta,studio,edge-runtime,logflare,vector,supavisor
       - run: npm run test:db
+
+  # The phone suite (#92): e2e/*.spec.ts as an iPhone 13 in WebKit, Safari's
+  # engine, against the local Supabase stack and `npm run dev:local`, whose test
+  # sign-in it uses. It never ran in CI before, and five phone bugs in one week
+  # sat in flows it could have covered. Its own job, like `database`, so the
+  # checks above keep their fast feedback loop.
+  e2e:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      # Auth (the anonymous test sign-in), the REST API and its gateway,
+      # realtime (the shopping list's sync between two phones) and storage.
+      # The rest is tooling the app never calls; leaving it out saves minutes.
+      - run: npx supabase start -x studio,imgproxy,mailpit,postgres-meta,edge-runtime,logflare,vector,supavisor
+      - run: npx playwright install --with-deps webkit
+      - run: npm run test:e2e
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: playwright-report
+          path: |
+            playwright-report/
+            test-results/
+          retention-days: 14

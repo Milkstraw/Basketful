@@ -98,3 +98,14 @@ test('counts read as one, and a catalog still arriving says so', () => {
   fireEvent.click(toggle());
   expect(screen.getByText('Loading…')).toBeTruthy();
 });
+
+// #97: the item sheet is mostly aisle, store, staple and unit, so its first
+// field does not take focus (and raise the keyboard) when it opens.
+test('a catalog item opens focused on its sheet, not a field', () => {
+  render(<CatalogSection />);
+  fireEvent.click(toggle());
+  fireEvent.click(screen.getByRole('button', { name: 'Edit yellow onion' }));
+  const sheet = screen.getByRole('dialog');
+  expect(document.activeElement).toBe(sheet);
+  expect(document.activeElement?.tagName).not.toBe('INPUT');
+});

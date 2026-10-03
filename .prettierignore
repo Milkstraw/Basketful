@@ -4,6 +4,7 @@ CLAUDE.md
 README.md
 package-lock.json
 dist
+dist-e2e
 playwright-report
 test-results
 netlify/functions/lib/extract/__fixtures__

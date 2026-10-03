@@ -308,3 +308,10 @@ test('Generate list, then Regenerate with a warning once a used version changed'
   renderAt('/plan/2026-09-13');
   expect(screen.getByText('List is out of date')).toBeTruthy();
 });
+
+// #97: the day note is this sheet's only job, so it keeps its field focused.
+test('the day note sheet opens with its field focused, ready to type', () => {
+  renderAt('/plan/2026-09-13');
+  fireEvent.click(screen.getByRole('button', { name: /note: Eating out$/ }));
+  expect(document.activeElement).toBe(screen.getByRole('textbox', { name: 'Note' }));
+});

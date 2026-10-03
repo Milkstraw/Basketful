@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect, test } from './fixtures';
 
 test('deep link serves the app', async ({ page }) => {
   await page.goto('/recipes/abc');

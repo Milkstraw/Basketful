@@ -23,7 +23,7 @@ import {
 } from 'lucide-react';
 import { useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
-import { Link, useNavigate, useParams, useSearchParams } from 'react-router';
+import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'react-router';
 import { toast } from 'sonner';
 import { TopBar } from '@/app/AppShell';
 import { EmptyState } from '@/components/EmptyState';
@@ -78,6 +78,7 @@ import {
   type DetailVersion,
   type RecipeDetail,
 } from './detailApi';
+import { FROM_RECIPE, returnServings } from './cookMode';
 import { copyRecipeImage, useSignedImageUrl } from './images';
 import { useSetFavorite } from './libraryApi';
 import { TINTS } from './tints';
@@ -279,7 +280,9 @@ export function RecipeDetailPage() {
   const setFavorite = useSetFavorite(id);
   const setTint = useSetTint(id);
   const [colorOpen, setColorOpen] = useState(false);
-  const [wanted, setWanted] = useState<number | null>(null);
+  const location = useLocation();
+  // Back from Cook mode returns to this entry, which kept the servings shown.
+  const [wanted, setWanted] = useState<number | null>(() => returnServings(location.state));
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [addOpen, setAddOpen] = useState(false);
   const navigate = useNavigate();
@@ -350,6 +353,15 @@ export function RecipeDetailPage() {
     setWanted((w) => Math.max(1, (w ?? defaults.data?.defaultServings ?? 4) + delta));
   const multiplier = version.servings ? servings / version.servings : 1;
   const minutes = (version.prep_minutes ?? 0) + (version.cook_minutes ?? 0);
+
+  const cookPath = `/recipes/${data.id}/cook?version=${version.id}&servings=${servings}`;
+  // #80: Cook mode's exit steps back to this entry rather than pushing a new
+  // one, and the servings live in state, so leave them on the entry first.
+  const keepServings = () =>
+    void navigate(
+      { pathname: location.pathname, search: location.search, hash: location.hash },
+      { replace: true, state: { ...(location.state as object | null), servings } },
+    );
 
   const choose = (versionId: string) => {
     if (search.has('version')) {
@@ -722,7 +734,7 @@ export function RecipeDetailPage() {
               {addCurated.isPending ? 'Adding…' : 'Add to our library'}
             </Button>
             <Button variant="surface" size="icon" aria-label="Cook mode" asChild>
-              <Link to={`/recipes/${data.id}/cook?version=${version.id}&servings=${servings}`}>
+              <Link to={cookPath} state={FROM_RECIPE} onClick={keepServings}>
                 <ChefHat />
               </Link>
             </Button>
@@ -731,7 +743,7 @@ export function RecipeDetailPage() {
           <div className="flex gap-2.5">
             {!picking && addToWeekButton}
             <Button variant="surface" size="icon" aria-label="Cook mode" asChild>
-              <Link to={`/recipes/${data.id}/cook?version=${version.id}&servings=${servings}`}>
+              <Link to={cookPath} state={FROM_RECIPE} onClick={keepServings}>
                 <ChefHat />
               </Link>
             </Button>

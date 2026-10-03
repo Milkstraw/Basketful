@@ -2,10 +2,12 @@
 // screen (no nav pill), larger type, one step at a time with big
 // previous/next targets, a collapsible ingredient panel scaled to the
 // chosen servings, and a wake lock so the screen stays on while cooking.
-// Exit returns to the detail page for the version being cooked.
+// Exit returns to the detail page for the version being cooked: a step back
+// when the detail page opened it, otherwise a replace, so Back never lands on
+// Cook mode again (#80).
 import { ChefHat, ChevronLeft, ChevronRight, X } from 'lucide-react';
 import { useState } from 'react';
-import { Link, useParams, useSearchParams } from 'react-router';
+import { useLocation, useNavigate, useParams, useSearchParams } from 'react-router';
 import { EmptyState } from '@/components/EmptyState';
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
@@ -13,7 +15,7 @@ import { useSession } from '@/features/auth/AuthProvider';
 import { formatAmount } from '@/lib/units';
 import { useWakeLock } from '@/lib/useWakeLock';
 import { cn } from '@/lib/utils';
-import { highlightStep } from './cookMode';
+import { highlightStep, openedFromRecipe } from './cookMode';
 import { useIngredients, usePlanDefaults, useRecipe, useViewPref } from './detailApi';
 import { pickVersion } from './versions';
 
@@ -24,6 +26,8 @@ export function CookModePage() {
   const recipe = useRecipe(id);
   const pref = useViewPref(id);
   const [stepIndex, setStepIndex] = useState(0);
+  const navigate = useNavigate();
+  const location = useLocation();
   useWakeLock();
 
   const data = recipe.data;
@@ -48,11 +52,14 @@ export function CookModePage() {
   if (recipe.isError || !data || !version) {
     return (
       <div className="mx-auto flex min-h-dvh max-w-[720px] flex-col gap-4 p-6">
-        <Link to="/recipes" aria-label="Exit cook mode">
-          <Button variant="surface" size="circle">
-            <X />
-          </Button>
-        </Link>
+        <Button
+          variant="surface"
+          size="circle"
+          aria-label="Exit cook mode"
+          onClick={() => void navigate('/recipes', { replace: true })}
+        >
+          <X />
+        </Button>
         <EmptyState icon={<ChefHat />}>This recipe could not be loaded.</EmptyState>
       </div>
     );
@@ -66,14 +73,20 @@ export function CookModePage() {
   const step = steps[stepIndex];
   const names = (ingredients.data ?? []).map((r) => r.name);
   const parts = step ? highlightStep(step.text, names) : [];
+  const exit = () => {
+    if (openedFromRecipe(location.state)) void navigate(-1);
+    else
+      void navigate(`/recipes/${id}?version=${version.id}`, {
+        replace: true,
+        state: { servings },
+      });
+  };
 
   return (
     <div className="mx-auto flex min-h-dvh max-w-[720px] flex-col gap-5 p-6 pb-[max(24px,env(safe-area-inset-bottom))]">
       <header className="flex items-center justify-between gap-3">
-        <Button variant="surface" size="circle" asChild>
-          <Link to={`/recipes/${id}?version=${version.id}`} aria-label="Exit cook mode">
-            <X />
-          </Link>
+        <Button variant="surface" size="circle" aria-label="Exit cook mode" onClick={exit}>
+          <X />
         </Button>
         <p className="truncate text-eyebrow text-muted">{version.title}</p>
         <span className="size-11 shrink-0" aria-hidden />

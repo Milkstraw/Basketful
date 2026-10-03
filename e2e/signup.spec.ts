@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect, test } from './fixtures';
 
 // Spec 5 smoke: sign up with email → waiting for approval → owner approves →
 // create a household → library → sign out → sign back in with the password.

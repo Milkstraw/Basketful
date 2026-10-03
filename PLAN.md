@@ -1416,7 +1416,10 @@ sans-serif`. Scale from the mockups: eyebrow 13 px 500 muted; page heading
 30 px 400 with the key phrase at 700, line-height 1.15, letter-spacing
 −0.3 px; card title 16–17 px 600; body and rows 15–17 px; meta 12 px;
 section labels 13 px 600 uppercase with 0.6 px tracking; cook-mode steps
-22 px. Numbers in lists use `font-variant-numeric: tabular-nums`.
+22 px. Form fields (every input, textarea and native select) are 16 px, the
+`--text-input: 1rem` token: iOS zooms the page on focusing a field under
+16 px and does not zoom back out (#78). Numbers in lists use
+`font-variant-numeric: tabular-nums`.
 
 **Spacing and touch**: 4 px grid. Minimum tap target 48 × 48 px on every
 control a thumb hits in the store (checkbox rows, tab bar, steppers, day

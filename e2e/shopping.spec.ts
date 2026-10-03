@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test';
+import { expect, settle, test, type Page } from './fixtures';
 
 // Spec 10 smoke: two onion recipes → "yellow onion — 2" with a link icon →
 // sources page → recipe detail with / without the source icon; a check
@@ -125,6 +125,8 @@ test('two onion recipes share one row, sources, and a synced check', async ({
       }),
     ),
   );
+  // The second phone is outside the fixture, so it settles by hand.
+  await settle(phone);
   await phone.goto(shop);
   await subscribed;
   const phoneBox = phone.getByRole('checkbox', { name: 'Mark yellow onion bought' });
