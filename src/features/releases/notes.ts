@@ -14,6 +14,7 @@ export const RELEASE_NOTES: Release[] = [
     date: '',
     new: [],
     fixed: [
+      'Imported amounts written as a sum, like ¼ cup + 2 tbsp, now come in as one amount.',
       'Tapping Plan or Shop while already on it no longer slides the screen away and back.',
       'Tapping another tab just after opening the shopping list no longer sends you back to the list.',
       'Back on a recipe after leaving Cook mode goes back to where you opened the recipe, not into Cook mode again.',
