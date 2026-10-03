@@ -219,12 +219,16 @@ export function parseIngredientLine(line: string, system: UnitSystem = 'us'): Pa
       description = description.slice(paren[0].length);
     }
   }
-  const added =
-    quantity !== null && quantityMax === null ? takeAddedAmount(description, unit) : null;
-  if (added) {
+  // The sum comes before a bracketed alternate ("1 cup plus 1 Tbsp. (200 g) flour")
+  // or after it ("1 cup (120 g) plus 2 tablespoons flour"), so it is tried on both sides.
+  const addSum = () => {
+    const added =
+      quantity !== null && quantityMax === null ? takeAddedAmount(description, unit) : null;
+    if (!added) return;
     quantity = Math.round((quantity! + added.quantity) * 1000) / 1000;
     description = added.rest;
-  }
+  };
+  addSum();
   // Given the amount in both systems, keep the one the user reads in (spec 4.7).
   // The site's own pairing beats converting: "500 g / 1 lb" is the author's
   // shopping number, where converting 500 g ourselves would render 1.1 lb.
@@ -241,6 +245,9 @@ export function parseIngredientLine(line: string, system: UnitSystem = 'us'): Pa
     // Either way the amount we did not take is a duplicate, not part of the name.
     description = alternate.rest;
   }
+  // ponytail: reading in metric, "(120 g)" is taken and a tablespoon cannot be added
+  // to grams, so that line keeps "plus ..." in its name; needs densities to fix.
+  addSum();
 
   if (ing.unitOfMeasureID && SIZE_WORDS.has(ing.unitOfMeasureID)) {
     description = `${ing.unitOfMeasure} ${description}`;

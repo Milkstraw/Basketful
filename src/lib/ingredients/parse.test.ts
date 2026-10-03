@@ -382,6 +382,11 @@ describe('compound amounts', () => {
     ]);
   });
 
+  test('a sum after a bracketed alternate amount is added too', () => {
+    expect(amount('1 cup (120 g) plus 2 tablespoons flour')).toEqual([1.125, 'cup', 'flour']);
+    expect(amount('1 cup plus 2 tablespoons (135 g) flour')).toEqual([1.125, 'cup', 'flour']);
+  });
+
   test('amounts of different kinds are not added', () => {
     expect(amount('1 cup + 2 oz cheese')).toEqual([1, 'cup', '+ 2 oz cheese']);
   });
