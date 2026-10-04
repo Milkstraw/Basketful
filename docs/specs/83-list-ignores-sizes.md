@@ -140,6 +140,10 @@ carrot`): the earlier one is renamed, the other merges into it.
   `public`, `anon` or `authenticated`. A household's rows are only ever merged
   among themselves.
 - **a line that already has a unit:** keeps it. `1 cup jar pimento` is a cup.
+- **a packaged line and the purchase hint:** a unit-less line that names
+  packaging is counted in it (`2 large cloves garlic` is 2 cloves), so it gets
+  no "buy 1 head" hint, exactly like its unit-ed twin `2 cloves garlic` does
+  today. The packaging word is information; a head is not a clove.
 - **two packaging words** (`small bunch head`): the first is the unit.
 - **an old list edited before it is regenerated:** `set_item_placement` writes a
   catalog row named after the item, so changing the aisle of an old
@@ -163,12 +167,14 @@ carrot`): the earlier one is renamed, the other merges into it.
   - `RecipeForm.test.tsx`: a size-led row keeps its name at save.
   - `listNameSql.test.ts`: every size, packaging and prep word in the
     TypeScript lists is in the migration, so the two cannot drift.
-  - `supabase/tests/0034_merge_size_variant_catalog.test.sql`: plain entry
-    exists (its settings win, old name an alias), plain entry missing (renamed,
-    settings kept), two variants and no plain entry, aliases carried over, names
-    that merely start with a word like "small" in a way the rule does not touch,
-    another household untouched, nothing to do changes nothing, the function is
-    not callable by `authenticated`.
+  - `supabase/tests/0034_merge_size_variant_catalog.test.sql`: the word rule on
+    its own (sizes, packaging, prep, `of`, variety nouns, lone words); plain
+    entry exists (its settings win, old name an alias; one made with defaults
+    takes the variant's; one with values keeps them and takes only what it
+    lacks), plain entry missing (renamed, settings kept), two variants and no
+    plain entry, aliases carried over, names the rule does not touch, another
+    household untouched, nothing to do changes nothing, the functions are not
+    callable by `authenticated` or `anon`.
   - `e2e/list-sizes.spec.ts` (iPhone 13): two recipes, "4 medium carrots" and
     "2 carrots"; the list has one `carrot` row, 6; its sources page shows both
     lines as written; the recipe still reads "medium".
@@ -181,12 +187,25 @@ carrot`): the earlier one is renamed, the other merges into it.
 
 ## Implementation notes
 
-**The word lists.** Size: `small`, `medium`, `large`, `jumbo`, `extra-large`,
-and the two words `extra large`. Packaging: `bunch`, `head`, `crown`, `stick`,
-`block`, `jar`, `can`, `package`, `bag`, `clove`, matched by their singular form
-so `cloves` and `bunches` count. The leading words are stripped while one of
-them matches and more than one word remains, in any order; prep words go after,
-as before. The first packaging word seen is returned.
+**The word lists.** Size (`LEADING_SIZE_WORDS`): `small`, `medium`, `large`,
+`jumbo`, `extra-large`, and the two words `extra large`. Packaging: `bunch`,
+`head`, `crown`, `stick`, `block`, `jar`, `can`, `package`, `bag`, `clove`,
+matched by their singular form so `cloves` and `bunches` count. The leading
+words are stripped while one of them matches and more than one word remains,
+in any order; prep words go after, as before. The first packaging word seen is
+returned. Two guards, found in review:
+
+- **A size in front of a variety noun stays** (`VARIETY_NOUNS`: `grain`, `curd`,
+  `shell`, `flake`, matched by singular): `medium grain rice`, `large curd
+  cottage cheese`, `small shells` are different products, not sizes of
+  another. A size in front of anything else still goes.
+- **The `of` after packaging goes with it:** `small bunch of cilantro` is
+  `cilantro`, not `of cilantro`; `can of tomatoes` is `tomato`.
+
+The parser's own `SIZE_WORDS` (what must not be read as a unit) is narrower and
+stays; a test holds it inside the list's. Every packaging word has a plural in
+`units.ts` (`jar`, `crown` and `block` were missing), so the list reads "2
+jars".
 
 **`normalizeListName(name, index)`** returns `{ name, packaging }`. `merge.ts`
 keys on `name`, finds the catalog row by it, and uses `line.unit ?? packaging`
@@ -205,7 +224,11 @@ there (so `chopped walnuts` is untouched). `merge_size_variant_catalog_entries()
 walks every entry whose plain name differs from its own, in household and
 creation order: if the household has an entry with the plain name, that entry's
 settings win and the variant's name and aliases are added to its aliases and the
-variant is deleted; otherwise the variant is renamed and keeps everything, with
+variant is deleted. "Win" means wherever the plain entry has a setting: one the
+list created with defaults (category still `Other`, no store, no purchase unit)
+takes the variant's, so settings someone typed in are not lost; the staple flag
+is not filled, since a plain `false` is indistinguishable from "never set".
+Otherwise the variant is renamed and keeps everything, with
 its old name added as an alias. It is called once at the end of the migration,
 which then records its number. Both functions are executable by nobody but the
 migration role. Aliases keep their order, with no duplicates and never the name
@@ -216,7 +239,9 @@ catalog, so it branches after this one is merged.
 
 ## Open questions
 
-- None. **Assumptions recorded:** (1) `normalizeName` is left alone and the list
+- None. **Assumptions recorded:** (0) the settings merge fills a blank plain
+  entry from the variant rather than discarding the variant outright, which the
+  issue's "its settings win" does not say either way; (1) `normalizeName` is left alone and the list
   gets `normalizeListName`, because the alternative breaks decision 1 through
   `RecipeForm`; (2) save-time normalization of size-led names changes for the
   seed's existing `large egg` alias too, which is what decision 1 asks for;

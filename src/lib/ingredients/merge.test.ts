@@ -1,4 +1,5 @@
 import { describe, expect, test } from 'vitest';
+import { PACKAGING_WORDS } from './normalize';
 import { mergeIngredients, purchaseHint, type CatalogEntry, type PlanLine } from './merge';
 
 const WINCO = 'winco';
@@ -357,6 +358,35 @@ describe('sizes and packaging (#83)', () => {
       name: 'carrot',
       category: 'Produce',
     });
+  });
+
+  test('every packaging word a line can be counted in has a plural', () => {
+    for (const word of PACKAGING_WORDS) {
+      const text = display([{ name: `large ${word} thing`, quantity: 2 }]);
+      expect(text, word).toMatch(/^2 \w+s$|^2 bunches$/);
+    }
+  });
+
+  test('"1 small bunch of cilantro" is filed as cilantro, not "of cilantro"', () => {
+    expect(merge([{ name: 'small bunch of cilantro', quantity: 1 }])[0]).toMatchObject({
+      name: 'cilantro',
+      quantity_display: '1 bunch',
+    });
+  });
+
+  test('medium grain rice is not medium rice, and small and large curd are two items', () => {
+    const items = merge([
+      { name: 'medium grain rice', quantity: 1, unit: 'cup' },
+      { name: 'rice', quantity: 1, unit: 'cup' },
+      { name: 'small curd cottage cheese', quantity: 1, unit: 'cup' },
+      { name: 'large curd cottage cheese', quantity: 1, unit: 'cup' },
+    ]);
+    expect(items.map((i) => i.name)).toEqual([
+      'medium grain rice',
+      'rice',
+      'small curd cottage cheese',
+      'large curd cottage cheese',
+    ]);
   });
 
   test('a name with no size or packaging merges exactly as before', () => {

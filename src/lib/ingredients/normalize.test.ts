@@ -1,6 +1,8 @@
 import { describe, expect, test } from 'vitest';
+import { SIZE_WORDS as PARSER_SIZE_WORDS } from './parse';
 import {
   buildAliasIndex,
+  LEADING_SIZE_WORDS,
   hasSizeOrPackaging,
   normalizeListName,
   normalizeName,
@@ -188,5 +190,47 @@ describe('hasSizeOrPackaging', () => {
     expect(hasSizeOrPackaging('whole cloves')).toBe(false);
     expect(hasSizeOrPackaging('large')).toBe(false);
     expect(hasSizeOrPackaging('garlic cloves')).toBe(false);
+  });
+});
+
+describe('what is a size, and what is not', () => {
+  test('the parser never reads as a unit a size word the list would keep', () => {
+    for (const word of PARSER_SIZE_WORDS) expect(LEADING_SIZE_WORDS).toContain(word);
+  });
+
+  test('the "of" after packaging goes with it', () => {
+    expect(normalizeListName('small bunch of cilantro', empty)).toEqual({
+      name: 'cilantro',
+      packaging: 'bunch',
+    });
+    expect(normalizeListName('large can of tomatoes', empty)).toEqual({
+      name: 'tomato',
+      packaging: 'can',
+    });
+    expect(normalizeListName('head of lettuce', empty)).toEqual({
+      name: 'lettuce',
+      packaging: 'head',
+    });
+  });
+
+  test('a lone packaging word and "of" stays whole', () => {
+    expect(normalizeListName('bunch of', empty).name).toBe('of');
+  });
+
+  test('a size in front of a variety is part of the name', () => {
+    expect(normalizeListName('medium grain rice', empty)).toEqual({
+      name: 'medium grain rice',
+      packaging: null,
+    });
+    expect(normalizeListName('large curd cottage cheese', empty).name).toBe(
+      'large curd cottage cheese',
+    );
+    expect(normalizeListName('small curd cottage cheese', empty).name).toBe(
+      'small curd cottage cheese',
+    );
+    expect(normalizeListName('medium shells', empty).name).toBe('medium shell');
+    expect(normalizeListName('extra large flake salt', empty).name).toBe('extra large flake salt');
+    // But a size in front of anything else still goes, even with a variety further on.
+    expect(normalizeListName('medium red beans', empty).name).toBe('red bean');
   });
 });

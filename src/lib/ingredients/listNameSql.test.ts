@@ -1,7 +1,13 @@
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { expect, test } from 'vitest';
-import { PACKAGING_WORDS, PREP_WORD_LIST, SIZE_WORDS, singularize } from './normalize';
+import {
+  LEADING_SIZE_WORDS,
+  PACKAGING_WORDS,
+  PREP_WORD_LIST,
+  singularize,
+  VARIETY_NOUNS,
+} from './normalize';
 
 // The catalog migration (#83) strips the same leading words as the grocery
 // list does, in SQL. The word lists live in two places; this holds them
@@ -24,7 +30,7 @@ const forms = (word: string) =>
   [word, `${word}es`, `${word}s`].filter((form) => singularize(form) === word);
 
 test('the size words are the same', () => {
-  expect(sqlWords('v_sizes').sort()).toEqual([...SIZE_WORDS].sort());
+  expect(sqlWords('v_sizes').sort()).toEqual([...LEADING_SIZE_WORDS].sort());
 });
 
 test('the packaging words are the same, singular and plural', () => {
@@ -42,4 +48,9 @@ test('the packaging words are the same, singular and plural', () => {
 
 test('the prep words are the same', () => {
   expect(sqlWords('v_prep').sort()).toEqual([...PREP_WORD_LIST].sort());
+});
+
+test('the variety nouns are the same, singular and plural', () => {
+  const expected = VARIETY_NOUNS.flatMap((word) => [word, `${word}s`]);
+  expect(sqlWords('v_varieties').sort()).toEqual(expected.sort());
 });

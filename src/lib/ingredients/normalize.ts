@@ -83,8 +83,19 @@ const PREP_WORDS = new Set([
 // recipes keep them. "whole", "ground", "smoked" and "shredded" change the
 // product and stay. Packaging words are matched by their singular form, so
 // "cloves" and "bunches" count. The migration that merges the catalog keeps its
-// own copy of these lists; listNameSql.test.ts holds the two together.
-export const SIZE_WORDS: readonly string[] = ['small', 'medium', 'large', 'jumbo', 'extra-large'];
+// own copy of these lists; listNameSql.test.ts holds the two together. The
+// parser has a narrower SIZE_WORDS of its own (parse.ts), for what must not be
+// read as a unit; parse.test.ts holds it inside this one.
+export const LEADING_SIZE_WORDS: readonly string[] = [
+  'small',
+  'medium',
+  'large',
+  'jumbo',
+  'extra-large',
+];
+// A size word in front of one of these names a variety, not a size: "medium
+// grain rice", "large curd cottage cheese", "small shells". Matched by singular.
+export const VARIETY_NOUNS: readonly string[] = ['grain', 'curd', 'shell', 'flake'];
 export const PACKAGING_WORDS: readonly string[] = [
   'bunch',
   'head',
@@ -137,7 +148,9 @@ export function normalizeName(name: string, index: AliasIndex): string {
   return index.get(stripped) ?? stripped;
 }
 
-const isSize = (word: string) => SIZE_WORDS.includes(word);
+const isSize = (word: string) => LEADING_SIZE_WORDS.includes(word);
+const isVariety = (word: string | undefined) =>
+  word !== undefined && VARIETY_NOUNS.includes(singularize(word));
 const packagingOf = (word: string) => {
   const singular = singularize(word);
   return PACKAGING_WORDS.includes(singular) ? singular : null;
@@ -145,21 +158,25 @@ const packagingOf = (word: string) => {
 
 /**
  * Leading size and packaging words, off the front of a cleaned, lowercase name:
- * "small bunch cilantro" -> cilantro, packaged as a bunch. At least one word
- * is always left, and the first packaging word seen is returned.
+ * "small bunch cilantro" -> cilantro, packaged as a bunch; "can of tomatoes" ->
+ * tomatoes. At least one word is always left, a size in front of a variety
+ * noun stays ("medium grain rice"), and the first packaging word seen is
+ * returned.
  */
 function stripSizeAndPackaging(cleaned: string): { rest: string; packaging: string | null } {
   const words = cleaned.split(' ');
   let packaging: string | null = null;
   while (words.length > 1) {
     const first = words[0]!;
-    if (first === 'extra' && words[1] === 'large' && words.length > 2) {
+    if (first === 'extra' && words[1] === 'large' && words.length > 2 && !isVariety(words[2])) {
       words.splice(0, 2);
-    } else if (isSize(first)) {
+    } else if (isSize(first) && !isVariety(words[1])) {
       words.shift();
     } else if (packagingOf(first)) {
       packaging ??= packagingOf(first);
       words.shift();
+      // "small bunch of cilantro": the "of" goes with the packaging.
+      if (words.length > 1 && words[0] === 'of') words.shift();
     } else {
       break;
     }

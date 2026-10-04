@@ -5,7 +5,7 @@
 -- database is shared, so every read here is scoped to them.
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(28);
+select plan(35);
 
 -- The word rule, on its own.
 select is(public.catalog_plain_name('medium carrot'), 'carrot', 'a size goes');
@@ -20,6 +20,11 @@ select is(public.catalog_plain_name('ground beef'), 'ground beef', 'ground stays
 select is(public.catalog_plain_name('cloves'), 'cloves', 'a lone packaging word stays');
 select is(public.catalog_plain_name('large'), 'large', 'a lone size stays');
 select is(public.catalog_plain_name('garlic cloves'), 'garlic cloves', 'only leading words go');
+select is(public.catalog_plain_name('small bunch of cilantro'), 'cilantro', 'the of after packaging goes');
+select is(public.catalog_plain_name('large can of tomatoes'), 'tomatoes', 'a size, packaging and an of');
+select is(public.catalog_plain_name('medium grain rice'), 'medium grain rice', 'a size before a variety stays');
+select is(public.catalog_plain_name('small curd cottage cheese'), 'small curd cottage cheese', 'small curd stays');
+select is(public.catalog_plain_name('medium red beans'), 'red beans', 'a size before anything else goes');
 
 insert into public.households (id, name) values
   ('10000000-0000-0000-0000-000000000000', 'House A'),
@@ -53,6 +58,12 @@ values
   ('10000000-0000-0000-0000-000000000000', 'whole nutmeg', '{}', 'Spices', true, null, null, null, '2026-01-02'),
   ('10000000-0000-0000-0000-000000000000', 'cloves', '{}', 'Spices', true, null, null, null, '2026-01-02'),
   ('10000000-0000-0000-0000-000000000000', 'ground beef', '{}', 'Meat', false, null, null, null, '2026-01-02'),
+  -- The plain entry only has defaults (the list made it): the typed-in settings are kept.
+  ('10000000-0000-0000-0000-000000000000', 'broccoli', '{}', 'Other', false, null, null, null, '2026-01-01'),
+  ('10000000-0000-0000-0000-000000000000', 'crowns broccoli', '{}', 'Produce', true,
+   '60000000-0000-0000-0000-00000000000c', 'lb', 1, '2026-01-02'),
+  -- A size that is a variety: left alone.
+  ('10000000-0000-0000-0000-000000000000', 'medium grain rice', '{}', 'Pantry', false, null, null, null, '2026-01-02'),
   -- A variant whose plain name is only House B's.
   ('10000000-0000-0000-0000-000000000000', 'medium onion', '{}', 'Produce', false, null, null, null, '2026-01-02');
 
@@ -90,6 +101,23 @@ select results_eq(
   'garlic absorbs large cloves garlic, and keeps its settings'
 );
 
+-- The plain entry has only defaults: it takes the merged entry's settings.
+select results_eq(
+  $$ select canonical_name, category, store_id, purchase_unit, purchase_size, aliases
+     from public.ingredient_catalog
+     where household_id = '10000000-0000-0000-0000-000000000000' and canonical_name = 'broccoli' $$,
+  $$ values ('broccoli', 'Produce', '60000000-0000-0000-0000-00000000000c'::uuid,
+             'lb', 1::numeric, '{"crowns broccoli"}'::text[]) $$,
+  'broccoli, made with defaults, takes the category, store and purchase unit typed on crowns broccoli'
+);
+-- ... and a plain entry that has a value keeps it, taking only what it lacks.
+select results_eq(
+  $$ select category, store_id, purchase_unit, purchase_size from public.ingredient_catalog
+     where household_id = '10000000-0000-0000-0000-000000000000' and canonical_name = 'carrot' $$,
+  $$ values ('Produce', '60000000-0000-0000-0000-00000000000a'::uuid, 'lb', 2::numeric) $$,
+  'carrot keeps its category and store and takes the purchase unit it had none of'
+);
+
 -- No plain entry: renamed, with every setting and the old name as an alias.
 select results_eq(
   $$ select canonical_name, category, is_staple, store_id, purchase_unit, purchase_size, aliases
@@ -119,8 +147,8 @@ select results_eq(
 select is(
   (select count(*)::int from public.ingredient_catalog
    where household_id = '10000000-0000-0000-0000-000000000000'
-     and canonical_name in ('chopped walnuts', 'whole nutmeg', 'cloves', 'ground beef')),
-  4,
+     and canonical_name in ('chopped walnuts', 'whole nutmeg', 'cloves', 'ground beef', 'medium grain rice')),
+  5,
   'names that are not size variants are left alone'
 );
 

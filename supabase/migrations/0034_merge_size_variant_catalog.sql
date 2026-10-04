@@ -8,17 +8,20 @@
 -- plain name. Recipes are not touched: they keep what they say.
 -- Spec: docs/specs/83-list-ignores-sizes.md.
 --
--- If the household already has the plain entry, its settings win and the
--- merged name (and the merged entry's own aliases) become aliases of it. If it
+-- If the household already has the plain entry, its settings win (a blank one
+-- takes the merged entry's) and the merged name (and the merged entry's own
+-- aliases) become aliases of it. If it
 -- does not, the entry is renamed and keeps its aisle, store, staple flag and
 -- purchase unit, with the old name as an alias. Lists already generated are not
 -- rewritten; the next generation merges.
 
--- The same word lists as normalize.ts (SIZE_WORDS, PACKAGING_WORDS and its
--- plurals, PREP_WORDS). listNameSql.test.ts fails if the two drift apart.
--- Strips leading size and packaging words, in any order, always leaving one
--- word; then, only if one was stripped, prep words. A name with neither is
--- returned as it was, so `chopped walnuts` is not a size variant of `walnuts`.
+-- The same word lists as normalize.ts (LEADING_SIZE_WORDS, PACKAGING_WORDS and
+-- its plurals, VARIETY_NOUNS and its plurals, PREP_WORDS). listNameSql.test.ts
+-- fails if the two drift apart. Strips leading size and packaging words, in any
+-- order, always leaving one word (a size before a variety noun stays: `medium
+-- grain rice`; the `of` after packaging goes: `can of tomatoes`); then, only if
+-- one was stripped, prep words. A name with neither is returned as it was, so
+-- `chopped walnuts` is not a size variant of `walnuts`.
 create or replace function public.catalog_plain_name(p_name text)
 returns text
 language plpgsql
@@ -33,6 +36,7 @@ declare
     'block', 'blocks', 'jar', 'jars', 'can', 'cans', 'package', 'packages',
     'bag', 'bags', 'clove', 'cloves'
   ];
+  v_varieties constant text[] := array['grain', 'grains', 'curd', 'curds', 'shell', 'shells', 'flake', 'flakes'];
   v_prep constant text[] := array[
     'chopped', 'diced', 'minced', 'sliced', 'grated', 'crushed', 'peeled', 'seeded',
     'cubed', 'halved', 'quartered', 'julienned', 'softened', 'melted', 'packed',
@@ -41,10 +45,16 @@ declare
   v_stripped boolean := false;
 begin
   while array_length(v_words, 1) > 1 loop
-    if v_words[1] = 'extra' and v_words[2] = 'large' and array_length(v_words, 1) > 2 then
+    if v_words[1] = 'extra' and v_words[2] = 'large' and array_length(v_words, 1) > 2
+       and not v_words[3] = any (v_varieties) then
       v_words := v_words[3:];
-    elsif v_words[1] = any (v_sizes) or v_words[1] = any (v_packaging) then
+    elsif v_words[1] = any (v_sizes) and not v_words[2] = any (v_varieties) then
       v_words := v_words[2:];
+    elsif v_words[1] = any (v_packaging) then
+      v_words := v_words[2:];
+      if array_length(v_words, 1) > 1 and v_words[1] = 'of' then
+        v_words := v_words[2:];
+      end if;
     else
       exit;
     end if;
@@ -79,7 +89,8 @@ begin
   -- Earliest first, so when two variants share a plain name that has no entry,
   -- the earlier one is renamed and the later one merges into it.
   for r in
-    select c.id, c.household_id, c.canonical_name, c.aliases,
+    select c.id, c.household_id, c.canonical_name, c.aliases, c.category, c.store_id,
+           c.purchase_unit, c.purchase_size,
            public.catalog_plain_name(c.canonical_name) as plain_name
     from public.ingredient_catalog c
     where public.catalog_plain_name(c.canonical_name) <> c.canonical_name
@@ -105,8 +116,15 @@ begin
       where c.id = r.id;
     else
       -- The plain entry's settings win; this name and its aliases join its own.
+      -- Where the plain entry has no setting (category still the default, no
+      -- store, no purchase unit) it takes the merged entry's, so settings
+      -- someone typed in are not lost to a row the list created with defaults.
       update public.ingredient_catalog c
-      set aliases = (
+      set category = case when c.category = 'Other' then r.category else c.category end,
+          store_id = coalesce(c.store_id, r.store_id),
+          purchase_unit = case when c.purchase_unit is null then r.purchase_unit else c.purchase_unit end,
+          purchase_size = case when c.purchase_unit is null then r.purchase_size else c.purchase_size end,
+          aliases = (
         select coalesce(array_agg(a order by o), '{}')
         from (
           select a, min(o) as o
