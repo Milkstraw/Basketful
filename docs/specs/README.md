@@ -48,6 +48,11 @@ Two things collide when specs are picked up in parallel rather than in order:
   person reads it rather than guessing the same number. A collision is only
   found at `supabase db reset`, by which point both branches have tests written
   against it.
+- **Every migration records its number.** The last statement of a migration is
+  `select public.record_schema_version(NNNN);` with its own number (#87), so the
+  app can tell when the live database is behind the code. `npm test` names a
+  migration that does not. The recorder exists from `0032`, so a migration
+  numbered below that cannot call it on a fresh reset: claim a higher number.
 - **`src/types/database.ts` is generated.** Three specs regenerate it. Never
   resolve a merge conflict in it by hand — take either side, then re-run
   `npm run db:types` and commit the result.

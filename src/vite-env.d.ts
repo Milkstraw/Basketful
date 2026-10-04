@@ -10,3 +10,6 @@ interface ImportMetaEnv {
   /** Sentry DSN. Unset means errors go to the console only (spec 8 phase 0). */
   readonly VITE_SENTRY_DSN?: string;
 }
+
+/** The newest migration number in supabase/migrations at build time. Set in vite.config.ts. */
+declare const __SCHEMA_VERSION__: number;
