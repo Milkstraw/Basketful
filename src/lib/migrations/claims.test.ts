@@ -54,6 +54,15 @@ describe('checkClaims', () => {
     expect(problems).toEqual(['0031_c.sql has no row in supabase/migrations/CLAIMS.md']);
   });
 
+  test('names a file the CLI would apply but this check cannot number', () => {
+    const problems = check(rows, ['0029_a.sql', '030_b.sql', '0031-c.sql', '0031_C.sql']);
+    expect(problems).toEqual([
+      '030_b.sql is not named NNNN_name.sql (four digits, then lowercase words)',
+      '0031-c.sql is not named NNNN_name.sql (four digits, then lowercase words)',
+      '0031_C.sql is not named NNNN_name.sql (four digits, then lowercase words)',
+    ]);
+  });
+
   test('names a number that has two rows', () => {
     const problems = check(
       table('| 0030 | #72 | b | claimed |', '| 0030 | #86 | c | claimed |'),

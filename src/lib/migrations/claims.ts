@@ -12,15 +12,15 @@ export interface Claim {
 }
 
 const CLAIMS_FILE = 'supabase/migrations/CLAIMS.md';
-const ROW = /^\|\s*(\d+)\s*\|([^|]*)\|([^|]*)\|\s*([^|]*?)\s*\|\s*$/;
+const ROW = /^\|\s*([^|]*?)\s*\|([^|]*)\|([^|]*)\|\s*([^|]*?)\s*\|\s*$/;
 
 /** The table's rows, and a problem for any row that cannot be read. */
 export function parseClaims(markdown: string): { claims: Claim[]; problems: string[] } {
   const claims: Claim[] = [];
   const problems: string[] = [];
   for (const line of markdown.split('\n')) {
-    // Only rows that start with a number; the header and the rule do not.
-    if (!/^\|\s*\d/.test(line)) continue;
+    // Table rows only, minus the header and the rule under it.
+    if (!/^\|/.test(line) || /^\|\s*(Number\b|-+\s*\|)/.test(line)) continue;
     const m = ROW.exec(line);
     if (!m) {
       problems.push(`${CLAIMS_FILE}: cannot read the row "${line.trim()}"`);
@@ -46,7 +46,7 @@ export function parseClaims(markdown: string): { claims: Claim[]; problems: stri
 
 /**
  * Every way the table and the migration files disagree. `files` are the names
- * in supabase/migrations (anything that is not `NNNN_name.sql` is ignored).
+ * in supabase/migrations (files that are not `.sql`, such as CLAIMS.md, are ignored).
  */
 export function checkClaims(claims: Claim[], files: string[]): string[] {
   const problems: string[] = [];
@@ -62,8 +62,15 @@ export function checkClaims(claims: Claim[], files: string[]): string[] {
 
   const byFile = new Map<string, string[]>();
   for (const f of files) {
-    const m = /^(\d{4})_.+\.sql$/.exec(f);
-    if (m) byFile.set(m[1]!, [...(byFile.get(m[1]!) ?? []), f]);
+    if (!f.endsWith('.sql')) continue;
+    // Looser than this, the Supabase CLI would still apply the file (it takes
+    // any digits before the underscore) while this check never saw it.
+    const m = /^(\d{4})_[a-z0-9_]+\.sql$/.exec(f);
+    if (!m) {
+      problems.push(`${f} is not named NNNN_name.sql (four digits, then lowercase words)`);
+      continue;
+    }
+    byFile.set(m[1]!, [...(byFile.get(m[1]!) ?? []), f]);
   }
   for (const [number, names] of byFile) {
     if (names.length > 1) problems.push(`${number} is used by ${names.join(' and ')}`);
