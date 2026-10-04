@@ -79,6 +79,7 @@ import {
 import { useGenerateList } from './listApi';
 import {
   listOutOfDate,
+  cardLink,
   cardMeta,
   cardServings,
   cardVersion,
@@ -221,10 +222,7 @@ function RecipeCard({
           thumbnail at 18 px radius. A recipe with no photo has no square at
           all; the title takes the room instead.
         */}
-        <Link
-          to={`/recipes/${recipe.recipe_id}${recipe.version_id ? `?version=${recipe.version_id}` : ''}`}
-          className="flex min-h-12 grow items-center gap-2"
-        >
+        <Link to={cardLink(recipe)} className="flex min-h-12 grow items-center gap-2">
           {thumb && (
             <img src={thumb} alt="" className="size-14 shrink-0 rounded-[18px] object-cover" />
           )}
@@ -261,7 +259,7 @@ function RecipeCard({
               </>
             )}
             <DropdownMenuItem asChild>
-              <Link to={`/recipes/${recipe.recipe_id}`}>
+              <Link to={cardLink(recipe)}>
                 <ExternalLink /> Open recipe
               </Link>
             </DropdownMenuItem>

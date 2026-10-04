@@ -177,6 +177,36 @@ export function useCopyLastWeek(householdId: string | undefined, weekStart: stri
   });
 }
 
+/** #77: one plan card, as the recipe page opened from it needs it. */
+export interface PlanCard {
+  id: string;
+  plan_id: string;
+  recipe_id: string;
+  servings_multiplier: number;
+  day: number | null;
+  plan: { week_start: string };
+}
+
+/** Under 'plans' so every plan write (useUpdatePlanRecipe among them) refreshes it. */
+export const planCardKey = (id: string | null) => ['plans', 'card', id] as const;
+
+/** The card, or null once it is gone or was never this household's (RLS hides it). */
+export function usePlanCard(id: string | null) {
+  return useQuery({
+    queryKey: planCardKey(id),
+    enabled: !!id,
+    queryFn: async (): Promise<PlanCard | null> => {
+      const { data, error } = await supabase
+        .from('plan_recipes')
+        .select('id, plan_id, recipe_id, servings_multiplier, day, plan:plans(week_start)')
+        .eq('id', id!)
+        .maybeSingle();
+      if (error) throw error;
+      return data as PlanCard | null;
+    },
+  });
+}
+
 export function useUpdatePlanRecipe() {
   const invalidate = useInvalidatePlans();
   return useMutation({

@@ -3,6 +3,7 @@
 import { versionLabel, type VersionRef } from '@/features/recipes/versions';
 import type { PlanLine } from '@/lib/ingredients/merge';
 import { END } from './move';
+import { dayLabel } from './weeks';
 
 export interface PlanVersion extends VersionRef {
   title: string;
@@ -54,6 +55,25 @@ export function cardVersion(recipe: PlanRecipe): PlanVersion | undefined {
 export function cardServings(recipe: PlanRecipe): number | null {
   const servings = cardVersion(recipe)?.servings;
   return servings ? Math.round(servings * recipe.servings_multiplier * 100) / 100 : null;
+}
+
+/**
+ * #77: where a card opens. The card's own version, so a card on the original
+ * does not open on the viewer's variant, and the card's id, so the recipe page
+ * shows this card's servings and saves a change back to it.
+ */
+export function cardLink(recipe: PlanRecipe): string {
+  const version = cardVersion(recipe);
+  const params = new URLSearchParams(version ? { version: version.id } : {});
+  params.set('planRecipe', recipe.id);
+  return `/recipes/${recipe.recipe_id}?${params}`;
+}
+
+/** #77: "Planned for Mon 5", or "Planned for Unscheduled", for the recipe page. */
+export function plannedFor(weekStart: string, day: number | null): string {
+  if (day === null) return 'Planned for Unscheduled';
+  const { weekday, date } = dayLabel(weekStart, day);
+  return `Planned for ${weekday.charAt(0)}${weekday.slice(1).toLowerCase()} ${date}`;
 }
 
 /** "4 servings · our version"; the version only when the recipe has more than one. */

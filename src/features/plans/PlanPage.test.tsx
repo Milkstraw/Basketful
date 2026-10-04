@@ -35,7 +35,7 @@ vi.mock('./listApi', () => ({
   useGenerateList: () => ({ mutate: mutations.generate, isPending: false }),
 }));
 vi.mock('@/features/recipes/detailApi', () => ({
-  usePlanDefaults: () => ({ data: { defaultServings: 4, weekStartDow: 0 }, isPending: false }),
+  usePlanDefaults: () => ({ data: { weekStartDow: 0 }, isPending: false }),
 }));
 vi.mock('@/features/auth/AuthProvider', () => ({
   useHousehold: () => ({ data: { household_id: 'h1', role: 'owner' }, isPending: false }),
@@ -242,8 +242,18 @@ test('a card with a photo shows it inside the link to the recipe, and nothing dr
   renderAt('/plan/2026-09-13');
   const link = screen.getByRole('link', { name: /Weeknight Chili/ });
   expect(link.querySelector('img')?.getAttribute('src')).toBe('https://signed/h1/r1.jpg');
-  expect(link.getAttribute('href')).toBe('/recipes/r1?version=v-o');
+  // #77: the link names the card, so the recipe page shows and edits its servings.
+  expect(link.getAttribute('href')).toBe('/recipes/r1?version=v-o&planRecipe=pr1');
   expect(screen.queryByRole('button', { name: /^Drag / })).toBeNull();
+});
+
+test("the card menu's Open recipe names the card too", () => {
+  (state.plan as Plan).recipes = [card({})];
+  renderAt('/plan/2026-09-13');
+  openMenu('Weeknight Chili actions');
+  expect(screen.getByRole('menuitem', { name: 'Open recipe' }).getAttribute('href')).toBe(
+    '/recipes/r1?version=v-o&planRecipe=pr1',
+  );
 });
 
 test('Rearrange opens the sheet that holds the week', () => {
