@@ -11,9 +11,10 @@ alter table public.plan_items add column is_liquid boolean not null default fals
 
 -- The common liquids, by the last words of the name. Not marked, on purpose:
 -- sour cream and ice cream are not liquids, and the owner ticks coconut milk
--- by hand (the issue's own example). Powdered and dry milk are not liquids, and
--- neither is anything packed in one ("tuna in oil", "tomatoes in juice"): those
--- are bought and measured by weight.
+-- by hand (the issue's own example), as is coconut cream. Powdered and dry milk
+-- are not liquids, and neither is anything packed in one ("tuna in oil",
+-- "tomatoes in juice"): those are bought and measured by weight. A hyphen counts
+-- as a space, so "ice-cream" is excluded like "ice cream".
 create or replace function public.is_common_liquid(p_name text)
 returns boolean
 language sql
@@ -21,7 +22,7 @@ immutable
 set search_path = ''
 as $$
   select lower(btrim(p_name)) ~ '(^|[ -])(water|milk|buttermilk|cream|half-and-half|half and half|broth|stock|juice|oil|vinegar|wine|beer|soy sauce)$'
-    and lower(btrim(p_name)) !~ '(^|[ ])(sour cream|ice cream|coconut milk|powdered milk|dry milk)$'
+    and lower(btrim(p_name)) !~ '(^|[ -])(sour[ -]cream|ice[ -]cream|coconut[ -](milk|cream)|powdered[ -]milk|dry[ -]milk)$'
     and lower(btrim(p_name)) !~ ' in ';
 $$;
 revoke execute on function public.is_common_liquid(text) from public, anon, authenticated;
@@ -47,7 +48,7 @@ select public.mark_common_liquids();
 -- The functions that write these tables, each as it was with one more column:
 -- new households start with the liquids marked (seed_household), a list carries
 -- the flag (generate_plan_items), a restore keeps both (import_household: a file
--- from before this flag marks the common liquids, and never switches a flag off),
+-- that states the flag wins, a file from before it leaves an entry's flag alone),
 -- and the catalog merge from #83 does not lose a ticked Liquid when it runs
 -- again (merge_size_variant_catalog_entries).
 create or replace function public.seed_household(p_household_id uuid)
@@ -404,10 +405,19 @@ begin
   on conflict (household_id, canonical_name) do update set
     aliases = excluded.aliases, category = excluded.category, is_staple = excluded.is_staple,
     store_id = excluded.store_id, purchase_unit = excluded.purchase_unit,
-    purchase_size = excluded.purchase_size,
-    is_liquid = public.ingredient_catalog.is_liquid or excluded.is_liquid;
+    purchase_size = excluded.purchase_size;
   get diagnostics v_n = row_count;
   v_counts := v_counts || jsonb_build_object('ingredient_catalog', v_n);
+
+  -- The flag: a file that states it wins, and an entry it does not state keeps
+  -- what it has (a new one took the common-liquid rule above). So an export from
+  -- before this flag cannot wipe a household's liquids, and one that unticked a
+  -- Liquid restores it unticked.
+  update public.ingredient_catalog c
+  set is_liquid = (x ->> 'is_liquid')::boolean
+  from jsonb_array_elements(p_data -> 'ingredient_catalog') x
+  where c.household_id = p_household_id and c.canonical_name = x ->> 'canonical_name'
+    and x ->> 'is_liquid' is not null;
 
   -- Plans; their seven plan_days come from the insert trigger.
   insert into public.plans (id, household_id, week_start, status, notes, generated_at, created_at, updated_at)

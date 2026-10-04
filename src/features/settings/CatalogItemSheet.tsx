@@ -158,7 +158,9 @@ export function CatalogItemSheet({
             checked={isLiquidValue}
             onCheckedChange={(checked) => setIsLiquid(checked === true)}
           />
-          <span className="text-row text-ink">Liquid — a bare oz means fluid ounces</span>
+          <span className="text-row text-ink">
+            Liquid — a bare oz means fluid ounces, from the next list
+          </span>
         </label>
 
         <SheetFooter>

@@ -48,6 +48,7 @@
     item, read and restored; the catalog query selects it.
   - `src/features/settings/catalogApi.ts`, `CatalogItemSheet.tsx`,
     `CatalogSection.tsx` — the **Liquid** checkbox beside **Staple**, a badge.
+  - `supabase/seed.sql` — the dev list rows carry the flag from the catalog.
   - `PLAN.md` — §3 (the columns) and §4.7 (the exception and the display rule).
   - `src/features/releases/notes.ts` — one `fixed` line.
   - `supabase/migrations/CLAIMS.md` — the `0035` row goes to `merged`.
@@ -114,7 +115,8 @@ Added by this spec:
       for a US viewer and in ml or l for a metric one, whichever unit the total was
       stored in (the stored `plan_items.is_liquid` is what says so).
 - [x] Given a household restored from an export, then its catalog and its list keep
-      their liquid flags.
+      their liquid flags, and an export from before the flag leaves a household's
+      liquids alone.
 
 ## Edge Cases
 
@@ -128,13 +130,15 @@ Added by this spec:
 - **a liquid with a countable line** (`1 can broth`): a separate part, as before.
 - **`fl oz` written out:** unchanged, it is already volume.
 - **a spoonful:** under a fluid ounce, a total stored in teaspoons or tablespoons
-  stays in them (`1 tsp` of soy sauce is a sixth of an ounce, which an eighth
-  would misstate by a quarter, and `¼ tsp` would read three times too much). From
-  one fluid ounce up it is `fl oz`: `2 tbsp` is `1 fl oz`. A fraction stored in
-  `fl oz` keeps its unit.
+  reads in spoons (`1 tsp` of soy sauce is a sixth of an ounce, which an eighth
+  would misstate by a quarter, and `¼ tsp` would read three times too much); the
+  same for a total stored in ml (`5 ml` is `1 tsp`). From one fluid ounce up it is
+  `fl oz`: `2 tbsp` is `1 fl oz`. A fraction stored in `fl oz` keeps its unit.
 - **a mixed row** (`8 fl oz + 200 g`) is shown as stored, in the family of its
   first line, as every mixed row always was: the viewer's unit system applies to
   a single total. The metric rule is for a row with one total.
+- **the checkbox** says "from the next list": ticking Liquid changes nothing on a
+  list already generated, and the label says so.
 - **a list generated before this ships** keeps its old rows (`is_liquid` is false
   on them) until it is regenerated; Settings changes do not regenerate a list,
   for the flag or any other. The existing non-goal, stated again.
@@ -198,7 +202,7 @@ of: `water`, `milk`, `buttermilk`, `cream`, `half-and-half`, `half and half`,
 `broth`, `stock`, `juice`, `oil`, `vinegar`, `wine`, `beer`, `soy sauce`, and is
 not one of the exceptions that name something else or that the owner's own
 example leaves to be ticked by hand: `sour cream`, `ice cream`, `coconut milk`,
-`powdered milk`, `dry milk`, nor anything packed in a liquid (a name containing
+`powdered milk`, `dry milk` (a hyphen counts as a space), `coconut cream`, nor anything packed in a liquid (a name containing
 " in ": `tuna in oil`, `tomatoes in juice`, which are bought and measured by
 weight). `mark_common_liquids()` applies it to every existing household's
 catalog (the migration calls it; it only ever sets true, so it can run again) and
@@ -209,9 +213,10 @@ cream`, `olive oil`, `vegetable oil`, `soy sauce` and `chicken broth` are liquid
 `import_household` and #83's `merge_size_variant_catalog_entries` are each
 replaced whole (`create or replace`), with the smallest edit. The diff against
 the earlier version was checked to be only that. `import_household` takes the
-flag from the file; where the file has none (an export from before this) the
-entry takes `is_common_liquid`, and a flag already on is never switched off by a
-file, so restoring an old export cannot wipe a household's liquids. The merge
+flag from the file when the file states it (an explicit `false` is restored
+unticked); a new entry from a file that does not state it takes
+`is_common_liquid`, and an existing entry it does not state keeps its own flag,
+so restoring an old export cannot wipe a household's liquids. The merge
 function now keeps a ticked Liquid when it merges a variant into a plain entry
 (`or`), so running it again cannot lose one.
 

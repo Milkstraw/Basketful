@@ -123,6 +123,13 @@ describe('formatLiquid', () => {
     expect(formatLiquid(0.5, 'fl oz', 'us')).toBe('½ fl oz');
   });
 
+  test('US: a spoonful stored in ml reads in spoons too', () => {
+    expect(formatLiquid(5, 'ml', 'us')).toBe('1 tsp');
+    expect(formatLiquid(15, 'ml', 'us')).toBe('1 tbsp');
+    expect(formatLiquid(30, 'ml', 'us')).toBe('1 fl oz');
+    expect(formatLiquid(250, 'ml', 'us')).toBe('8 ½ fl oz');
+  });
+
   test('US: the same total as formatQuantity would roll up', () => {
     expect(formatQuantity(16, 'fl oz', 'us')).toBe('2 cups');
     expect(formatLiquid(16, 'fl oz', 'us')).toBe('16 fl oz');

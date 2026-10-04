@@ -109,19 +109,17 @@ function formatDecimal(quantity: number, unit: string): string {
 /**
  * A liquid's amount on the list (#76): fluid ounces for a US viewer, millilitres
  * or litres for a metric one, never rolled up to cups or quarts. Store labels
- * give fl oz. A total under a fluid ounce stays in the teaspoons or tablespoons
- * it was in. A total that is not a volume (a weight, a count) reads as it
+ * give fl oz. A total under a fluid ounce reads in teaspoons or tablespoons. A total that is not a volume (a weight, a count) reads as it
  * always did.
  */
 export function formatLiquid(total: number, unit: string | null, system: UnitSystem): string {
   if (!sameKind(unit, 'fl oz')) return formatQuantity(total, unit, system);
   if (system === 'metric') return formatQuantity(total, unit, 'metric');
   const flOz = convert(total, unit, 'fl oz')!;
-  // Under a fluid ounce, teaspoons and tablespoons are exact where an eighth of
-  // an ounce is not (1 tsp is a sixth), and a list never needs fractions of one.
-  if (flOz < 1 - SNAP_TOLERANCE && (unit === 'tsp' || unit === 'tbsp')) {
-    return formatQuantity(total, unit, 'us');
-  }
+  // Under a fluid ounce, spoons are exact where an eighth of an ounce is not (1 tsp
+  // is a sixth, 5 ml a sixth too), and a list never needs fractions of one. A
+  // total stored in ml reads in the spoons it comes to.
+  if (flOz < 1 - SNAP_TOLERANCE && unit !== 'fl oz') return formatQuantity(total, unit, 'us');
   return `${formatNumber(flOz)} fl oz`;
 }
 

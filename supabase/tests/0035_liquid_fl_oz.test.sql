@@ -34,10 +34,11 @@ select is(
   (select array_agg(n order by n) from unnest(array[
     'sour cream', 'ice cream', 'coconut milk', 'powdered milk', 'dry milk', 'butter', 'rice',
     'cream cheese', 'stock cube', 'foil', 'water chestnut', 'cheddar', 'oilcloth', 'flour',
-    'tuna in oil', 'tomatoes in juice', 'sardines packed in water'
+    'tuna in oil', 'tomatoes in juice', 'sardines packed in water', 'ice-cream', 'sour-cream',
+    'coconut cream', 'dry-milk'
   ]) as n where public.is_common_liquid(n)),
   null,
-  'sour cream, ice cream, coconut milk, dry milk, things packed in a liquid, and everything else are not'
+  'sour cream, ice cream (hyphenated too), coconut milk and cream, dry milk, things packed in a liquid, and everything else are not'
 );
 select is(public.is_common_liquid('  Olive Oil '), true, 'case and spaces do not matter');
 
@@ -257,14 +258,15 @@ select results_eq(
   $$ values ('apple cider', true), ('stock cubes', false) $$,
   'and so do the list items'
 );
--- A flag that is already on is never switched off by a file: an old export with no
--- flag, or one that says false, does not wipe the household's liquids.
+-- An entry the file does not flag keeps its own flag, and one that says false is
+-- restored unticked: an old export cannot wipe a household's liquids, and an owner's
+-- unticked Liquid survives a restore.
 select results_eq(
   $$ select canonical_name, is_liquid from public.ingredient_catalog
      where household_id = '30000000-0000-0000-0000-000000000000'
        and canonical_name in ('milk', 'chicken broth', 'heavy cream') order by canonical_name $$,
-  $$ values ('chicken broth', true), ('heavy cream', true), ('milk', true) $$,
-  'a restore never switches a ticked Liquid off, whether the file leaves it out, says false, or does not mention the entry'
+  $$ values ('chicken broth', false), ('heavy cream', true), ('milk', true) $$,
+  'milk (no flag in the file) and heavy cream (not in it) stay liquid; chicken broth, which the file says is not, is restored unticked'
 );
 
 -- The catalog merge from #83 does not lose a ticked Liquid when it merges.
