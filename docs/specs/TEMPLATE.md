@@ -4,6 +4,7 @@
 | -------------- | -------------------------------------- |
 | **Issue**      | [#<n>](https://github.com/Milkstraw/Grocery-List/issues/<n>) |
 | **Spec**       | `PLAN.md` §<n>                         |
+| **Migration**  | none, or `00NN` — claimed in `supabase/migrations/CLAIMS.md` |
 | **Depends on** | <issue or spec file, or "nothing">     |
 | **Blocks**     | <issue or spec file, or "nothing">     |
 | **Status**     | Not started                            |

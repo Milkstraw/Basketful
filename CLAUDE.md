@@ -74,7 +74,9 @@ when the PR opens.
 **Parallel work.** At most about three issues in progress at once, and only
 one that touches the schema (a migration, `src/types/database.ts`). Two
 schema branches claim the same migration number and both regenerate the
-types file. If another schema issue already has an open branch, leave yours
+types file. Claim yours in `supabase/migrations/CLAIMS.md` (and the spec's
+header table) in the branch's first commit; `npm test` checks the table
+against the files. If another schema issue already has an open branch, leave yours
 `ready` and wait.
 
 ## Rules that are not negotiable

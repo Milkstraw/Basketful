@@ -34,9 +34,10 @@ repeated here; this is the checklist.
 
 ## 3. Build
 
-- Claim the next free migration number in the spec's header table before
-  writing SQL; regenerate `src/types/database.ts` with `npm run db:types`,
-  never by hand.
+- Claim the next free migration number before writing SQL: a row in
+  `supabase/migrations/CLAIMS.md` and the spec's header table, in the spec's
+  commit. Flip the row to `merged` in the commit that adds the file.
+  Regenerate `src/types/database.ts` with `npm run db:types`, never by hand.
 - Tests for each acceptance criterion as you go. Commit in small steps,
   subjects starting `#$1:`. Push to the branch as you go — no PR yet.
 - If a criterion cannot be met as written, or something is ambiguous, ask on
