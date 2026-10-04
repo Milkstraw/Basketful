@@ -7,7 +7,7 @@
 | **Migration**  | `0033` (claimed in `supabase/migrations/CLAIMS.md`)                                       |
 | **Depends on** | #87 (merged): the migration ends by recording its number                                  |
 | **Blocks**     | nothing; #71's spec adds `added_by` to this RPC if it lands second                        |
-| **Status**     | In progress                                                                               |
+| **Status**     | Built                                                                                     |
 
 ## Context
 
@@ -28,7 +28,10 @@ uuid not null`, `supabase/migrations/0003_plans.sql:45`). That row is only
   - `supabase/tests/0033_quick_add_item.test.sql` — **new.** pgTAP.
   - `src/types/database.ts` — regenerated (`npm run db:types`).
   - `src/features/plans/shopApi.ts` — `useQuickAddItem(householdId, week)` calls
-    the RPC and refreshes the week's plan and its items.
+    the RPC, loads the week's items, and refreshes the plan if the page had none.
+  - `src/app/queryClient.ts` — **new.** The app's `QueryClient` (with the
+    reporting mutation and query caches) moved out of `App.tsx` so a test can
+    build the real one.
   - `src/features/plans/ShoppingPage.tsx` — `QuickAdd` takes the week, not
     `planId!`.
   - `src/features/plans/shopApi.test.tsx` (new), `ShoppingPage.test.tsx` —
@@ -57,22 +60,22 @@ uuid not null`, `supabase/migrations/0003_plans.sql:45`). That row is only
 
 ## Acceptance Criteria
 
-- [ ] Given a week with no plan row, when "milk" is quick-added on its Shop
+- [x] Given a week with no plan row, when "milk" is quick-added on its Shop
       tab, then milk appears under Winco and the header reads "1 thing to buy".
-- [ ] Given the same week, when the Plan tab is opened afterwards, then the
+- [x] Given the same week, when the Plan tab is opened afterwards, then the
       week exists, its days are intact, and it has no recipes.
-- [ ] Given a week that already has a plan, then quick-add behaves exactly as
+- [x] Given a week that already has a plan, then quick-add behaves exactly as
       today (no second plan is created; `ensure_plan`'s `on conflict do
 nothing` holds).
-- [ ] Given two members quick-adding to the same empty week at the same
+- [x] Given two members quick-adding to the same empty week at the same
       moment, then both items land on **one** plan.
-- [ ] Given a caller who is not a member of the household, when they call
+- [x] Given a caller who is not a member of the household, when they call
       `quick_add_item`, then it fails under RLS and nothing is written.
-- [ ] Given `anon`, then the function is not executable.
-- [ ] Given the insert genuinely fails (offline, for example), then the toast
+- [x] Given `anon`, then the function is not executable.
+- [x] Given the insert genuinely fails (offline, for example), then the toast
       still says "Could not add that item. Try again." and the error is
       reported with `reportError`, not swallowed.
-- [ ] A pgTAP test covers the RPC (new week, existing week, non-member, anon).
+- [x] A pgTAP test covers the RPC (new week, existing week, non-member, anon).
       The Shop page test covers quick-add on an empty week.
 
 ## Edge Cases
@@ -83,11 +86,17 @@ nothing` holds).
 - **duplicates/idempotency:** the plan is created once (`unique (household_id,
 week_start)` plus `on conflict do nothing`); the item is a new row on every
   call, as today. Adding the same name twice gives two rows.
+- **a second phone already on the empty week:** it holds "no plan" in its cache
+  and has no live subscription (there is no plan to subscribe to), so it keeps
+  showing an empty list until it refetches (refocus or navigation), or until it
+  quick-adds itself, which loads the whole week's items. Known and accepted: a
+  plan created from the Plan tab has always behaved the same way.
 - **concurrency/race:** two first quick-adds to the same empty week: one
   `plans` insert wins, the other waits on the unique index, does nothing, and
-  reads the winner's id. pgTAP cannot run two sessions, so the test calls the
-  RPC as both members in turn; the single-plan guarantee itself is the unique
-  constraint, which `ensure_plan` already relies on.
+  reads the winner's id. pgTAP cannot run two sessions, so its test calls the
+  RPC as both members in turn. The race itself was checked by hand: two `psql`
+  sessions, one per member, calling the RPC at the same moment on 40 fresh
+  weeks; every week ended with one plan and both items.
 - **permissions/visibility:** `security invoker`, so `plans`' insert policy
   rejects a non-member (`42501`) even when the plan already exists, because the
   policy check runs before `on conflict`. A store that is not the household's
@@ -108,8 +117,9 @@ p_week_start date, p_store_id uuid, p_name text) returns uuid` (the plan's
   - `supabase/tests/0033_quick_add_item.test.sql`: new week (plan, seven days,
     item, no recipes), existing week (same plan id, one plan), two members, one
     plan, non-member, other household's store, blank name, `anon`.
-  - `shopApi.test.tsx`: the hook calls the RPC with the week and store, and a
-    failure is thrown, not swallowed.
+  - `shopApi.test.tsx`: the hook calls the RPC with the week and store, the
+    plan arrives with its items cached, and a failure is thrown and reported by
+    the app's own client (`createQueryClient`), not swallowed.
   - `ShoppingPage.test.tsx`: quick-add on a week with no plan calls the mutation
     with the household and week.
   - `e2e/quick-add-empty-week.spec.ts` (iPhone 13): quick-add on an untouched
@@ -126,15 +136,19 @@ p_week_start date, p_store_id uuid, p_name text) returns uuid` (the plan's
 here too. The item is inserted exactly as the client did: `is_manual`,
 category `'Other'`, `position` left at its default.
 
-The hook takes `(householdId, week)`, not `planId`. `invalidateQueries` on
-`planKey(householdId, week)` is what brings `planId` into the page, which then
-enables the items query; the items key for the returned plan id is invalidated
-too, for the case where the plan already existed and its items are cached.
+The hook takes `(householdId, week)`, not `planId`. Its `onSuccess` fetches the
+returned plan's items before the mutation settles, and `onSettled` refreshes
+`planKey(householdId, week)` only when the page held no plan. In that order the
+plan reaches the page with its items already cached, so the page does not swap
+to its skeleton: that would unmount the quick-add field and drop the keyboard
+on the first item of an empty week. A failed refresh of the items does not turn
+a saved item into an error.
 
-The error path needs no new code: a thrown RPC error rejects the mutation, the
-form's `onError` shows the toast, and `App.tsx`'s mutation cache reports it
-(`scope: 'mutation'`). The hook sets a `mutationKey` so the report says which
-mutation it was.
+The error path needs no new reporting code: a thrown RPC error rejects the
+mutation, the form's `onError` shows the toast, and the app's mutation cache
+reports it (`scope: 'mutation'`). The hook sets a `mutationKey` so the report
+says which mutation it was. That cache lives in `src/app/queryClient.ts` so the
+hook's test uses the real one: if it stopped reporting, the test fails.
 
 ## Open questions
 

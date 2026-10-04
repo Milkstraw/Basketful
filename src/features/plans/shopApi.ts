@@ -51,6 +51,19 @@ export const itemsKey = (planId: string | undefined) => ['plans', 'items', planI
  */
 const SYNC_DOWN_POLL_MS = 20_000;
 
+async function fetchPlanItems(planId: string): Promise<ShopItem[]> {
+  const { data, error } = await supabase
+    .from('plan_items')
+    .select(
+      `id, store_id, name, quantity, unit, quantity_display, purchase_display, category,
+       is_checked, is_skipped, is_manual, is_staple, is_optional, sources, position`,
+    )
+    .eq('plan_id', planId)
+    .order('position');
+  if (error) throw error;
+  return data as unknown as ShopItem[];
+}
+
 /**
  * The items of the plan. `syncDown` comes from usePlanItemsRealtime: while the
  * channel is down this polls, so a list that cannot hear the other phone is
@@ -63,18 +76,7 @@ export function usePlanItems(planId: string | undefined, syncDown = false) {
     queryKey: itemsKey(planId),
     enabled: !!planId,
     refetchInterval: () => (syncDown && pendingMutations.size === 0 ? SYNC_DOWN_POLL_MS : false),
-    queryFn: async (): Promise<ShopItem[]> => {
-      const { data, error } = await supabase
-        .from('plan_items')
-        .select(
-          `id, store_id, name, quantity, unit, quantity_display, purchase_display, category,
-           is_checked, is_skipped, is_manual, is_staple, is_optional, sources, position`,
-        )
-        .eq('plan_id', planId!)
-        .order('position');
-      if (error) throw error;
-      return data as unknown as ShopItem[];
-    },
+    queryFn: () => fetchPlanItems(planId!),
   });
 }
 
@@ -219,19 +221,25 @@ export function useToggleSkipped(planId: string | undefined) {
  * Quick-add (4.8): a manual item pinned to the tab's store, category "Other".
  * Takes the household and week, not a plan: a week nobody has touched has no
  * plan row, and the RPC creates it with the item in one transaction (#79). It
- * returns the plan id; refreshing the week's plan is what brings `planId` into
- * the Shop tab and turns its items query on.
+ * returns the plan id.
+ *
+ * The items are fetched before the mutation settles, so when the plan then
+ * reaches the page its items are already cached: without that the page swaps
+ * to its skeleton, which unmounts the quick-add field and drops the keyboard
+ * on the first item of an empty week. The plan is refreshed only if the page
+ * had none.
  *
  * A failure is thrown, not caught: the caller's toast shows, and the mutation
- * cache in App.tsx reports it (the key says which mutation it was).
+ * cache (createQueryClient) reports it. The key says which mutation it was.
  */
 export function useQuickAddItem(householdId: string | undefined, week: string) {
   const queryClient = useQueryClient();
   return useMutation({
     mutationKey: ['quick-add-item'],
     mutationFn: async ({ storeId, name }: { storeId: string; name: string }): Promise<string> => {
+      if (!householdId) throw new Error('Quick-add needs a household');
       const { data, error } = await supabase.rpc('quick_add_item', {
-        p_household_id: householdId!,
+        p_household_id: householdId,
         p_week_start: week,
         p_store_id: storeId,
         p_name: name,
@@ -239,9 +247,22 @@ export function useQuickAddItem(householdId: string | undefined, week: string) {
       if (error) throw error;
       return data;
     },
-    onSettled: (planId) => {
-      queryClient.invalidateQueries({ queryKey: planKey(householdId, week) });
-      if (planId) queryClient.invalidateQueries({ queryKey: itemsKey(planId) });
+    onSuccess: async (planId) => {
+      // The item is saved: a failed refresh must not turn that into an error.
+      try {
+        await queryClient.fetchQuery({
+          queryKey: itemsKey(planId),
+          queryFn: () => fetchPlanItems(planId),
+          staleTime: 0,
+        });
+      } catch {
+        queryClient.invalidateQueries({ queryKey: itemsKey(planId) });
+      }
+    },
+    onSettled: () => {
+      if (!queryClient.getQueryData(planKey(householdId, week))) {
+        queryClient.invalidateQueries({ queryKey: planKey(householdId, week) });
+      }
     },
   });
 }

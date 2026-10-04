@@ -3,7 +3,7 @@
 -- Spec: docs/specs/79-quick-add-empty-week.md.
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(19);
+select plan(21);
 
 insert into auth.users (id, email) values
   ('00000000-0000-0000-0000-0000000000a1', 'a1@example.com'),
@@ -111,6 +111,17 @@ select is(
    where p.household_id = '10000000-0000-0000-0000-000000000000' and p.week_start = '2026-10-04'),
   3,
   'and all three items are on it'
+);
+
+-- No store is allowed: the column is nullable, and the item is simply on no store's tab.
+select lives_ok(
+  $$ select public.quick_add_item('10000000-0000-0000-0000-000000000000', '2026-10-04', null, 'string') $$,
+  'a null store is allowed'
+);
+select is(
+  (select store_id from public.plan_items where name = 'string'),
+  null,
+  'and the item has no store'
 );
 
 -- A blank name is refused.

@@ -12,15 +12,18 @@ async function signIn(page: Page) {
   await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
 }
 
-/** A Sunday far in the future, unique per run, so no earlier run has made its plan. */
-function freshWeek(stamp: number) {
+/**
+ * A Sunday far in the future, drawn from 100 000 of them, so no earlier run
+ * against the same local database has made its plan.
+ */
+function freshWeek() {
   const day = new Date(Date.UTC(2300, 0, 1));
-  day.setUTCDate(day.getUTCDate() - day.getUTCDay() + 7 * (stamp % 5000));
+  day.setUTCDate(day.getUTCDate() - day.getUTCDay() + 7 * Math.floor(Math.random() * 100_000));
   return day.toISOString().slice(0, 10);
 }
 
-test('quick-add on a week nothing has been planned for', async ({ page }, testInfo) => {
-  const week = freshWeek(Date.now() * 10 + testInfo.workerIndex);
+test('quick-add on a week nothing has been planned for', async ({ page }) => {
+  const week = freshWeek();
   await signIn(page);
 
   await page.goto(`/plan/${week}/shop`);
@@ -33,6 +36,12 @@ test('quick-add on a week nothing has been planned for', async ({ page }, testIn
   await expect(page.getByText('milk', { exact: true })).toBeVisible();
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('1 thing to buy');
   await expect(page.getByText('Could not add that item. Try again.')).toBeHidden();
+
+  // And a second item goes straight in: the week has a plan now.
+  await box.fill('eggs');
+  await page.getByRole('button', { name: 'Add item' }).click();
+  await expect(page.getByText('eggs', { exact: true })).toBeVisible();
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('2 things to buy');
 
   // The week now exists on the Plan tab: seven days, no recipes.
   await page.goto(`/plan/${week}`);

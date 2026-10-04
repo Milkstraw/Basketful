@@ -1,5 +1,5 @@
 import { lazy, Suspense } from 'react';
-import { MutationCache, QueryCache, QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { QueryClientProvider } from '@tanstack/react-query';
 import { BrowserRouter, Navigate, Outlet, Route } from 'react-router';
 import { Toaster } from '@/components/ui/sonner';
 import { AuthGate } from '@/features/auth/AuthGate';
@@ -15,34 +15,15 @@ import { AddRecipePage } from '@/features/recipes/AddRecipePage';
 import { RecipeDetailPage } from '@/features/recipes/RecipeDetailPage';
 import { AppShell } from './app/AppShell';
 import { DatabaseGate } from './app/DatabaseGate';
-import { noteError } from './app/dbStatus';
 import { PageTransitions } from './app/PageTransition';
+import { createQueryClient } from './app/queryClient';
 import { ErrorBoundary } from './app/ErrorBoundary';
 import { ItemSourcesPage } from '@/features/plans/ItemSourcesPage';
 import { PlanPage, PlanRedirect } from '@/features/plans/PlanPage';
 import { ShopRedirect, ShoppingPage } from '@/features/plans/ShoppingPage';
 import { SettingsPage } from './app/pages';
-import { reportError } from './lib/report';
 
-// Every failed query and mutation in the app reports from here, so a feature
-// never has to remember to log. TanStack still hands the error to the caller
-// for whatever the UI shows (spec 12: inline banner with retry). noteError is
-// the same seam used to spot a paused Supabase project, which no single
-// feature could recognise on its own.
-const queryClient = new QueryClient({
-  queryCache: new QueryCache({
-    onError: (error, query) => {
-      noteError(error);
-      reportError(error, { scope: 'query', queryKey: query.queryKey });
-    },
-  }),
-  mutationCache: new MutationCache({
-    onError: (error, _variables, _context, mutation) => {
-      noteError(error);
-      reportError(error, { scope: 'mutation', mutationKey: mutation.options.mutationKey });
-    },
-  }),
-});
+const queryClient = createQueryClient();
 const TokensPage = import.meta.env.DEV ? lazy(() => import('./app/TokensPage')) : () => null;
 
 export function App() {
