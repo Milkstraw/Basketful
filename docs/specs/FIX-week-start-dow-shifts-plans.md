@@ -7,7 +7,7 @@
 | **Migration**     | 0029                                               |
 | **Depends on**    | nothing                                            |
 | **Blocks**        | nothing                                            |
-| **Status**        | Not started                                        |
+| **Status**        | Done (`9926d60`, `0029_week_start_dow.sql`, on `main` via #61)                                        |
 
 ## Context
 
@@ -56,22 +56,22 @@
 
 ## Acceptance Criteria
 
-- [ ] Given a household with a plan on a Sunday grid, When a member changes
+- [x] Given a household with a plan on a Sunday grid, When a member changes
       the start day to Monday, Then that plan's `week_start` moves to the
       Monday of the week containing its old start, and every
       `plan_recipes.day` and `plan_days.day` is unchanged.
-- [ ] Given the change moved the plan, When the plan screen opens, Then it
+- [x] Given the change moved the plan, When the plan screen opens, Then it
       shows those recipes rather than an empty week.
-- [ ] Given several plans, When the start day changes, Then all of them move
+- [x] Given several plans, When the start day changes, Then all of them move
       by the same number of days and none collides with another.
-- [ ] Given a target week that already has a plan, When the change runs, Then
+- [x] Given a target week that already has a plan, When the change runs, Then
       that one plan is left where it is and the others still move.
-- [ ] Given the caller is in no household, When the change runs, Then the
+- [x] Given the caller is in no household, When the change runs, Then the
       setting is still saved and nothing else happens.
-- [ ] Given `p_dow` outside 0–6, When the change runs, Then it raises `22023`
+- [x] Given `p_dow` outside 0–6, When the change runs, Then it raises `22023`
       and the setting is unchanged.
-- [ ] Given `anon`, When the function is called, Then it is not executable.
-- [ ] Given the same day it is already set to, When chosen, Then nothing moves.
+- [x] Given `anon`, When the function is called, Then it is not executable.
+- [x] Given the same day it is already set to, When chosen, Then nothing moves.
 
 ## Edge Cases
 

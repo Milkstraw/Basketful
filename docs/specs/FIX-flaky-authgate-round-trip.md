@@ -6,7 +6,7 @@
 | **Spec**          | `docs/specs/P6-session-durability.md` (P6-05)      |
 | **Depends on**    | nothing                                            |
 | **Blocks**        | nothing; it reddens CI at random                   |
-| **Status**        | Not started                                        |
+| **Status**        | Done (`a7240bb`, 2026-09-21)                                        |
 
 ## Context
 
@@ -55,15 +55,15 @@
 
 ## Acceptance Criteria
 
-- [ ] Given a loaded machine, When the second mount takes longer than one
+- [x] Given a loaded machine, When the second mount takes longer than one
       second, Then the test still passes.
-- [ ] Given the remembered route were genuinely wiped, When the test runs,
+- [x] Given the remembered route were genuinely wiped, When the test runs,
       Then it still fails — the longer timeout cannot mask it, because the
       text never appears no matter how long it waits.
-- [ ] Given the first mount failed to remember the route, When the test runs,
+- [x] Given the first mount failed to remember the route, When the test runs,
       Then it fails on an assertion naming `sessionStorage`, not on a missing
       element, so the two halves are told apart without a rerun.
-- [ ] Given the suite runs normally, When it passes, Then it is no slower:
+- [x] Given the suite runs normally, When it passes, Then it is no slower:
       a longer timeout costs nothing on the passing path.
 
 ## Edge Cases

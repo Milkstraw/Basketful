@@ -69,50 +69,37 @@ Two things collide when specs are picked up in parallel rather than in order:
 ## Phase 5–8 specs (historical)
 
 These were built as lettered chains on the `P5-P8` branch, merged into `main`
-in 69b3087.
+in 69b3087. The Status column repeats each file's status line.
 
-| Spec                                                                     | Tasks                        | Depends on                       |
-| ------------------------------------------------------------------------ | ---------------------------- | -------------------------------- |
-| [P5-07 — Add-to-day screen](P5-07-add-to-day-screen.md)                  | P5-07                        | —                                |
-| [P5-08/09 — Recipe form chrome](P5-08-09-recipe-form-chrome.md)          | P5-08, P5-09                 | P5-07 (detail-page half only)    |
-| [P5-10 — Import recipe notes](P5-10-import-recipe-notes.md)             | P5-10                        | —                                |
-| [P6 — Session durability](P6-session-durability.md)                      | P6-00…P6-05                  | P0-11 log check (owner)          |
-| [P7-01/02 — Admin foundation](P7-01-02-admin-foundation.md)              | P7-01, P7-02                 | —                                |
-| [P7-03/04 — Households and recipes](P7-03-04-admin-households-recipes.md) | P7-03, P7-04                | P7-01/02                         |
-| [P7-05/06 — The /admin screen](P7-05-06-admin-screen.md)                 | P7-05, P7-06                 | P7-01/02, P7-03/04               |
-| [P7-07 — Sign-up notification](P7-07-signup-notification.md)             | P7-07 — **deferred**         | P7-01/02                         |
-| [P8-01/02 — Home page groundwork](P8-01-02-home-page-groundwork.md)      | P8-01, P8-02                 | —                                |
-| [P8-03/04 — The home page](P8-03-04-home-page.md)                        | P8-03, P8-04                 | P8-01/02                         |
+| Spec | Tasks | Depends on | Status |
+| --- | --- | --- | --- |
+| [P5-07 — Add-to-day screen](P5-07-add-to-day-screen.md) | P5-07 | — | Done |
+| [P5-08/09 — Recipe form chrome](P5-08-09-recipe-form-chrome.md) | P5-08, P5-09 | P5-07 (detail-page half only) | Done |
+| [P5-10 — Import recipe notes](P5-10-import-recipe-notes.md) | P5-10 | — | Done |
+| [P6 — Session durability](P6-session-durability.md) | P6-00…P6-05 | P0-11 log check (owner) | Done |
+| [P7-01/02 — Admin foundation](P7-01-02-admin-foundation.md) | P7-01, P7-02 | — | Done |
+| [P7-03/04 — Households and recipes](P7-03-04-admin-households-recipes.md) | P7-03, P7-04 | P7-01/02 | Done |
+| [P7-05/06 — The /admin screen](P7-05-06-admin-screen.md) | P7-05, P7-06 | P7-01/02, P7-03/04 | Done |
+| [P7-07 — Sign-up notification](P7-07-signup-notification.md) | P7-07 | P7-01/02 | **Deferred**: pick it up when a sign-up is actually missed, as an issue that links this spec |
+| [P8-01/02 — Home page groundwork](P8-01-02-home-page-groundwork.md) | P8-01, P8-02 | — | Done, except the existing-install check (needs production) |
+| [P8-03/04 — The home page](P8-03-04-home-page.md) | P8-03, P8-04 | P8-01/02 | Done, manual device checks pending |
 
-Outside the chains: [FIX — the test clock](FIX-test-clock.md) pins `Date` for
-the whole suite. It landed on `P5-P8`; a chain branched before it needs
-`git merge P5-P8` or its CI stays red.
+## Fixes and other specs
 
-[FIX — detail action row overflow](FIX-detail-action-row-overflow.md) puts
-Cook mode and Edit back on screen at the foot of the recipe detail page.
-[FIX — photo library picker](FIX-photo-library-picker.md) lets "Add photo"
-choose from Photos or Files, not only the camera.
-[LATER — quick-add picks a category](LATER-quick-add-categorize.md) is an owner
-note for a later patch, not yet scheduled.
+Written before the issue-per-branch workflow (#67), so named for what they
+fix. The Status column repeats each file's status line.
 
-[P9-01 — one week start for the household](P9-01-household-week-start.md) is
-written and **not built**: `week_start_dow` is per user while plans are per
-household, so two members can hold different grids over one plan.
-
-[FIX — a redirect cancels the exit](FIX-redirect-cancels-page-transition.md) has
-landed: `/plan` and `/shop` are redirect-only routes, and a `REPLACE` used to
-cancel the screen already leaving, so every hop onto Plan or Shop lost its
-swipe once the week was cached. One branch in `PageTransition.tsx`. Revised
-after review (#88): a redirect that lands back on the screen being held (a
-re-tap on Plan or Shop) commits instead of swiping.
-
-[REL-01…05 — version and release notes](REL-01-05-release-notes.md) (migration
-0031): the version in Settings, a "What's new" card after each release, and a
-banner when a newer build is waiting.
-
-[FIX — compound amounts](FIX-compound-amounts.md) sums `¼ cup + 2 tbsp`
-style amounts (Mealime) into one quantity instead of leaving `+ 2 tbsp` in
-the ingredient name.
-
-P7-07 is written but **deliberately deferred** — pick it up when a sign-up is
-actually missed, not before, as an issue that links this spec.
+| Spec | Status | What it is |
+| --- | --- | --- |
+| [FIX — the test clock](FIX-test-clock.md) | Done | Pins `Date` for the whole suite. A chain branched before it needs `git merge P5-P8` or its CI stays red. |
+| [FIX — detail action row overflow](FIX-detail-action-row-overflow.md) | Done | Puts Cook mode and Edit back on screen at the foot of the recipe detail page. |
+| [FIX — photo library picker](FIX-photo-library-picker.md) | Done | "Add photo" chooses from Photos or Files, not only the camera. |
+| [FIX — a redirect cancels the exit](FIX-redirect-cancels-page-transition.md) | Done | `/plan` and `/shop` are redirect-only routes, and a `REPLACE` used to cancel the screen already leaving. One branch in `PageTransition.tsx`. Revised after review (#88): a redirect that lands back on the screen being held (a re-tap on Plan or Shop) commits instead of swiping. |
+| [FIX — the deep-link round-trip test](FIX-flaky-authgate-round-trip.md) | Done | An explicit timeout and a `sessionStorage` assertion on the one `AuthGate` test that mounts twice. |
+| [FIX — open on the current week](FIX-open-on-current-week.md) | Done | Plan and Shop always open the week containing today. |
+| [FIX — week start day shifts plans](FIX-week-start-dow-shifts-plans.md) | Done | Migration 0029: changing the start day moves every plan onto the new grid. |
+| [FIX — compound amounts](FIX-compound-amounts.md) | Done | Sums `¼ cup + 2 tbsp` style amounts (Mealime) into one quantity instead of leaving `+ 2 tbsp` in the ingredient name. |
+| [REL-01…05 — version and release notes](REL-01-05-release-notes.md) | Built | Migration 0031: the version in Settings, a "What's new" card after each release, and a banner when a newer build is waiting. |
+| [P9-01 — one week start for the household](P9-01-household-week-start.md) | Not started | Written, **not built** (issue #72): `week_start_dow` is per user while plans are per household, so two members can hold different grids over one plan. |
+| [LATER — quick-add picks a category](LATER-quick-add-categorize.md) | Not started | An owner note for a later patch, not yet scheduled (issue #73). |
+| [TEST-01 — hermetic pgTAP](TEST-01-hermetic-pgtap.md) | Partly done | `0004_seed` is scoped to the seed household; the pollution harness and the second CI pass are not built. |
