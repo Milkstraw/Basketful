@@ -87,6 +87,9 @@ against the files. If another schema issue already has an open branch, leave you
 - Schema changes only through `supabase/migrations/*.sql`. Never change the
   schema in the Supabase dashboard. Regenerate `src/types/database.ts` after
   every migration.
+- Every migration ends with `select public.record_schema_version(NNNN);`, its
+  own number, so the app can tell when the live database is behind. `npm test`
+  fails and names a migration that does not.
 - Multi-table writes go through Postgres RPC functions, never client-side
   sequences of inserts.
 - Row-level security on every household table. The service-role key is used

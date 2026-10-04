@@ -42,6 +42,8 @@ repeated here; this is the checklist.
   subjects starting `#$1:`. Push to the branch as you go — no PR yet.
 - If a criterion cannot be met as written, or something is ambiguous, ask on
   the issue, add `needs-info`, and stop.
+- End every migration with `select public.record_schema_version(NNNN);`, its own
+  number; `npm test` fails on one that does not.
 
 ## 4. Gate
 

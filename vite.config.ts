@@ -1,9 +1,10 @@
 /// <reference types="vitest/config" />
 import { fileURLToPath } from 'node:url';
-import { readFileSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
 import { defineConfig, type Plugin } from 'vite';
 import react from '@vitejs/plugin-react';
 import tailwindcss from '@tailwindcss/vite';
+import { latestMigrationNumber } from './src/lib/migrations/schemaVersion.ts';
 
 // REL-01: the version users see comes from package.json; the build id is the
 // commit. REL-04: dist/version.json carries both, so a running app can tell a
@@ -12,6 +13,12 @@ const APP_VERSION: string = JSON.parse(
   readFileSync(new URL('./package.json', import.meta.url), 'utf8'),
 ).version;
 const APP_RELEASE = process.env.COMMIT_REF ?? 'dev';
+
+// #87: the newest migration this build was written against. The app compares it
+// with the number the database reports, and says so when the database is behind.
+const SCHEMA_VERSION = latestMigrationNumber(
+  readdirSync(new URL('./supabase/migrations/', import.meta.url)),
+);
 
 function versionFile(): Plugin {
   return {
@@ -32,6 +39,7 @@ export default defineConfig({
   resolve: { alias: { '@': fileURLToPath(new URL('./src', import.meta.url)) } },
   // Netlify sets COMMIT_REF at build time; the release tag for error reports.
   define: {
+    __SCHEMA_VERSION__: JSON.stringify(SCHEMA_VERSION),
     'import.meta.env.VITE_APP_RELEASE': JSON.stringify(APP_RELEASE),
     'import.meta.env.VITE_APP_VERSION': JSON.stringify(APP_VERSION),
   },
