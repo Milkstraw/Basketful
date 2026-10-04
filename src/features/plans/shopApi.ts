@@ -9,6 +9,7 @@ import { supabase } from '@/lib/supabase';
 import { randomId } from '@/lib/id';
 import { reportError } from '@/lib/report';
 import type { Json } from '@/types/database';
+import { planKey } from './api';
 import type { ShopItem } from './shop';
 
 /**
@@ -214,21 +215,34 @@ export function useToggleSkipped(planId: string | undefined) {
   return useToggleField(planId, 'is_skipped');
 }
 
-/** Quick-add (4.8): a manual item pinned to the tab's store, category "Other". */
-export function useQuickAddItem(planId: string | undefined) {
+/**
+ * Quick-add (4.8): a manual item pinned to the tab's store, category "Other".
+ * Takes the household and week, not a plan: a week nobody has touched has no
+ * plan row, and the RPC creates it with the item in one transaction (#79). It
+ * returns the plan id; refreshing the week's plan is what brings `planId` into
+ * the Shop tab and turns its items query on.
+ *
+ * A failure is thrown, not caught: the caller's toast shows, and the mutation
+ * cache in App.tsx reports it (the key says which mutation it was).
+ */
+export function useQuickAddItem(householdId: string | undefined, week: string) {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: async ({ storeId, name }: { storeId: string; name: string }) => {
-      const { error } = await supabase.from('plan_items').insert({
-        plan_id: planId!,
-        store_id: storeId,
-        name,
-        is_manual: true,
-        category: 'Other',
+    mutationKey: ['quick-add-item'],
+    mutationFn: async ({ storeId, name }: { storeId: string; name: string }): Promise<string> => {
+      const { data, error } = await supabase.rpc('quick_add_item', {
+        p_household_id: householdId!,
+        p_week_start: week,
+        p_store_id: storeId,
+        p_name: name,
       });
       if (error) throw error;
+      return data;
     },
-    onSettled: () => queryClient.invalidateQueries({ queryKey: itemsKey(planId) }),
+    onSettled: (planId) => {
+      queryClient.invalidateQueries({ queryKey: planKey(householdId, week) });
+      if (planId) queryClient.invalidateQueries({ queryKey: itemsKey(planId) });
+    },
   });
 }
 

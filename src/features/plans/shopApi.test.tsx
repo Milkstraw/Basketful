@@ -1,5 +1,5 @@
 import { act, renderHook, waitFor } from '@testing-library/react';
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { MutationCache, QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { beforeEach, expect, test, vi } from 'vitest';
 import {
   isNetworkError,
@@ -8,6 +8,7 @@ import {
   pendingMutations,
   releasePending,
   usePlanItemsRealtime,
+  useQuickAddItem,
   useToggleChecked,
 } from './shopApi';
 
@@ -18,6 +19,7 @@ const subscribe = vi.fn<(onStatus?: StatusCallback) => typeof CHANNEL_HANDLE>(()
 const channel = vi.fn();
 const removeChannel = vi.fn();
 const update = vi.fn();
+const rpc = vi.fn();
 
 vi.mock('@/lib/supabase', () => ({
   supabase: {
@@ -27,6 +29,7 @@ vi.mock('@/lib/supabase', () => ({
     },
     removeChannel: (...args: unknown[]) => removeChannel(...args),
     from: () => ({ update: () => ({ eq: () => update() }) }),
+    rpc: (...args: unknown[]) => rpc(...args),
   },
 }));
 
@@ -39,6 +42,7 @@ beforeEach(() => {
   channel.mockReset();
   removeChannel.mockReset();
   update.mockReset();
+  rpc.mockReset();
   pendingMutations.clear();
 });
 
@@ -257,4 +261,49 @@ test('a server rejection is not retried', async () => {
 
   await waitFor(() => expect(result.current.isError).toBe(true));
   expect(update).toHaveBeenCalledTimes(1);
+});
+
+// #79: quick-add goes through the RPC with the week, so a week with no plan row
+// still gets its item.
+test('quick-add calls the RPC with the household, week, store and name, then refreshes the plan', async () => {
+  rpc.mockResolvedValue({ data: 'plan-1', error: null });
+  const queryClient = new QueryClient();
+  const invalidate = vi.spyOn(queryClient, 'invalidateQueries');
+  const { result } = renderHook(() => useQuickAddItem('h1', '2026-10-04'), {
+    wrapper: wrap(queryClient),
+  });
+
+  await act(() => result.current.mutateAsync({ storeId: 'winco', name: 'milk' }));
+
+  expect(rpc).toHaveBeenCalledExactlyOnceWith('quick_add_item', {
+    p_household_id: 'h1',
+    p_week_start: '2026-10-04',
+    p_store_id: 'winco',
+    p_name: 'milk',
+  });
+  // The week's plan, so the page learns its planId, and that plan's items.
+  expect(invalidate).toHaveBeenCalledWith({ queryKey: ['plans', 'h1', '2026-10-04'] });
+  expect(invalidate).toHaveBeenCalledWith({ queryKey: itemsKey('plan-1') });
+});
+
+test('a failed quick-add rejects, so the caller can toast and the mutation cache can report it', async () => {
+  const failure = { code: '42501', message: 'new row violates row-level security policy' };
+  rpc.mockResolvedValue({ data: null, error: failure });
+  const reported = vi.fn();
+  // Wired as App.tsx wires its client: every failed mutation reports.
+  const queryClient = new QueryClient({
+    mutationCache: new MutationCache({
+      onError: (error, _v, _c, mutation) => reported(error, mutation.options.mutationKey),
+    }),
+  });
+  const { result } = renderHook(() => useQuickAddItem('h1', '2026-10-04'), {
+    wrapper: wrap(queryClient),
+  });
+
+  await act(async () => {
+    await expect(result.current.mutateAsync({ storeId: 'winco', name: 'milk' })).rejects.toBe(
+      failure,
+    );
+  });
+  expect(reported).toHaveBeenCalledExactlyOnceWith(failure, ['quick-add-item']);
 });

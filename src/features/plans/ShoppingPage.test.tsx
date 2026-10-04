@@ -18,6 +18,7 @@ const mutations = vi.hoisted(() => ({
   toggleChecked: vi.fn(),
   toggleSkipped: vi.fn(),
   quickAdd: vi.fn(),
+  quickAddHook: vi.fn(),
   setPlacement: vi.fn(),
   updateQuantity: vi.fn(),
   deleteItem: vi.fn(),
@@ -57,7 +58,10 @@ vi.mock('./shopApi', async () => {
     usePlanItemsRealtime: () => {},
     useToggleChecked: () => ({ mutate: mutations.toggleChecked, isPending: false }),
     useToggleSkipped: () => ({ mutate: mutations.toggleSkipped, isPending: false }),
-    useQuickAddItem: () => ({ mutate: mutations.quickAdd, isPending: false }),
+    useQuickAddItem: (...args: unknown[]) => {
+      mutations.quickAddHook(...args);
+      return { mutate: mutations.quickAdd, isPending: false };
+    },
     useSetItemPlacement: () => ({ mutateAsync: mutations.setPlacement, isPending: false }),
     useUpdateItemQuantity: () => ({ mutateAsync: mutations.updateQuantity, isPending: false }),
     useDeleteItem: () => ({ mutate: mutations.deleteItem, isPending: false }),
@@ -207,6 +211,23 @@ test('quick-add pins the new item to the current store', () => {
   fireEvent.submit(screen.getByLabelText('Add something to Winco').closest('form')!);
   expect(mutations.quickAdd).toHaveBeenCalledWith(
     { storeId: 'winco', name: 'Paper towels' },
+    expect.anything(),
+  );
+});
+
+// #79: a week nobody has touched has no plan row, so there is no plan id to
+// hand the quick-add. It gets the household and the week instead, and the RPC
+// makes the plan.
+test('quick-add works on a week with no plan yet', () => {
+  state.plan = null;
+  state.items = [];
+  renderAt('/plan/2026-10-04/shop?store=winco');
+  expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('0 things to buy');
+  fireEvent.change(screen.getByLabelText('Add something to Winco'), { target: { value: 'milk' } });
+  fireEvent.submit(screen.getByLabelText('Add something to Winco').closest('form')!);
+  expect(mutations.quickAddHook).toHaveBeenLastCalledWith('h1', '2026-10-04');
+  expect(mutations.quickAdd).toHaveBeenCalledWith(
+    { storeId: 'winco', name: 'milk' },
     expect.anything(),
   );
 });
