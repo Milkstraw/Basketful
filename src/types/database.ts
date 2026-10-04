@@ -974,6 +974,15 @@ export type Database = {
         Returns: undefined;
       };
       plan_visible: { Args: { plan_id: string }; Returns: boolean };
+      quick_add_item: {
+        Args: {
+          p_household_id: string;
+          p_name: string;
+          p_store_id: string;
+          p_week_start: string;
+        };
+        Returns: string;
+      };
       recipe_is_global: { Args: { recipe_id: string }; Returns: boolean };
       recipe_search_text: { Args: { p_recipe_id: string }; Returns: unknown };
       recipe_visible: { Args: { recipe_id: string }; Returns: boolean };

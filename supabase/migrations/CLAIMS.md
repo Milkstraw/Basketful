@@ -52,7 +52,7 @@ migration that has been applied anywhere.
 | 0030   | #72   | one week start for the household | claimed |
 | 0031   | #69   | last seen version                | merged  |
 | 0032   | #87   | schema info                      | merged  |
-| 0033   | #79   | quick-add on an empty week       | claimed |
+| 0033   | #79   | quick add item                   | merged  |
 | 0034   | #83   | list ignores sizes               | claimed |
 | 0035   | #76   | liquid fl oz                     | claimed |
 
