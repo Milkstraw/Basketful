@@ -160,7 +160,8 @@ describe('itemQuantity', () => {
       expect(itemQuantity(water(2, 'cup'), 'us')).toBe('16 fl oz');
       expect(itemQuantity(water(6, 'cup'), 'us')).toBe('48 fl oz');
       expect(itemQuantity(water(1, 'gallon'), 'us')).toBe('128 fl oz');
-      expect(itemQuantity(water(3, 'tsp'), 'us')).toBe('½ fl oz');
+      expect(itemQuantity(water(2, 'tbsp'), 'us')).toBe('1 fl oz');
+      expect(itemQuantity(water(3, 'tsp'), 'us')).toBe('1 tbsp');
     });
 
     test('is in ml, then l, for a metric viewer', () => {

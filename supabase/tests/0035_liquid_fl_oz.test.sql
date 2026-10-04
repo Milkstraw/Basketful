@@ -5,7 +5,7 @@
 -- Fixtures only: the local database is shared, so every read is scoped to them.
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(32);
+select plan(36);
 
 -- The columns.
 select has_column('public', 'ingredient_catalog', 'is_liquid', 'the catalog has the flag');
@@ -33,10 +33,11 @@ select is(
 select is(
   (select array_agg(n order by n) from unnest(array[
     'sour cream', 'ice cream', 'coconut milk', 'powdered milk', 'dry milk', 'butter', 'rice',
-    'cream cheese', 'stock cube', 'foil', 'water chestnut', 'cheddar', 'oilcloth', 'flour'
+    'cream cheese', 'stock cube', 'foil', 'water chestnut', 'cheddar', 'oilcloth', 'flour',
+    'tuna in oil', 'tomatoes in juice', 'sardines packed in water'
   ]) as n where public.is_common_liquid(n)),
   null,
-  'sour cream, ice cream, coconut milk, dry milk and everything else are not'
+  'sour cream, ice cream, coconut milk, dry milk, things packed in a liquid, and everything else are not'
 );
 select is(public.is_common_liquid('  Olive Oil '), true, 'case and spaces do not matter');
 
@@ -65,6 +66,7 @@ insert into public.ingredient_catalog (household_id, canonical_name) values
   ('10000000-0000-0000-0000-000000000000', 'coconut milk'),
   ('10000000-0000-0000-0000-000000000000', 'butter'),
   ('10000000-0000-0000-0000-000000000000', 'rice'),
+  ('10000000-0000-0000-0000-000000000000', 'tuna in oil'),
   ('20000000-0000-0000-0000-000000000000', 'water');
 select is(
   (select count(*)::int from public.ingredient_catalog
@@ -73,9 +75,9 @@ select is(
   'a new entry is not a liquid'
 );
 
--- The migration's backfill, as written there.
-update public.ingredient_catalog set is_liquid = true
-where not is_liquid and public.is_common_liquid(canonical_name);
+-- The migration's own backfill, run again: it marks what is new and nothing twice.
+select cmp_ok(public.mark_common_liquids(), '>=', 7, 'the backfill reports what it marked');
+select is(public.mark_common_liquids(), 0, 'and a second run has nothing left to mark');
 
 select is(
   (select array_agg(canonical_name order by canonical_name) from public.ingredient_catalog
@@ -86,8 +88,8 @@ select is(
 select is(
   (select array_agg(canonical_name order by canonical_name) from public.ingredient_catalog
    where household_id = '10000000-0000-0000-0000-000000000000' and not is_liquid),
-  array['butter', 'coconut milk', 'rice', 'sour cream'],
-  'and nothing else changes'
+  array['butter', 'coconut milk', 'rice', 'sour cream', 'tuna in oil'],
+  'and nothing else changes: not tuna in oil, sour cream or coconut milk'
 );
 select is(
   (select is_liquid from public.ingredient_catalog
@@ -222,7 +224,10 @@ insert into payload values ($json$
   "ingredient_catalog": [
     {"canonical_name": "stock cubes", "category": "Pantry", "is_liquid": false},
     {"canonical_name": "apple cider", "category": "Beverages", "is_liquid": true},
-    {"canonical_name": "oat milk", "category": "Dairy & Eggs"}
+    {"canonical_name": "oat milk", "category": "Dairy & Eggs"},
+    {"canonical_name": "milk", "category": "Dairy & Eggs"},
+    {"canonical_name": "chicken broth", "category": "Canned", "is_liquid": false},
+    {"canonical_name": "tuna in oil", "category": "Canned"}
   ],
   "plans": [{"id": "00000000-0000-0000-0000-0000000003a1", "week_start": "2026-11-01", "status": "shopping"}],
   "plan_days": [], "plan_recipes": [],
@@ -242,9 +247,9 @@ reset role;
 select results_eq(
   $$ select canonical_name, is_liquid from public.ingredient_catalog
      where household_id = '30000000-0000-0000-0000-000000000000'
-       and canonical_name in ('stock cubes', 'apple cider', 'oat milk') order by canonical_name $$,
-  $$ values ('apple cider', true), ('oat milk', false), ('stock cubes', false) $$,
-  'the catalog keeps its flags, and a file from before the flag restores as not liquid'
+       and canonical_name in ('stock cubes', 'apple cider', 'oat milk', 'tuna in oil') order by canonical_name $$,
+  $$ values ('apple cider', true), ('oat milk', true), ('stock cubes', false), ('tuna in oil', false) $$,
+  'a new entry keeps its flag; one the file does not flag takes the common-liquid rule'
 );
 select results_eq(
   $$ select i.name, i.is_liquid from public.plan_items i join public.plans p on p.id = i.plan_id
@@ -252,12 +257,30 @@ select results_eq(
   $$ values ('apple cider', true), ('stock cubes', false) $$,
   'and so do the list items'
 );
--- An entry the file does not mention keeps its own flag.
-select is(
-  (select is_liquid from public.ingredient_catalog
-   where household_id = '30000000-0000-0000-0000-000000000000' and canonical_name = 'milk'),
-  true,
-  'an entry the file does not mention keeps its own flag'
+-- A flag that is already on is never switched off by a file: an old export with no
+-- flag, or one that says false, does not wipe the household's liquids.
+select results_eq(
+  $$ select canonical_name, is_liquid from public.ingredient_catalog
+     where household_id = '30000000-0000-0000-0000-000000000000'
+       and canonical_name in ('milk', 'chicken broth', 'heavy cream') order by canonical_name $$,
+  $$ values ('chicken broth', true), ('heavy cream', true), ('milk', true) $$,
+  'a restore never switches a ticked Liquid off, whether the file leaves it out, says false, or does not mention the entry'
+);
+
+-- The catalog merge from #83 does not lose a ticked Liquid when it merges.
+insert into public.ingredient_catalog (household_id, canonical_name, is_liquid, created_at) values
+  ('20000000-0000-0000-0000-000000000000', 'beef stock', false, '2026-01-01'),
+  ('20000000-0000-0000-0000-000000000000', 'large beef stock', true, '2026-01-02'),
+  ('20000000-0000-0000-0000-000000000000', 'jar vinegar', true, '2026-01-02'),
+  ('20000000-0000-0000-0000-000000000000', 'medium rice', false, '2026-01-02');
+select cmp_ok(public.merge_size_variant_catalog_entries(), '>=', 3, 'the size merge runs again');
+select results_eq(
+  $$ select canonical_name, is_liquid from public.ingredient_catalog
+     where household_id = '20000000-0000-0000-0000-000000000000'
+       and canonical_name in ('beef stock', 'vinegar', 'rice', 'large beef stock', 'jar vinegar', 'medium rice')
+     order by canonical_name $$,
+  $$ values ('beef stock', true), ('rice', false), ('vinegar', true) $$,
+  'a ticked variant ticks the plain entry it merges into, and a renamed one keeps its own flag'
 );
 
 select * from finish();

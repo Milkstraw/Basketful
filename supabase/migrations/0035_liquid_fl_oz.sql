@@ -11,7 +11,9 @@ alter table public.plan_items add column is_liquid boolean not null default fals
 
 -- The common liquids, by the last words of the name. Not marked, on purpose:
 -- sour cream and ice cream are not liquids, and the owner ticks coconut milk
--- by hand (the issue's own example). Powdered and dry milk are not liquids.
+-- by hand (the issue's own example). Powdered and dry milk are not liquids, and
+-- neither is anything packed in one ("tuna in oil", "tomatoes in juice"): those
+-- are bought and measured by weight.
 create or replace function public.is_common_liquid(p_name text)
 returns boolean
 language sql
@@ -19,18 +21,35 @@ immutable
 set search_path = ''
 as $$
   select lower(btrim(p_name)) ~ '(^|[ -])(water|milk|buttermilk|cream|half-and-half|half and half|broth|stock|juice|oil|vinegar|wine|beer|soy sauce)$'
-    and lower(btrim(p_name)) !~ '(^|[ ])(sour cream|ice cream|coconut milk|powdered milk|dry milk)$';
+    and lower(btrim(p_name)) !~ '(^|[ ])(sour cream|ice cream|coconut milk|powdered milk|dry milk)$'
+    and lower(btrim(p_name)) !~ ' in ';
 $$;
 revoke execute on function public.is_common_liquid(text) from public, anon, authenticated;
 
--- Every existing household, the seed household included. Only ever sets true.
-update public.ingredient_catalog set is_liquid = true
-where not is_liquid and public.is_common_liquid(canonical_name);
+-- Marks the common liquids in every household, the seed household included, and
+-- says how many entries it marked. Only ever sets true, so it can run again.
+create or replace function public.mark_common_liquids()
+returns integer
+language sql
+set search_path = ''
+as $$
+  with marked as (
+    update public.ingredient_catalog set is_liquid = true
+    where not is_liquid and public.is_common_liquid(canonical_name)
+    returning 1
+  )
+  select count(*)::integer from marked;
+$$;
+revoke execute on function public.mark_common_liquids() from public, anon, authenticated;
 
--- The three functions that write these tables, each as it was with one more
--- column: new households start with the liquids marked (seed_household), a list
--- carries the flag (generate_plan_items), and a restore keeps both
--- (import_household).
+select public.mark_common_liquids();
+
+-- The functions that write these tables, each as it was with one more column:
+-- new households start with the liquids marked (seed_household), a list carries
+-- the flag (generate_plan_items), a restore keeps both (import_household: a file
+-- from before this flag marks the common liquids, and never switches a flag off),
+-- and the catalog merge from #83 does not lose a ticked Liquid when it runs
+-- again (merge_size_variant_catalog_entries).
 create or replace function public.seed_household(p_household_id uuid)
 returns void
 language sql
@@ -380,12 +399,13 @@ begin
     array(select jsonb_array_elements_text(coalesce(x -> 'aliases', '[]'))),
     coalesce(x ->> 'category', 'Other'), coalesce((x ->> 'is_staple')::boolean, false),
     (v_store_map ->> (x ->> 'store_id'))::uuid, x ->> 'purchase_unit', (x ->> 'purchase_size')::numeric,
-    coalesce((x ->> 'is_liquid')::boolean, false)
+    coalesce((x ->> 'is_liquid')::boolean, public.is_common_liquid(x ->> 'canonical_name'))
   from jsonb_array_elements(p_data -> 'ingredient_catalog') x
   on conflict (household_id, canonical_name) do update set
     aliases = excluded.aliases, category = excluded.category, is_staple = excluded.is_staple,
     store_id = excluded.store_id, purchase_unit = excluded.purchase_unit,
-    purchase_size = excluded.purchase_size, is_liquid = excluded.is_liquid;
+    purchase_size = excluded.purchase_size,
+    is_liquid = public.ingredient_catalog.is_liquid or excluded.is_liquid;
   get diagnostics v_n = row_count;
   v_counts := v_counts || jsonb_build_object('ingredient_catalog', v_n);
 
@@ -461,5 +481,72 @@ $$;
 
 revoke execute on function public.import_household(uuid, jsonb) from public, anon;
 grant execute on function public.import_household(uuid, jsonb) to authenticated;
+
+create or replace function public.merge_size_variant_catalog_entries()
+returns integer
+language plpgsql
+set search_path = ''
+as $$
+declare
+  r record;
+  v_target public.ingredient_catalog%rowtype;
+  v_merged integer := 0;
+begin
+  -- Earliest first, so when two variants share a plain name that has no entry,
+  -- the earlier one is renamed and the later one merges into it.
+  for r in
+    select c.id, c.household_id, c.canonical_name, c.aliases, c.category, c.store_id,
+           c.purchase_unit, c.purchase_size, c.is_liquid,
+           public.catalog_plain_name(c.canonical_name) as plain_name
+    from public.ingredient_catalog c
+    where public.catalog_plain_name(c.canonical_name) <> c.canonical_name
+    order by c.household_id, public.catalog_plain_name(c.canonical_name), c.created_at, c.canonical_name
+  loop
+    select * into v_target
+    from public.ingredient_catalog t
+    where t.household_id = r.household_id and t.canonical_name = r.plain_name;
+
+    if not found then
+      -- No plain entry: this one becomes it, keeping all its settings.
+      update public.ingredient_catalog c
+      set canonical_name = r.plain_name,
+          aliases = (
+            select coalesce(array_agg(a order by o), '{}')
+            from (
+              select a, min(o) as o
+              from unnest(r.aliases || r.canonical_name) with ordinality as u(a, o)
+              where a is not null and a <> r.plain_name
+              group by a
+            ) merged
+          )
+      where c.id = r.id;
+    else
+      -- The plain entry's settings win; this name and its aliases join its own.
+      -- Where the plain entry has no setting (category still the default, no
+      -- store, no purchase unit) it takes the merged entry's, so settings
+      -- someone typed in are not lost to a row the list created with defaults.
+      update public.ingredient_catalog c
+      set category = case when c.category = 'Other' then r.category else c.category end,
+          store_id = coalesce(c.store_id, r.store_id),
+          purchase_unit = case when c.purchase_unit is null then r.purchase_unit else c.purchase_unit end,
+          purchase_size = case when c.purchase_unit is null then r.purchase_size else c.purchase_size end,
+          is_liquid = c.is_liquid or r.is_liquid,
+          aliases = (
+        select coalesce(array_agg(a order by o), '{}')
+        from (
+          select a, min(o) as o
+          from unnest(v_target.aliases || r.aliases || r.canonical_name) with ordinality as u(a, o)
+          where a is not null and a <> v_target.canonical_name
+          group by a
+        ) merged
+      )
+      where c.id = v_target.id;
+      delete from public.ingredient_catalog where id = r.id;
+    end if;
+    v_merged := v_merged + 1;
+  end loop;
+  return v_merged;
+end;
+$$;
 
 select public.record_schema_version(35);

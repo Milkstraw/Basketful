@@ -569,6 +569,20 @@ describe('liquids (#76)', () => {
     });
   });
 
+  test('a spoonful of a liquid is not turned into a fraction of an ounce', () => {
+    const soy = entry({ canonical_name: 'soy sauce', is_liquid: true });
+    expect(display([{ name: 'soy sauce', quantity: 1, unit: 'tsp' }], [soy])).toBe('1 tsp');
+    expect(
+      display(
+        [
+          { name: 'soy sauce', quantity: 2, unit: 'tbsp' },
+          { name: 'soy sauce', quantity: 2, unit: 'tbsp' },
+        ],
+        [soy],
+      ),
+    ).toBe('2 fl oz');
+  });
+
   test('a liquid line scaled by the plan keeps its scale', () => {
     expect(display([{ name: 'water', quantity: 8, unit: 'oz', multiplier: 2 }], [water])).toBe(
       '16 fl oz',

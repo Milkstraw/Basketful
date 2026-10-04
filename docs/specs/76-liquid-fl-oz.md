@@ -7,7 +7,7 @@
 | **Migration**  | `0035` (claimed in `supabase/migrations/CLAIMS.md`)                                   |
 | **Depends on** | #83 (list ignores sizes): same merge code and catalog. Built on its branch, see below |
 | **Blocks**     | nothing                                                                               |
-| **Status**     | In progress                                                                           |
+| **Status**     | Built                                                                                 |
 
 ## Context
 
@@ -36,8 +36,9 @@
   query that grows with use to every list open.
 - **Files touched:**
   - `supabase/migrations/0035_liquid_fl_oz.sql` — **new.** The two columns, the
-    backfill, `seed_household`, `generate_plan_items` and `import_household`
-    carrying the flag.
+    backfill (`mark_common_liquids`), and `seed_household`, `generate_plan_items`,
+    `import_household` and `merge_size_variant_catalog_entries` (#83) carrying the
+    flag.
   - `supabase/tests/0035_liquid_fl_oz.test.sql` — **new.** pgTAP.
   - `src/types/database.ts` — regenerated.
   - `src/lib/units.ts` — `formatLiquid`; plurals are untouched.
@@ -79,40 +80,40 @@
 
 ## Acceptance Criteria
 
-- [ ] Given water is marked liquid, and `1 cup water` and `8 oz water` are on
+- [x] Given water is marked liquid, and `1 cup water` and `8 oz water` are on
       one plan, when the list is generated, then the row is `16 fl oz water`.
-- [ ] Given `8 oz water` and `8 oz water`, then the row is `16 fl oz water`, or
+- [x] Given `8 oz water` and `8 oz water`, then the row is `16 fl oz water`, or
       `473 ml` for a metric-units user.
-- [ ] Given `2 cups milk` and `1 quart milk` (no `oz` at all), then the row is
+- [x] Given `2 cups milk` and `1 quart milk` (no `oz` at all), then the row is
       `48 fl oz milk`: liquids always show in fl oz, not cups or quarts.
-- [ ] Given `1 cup shredded cheddar` and `8 oz cheddar` (cheddar is not a
+- [x] Given `1 cup shredded cheddar` and `8 oz cheddar` (cheddar is not a
       liquid), then the row stays `1 cup + 8 oz`. A solid is never converted from
       weight to volume.
-- [ ] Given `1 cup flour` and `200 g flour`, then the row stays `1 cup + 200 g`
+- [x] Given `1 cup flour` and `200 g flour`, then the row stays `1 cup + 200 g`
       (unchanged).
-- [ ] Given an ingredient with no catalog entry, then it is treated as not
+- [x] Given an ingredient with no catalog entry, then it is treated as not
       liquid (today's behaviour).
-- [ ] Given the catalog sheet in Settings, when the owner ticks **Liquid** on
+- [x] Given the catalog sheet in Settings, when the owner ticks **Liquid** on
       "coconut milk" and regenerates the list, then its bare-`oz` lines merge with
       its cups.
-- [ ] Given the migration runs, then existing households' water, milk, broth,
+- [x] Given the migration runs, then existing households' water, milk, broth,
       stock, oil and vinegar entries (and the seed's) are marked liquid, and
       nothing else changes.
-- [ ] Given a purchase hint (milk bought by the half gallon), then it still works
+- [x] Given a purchase hint (milk bought by the half gallon), then it still works
       from the fl oz total (read as: `64 fl oz` of milk still gets `½ gallon, buy
 1 half gallon`, the hint's existing form).
-- [ ] The item's sources page still shows each line exactly as the recipe wrote it
+- [x] The item's sources page still shows each line exactly as the recipe wrote it
       (`8 oz water`).
-- [ ] Vitest tests for the merge and display rules. A pgTAP test covers the column
+- [x] Vitest tests for the merge and display rules. A pgTAP test covers the column
       default, the backfill, and that a member of another household cannot flip the
       flag.
 
 Added by this spec:
 
-- [ ] Given a liquid item on the list, when it is shown, then it reads in fl oz
+- [x] Given a liquid item on the list, when it is shown, then it reads in fl oz
       for a US viewer and in ml or l for a metric one, whichever unit the total was
       stored in (the stored `plan_items.is_liquid` is what says so).
-- [ ] Given a household restored from an export, then its catalog and its list keep
+- [x] Given a household restored from an export, then its catalog and its list keep
       their liquid flags.
 
 ## Edge Cases
@@ -126,6 +127,17 @@ Added by this spec:
   of the row, as before; they are not converted.
 - **a liquid with a countable line** (`1 can broth`): a separate part, as before.
 - **`fl oz` written out:** unchanged, it is already volume.
+- **a spoonful:** under a fluid ounce, a total stored in teaspoons or tablespoons
+  stays in them (`1 tsp` of soy sauce is a sixth of an ounce, which an eighth
+  would misstate by a quarter, and `¼ tsp` would read three times too much). From
+  one fluid ounce up it is `fl oz`: `2 tbsp` is `1 fl oz`. A fraction stored in
+  `fl oz` keeps its unit.
+- **a mixed row** (`8 fl oz + 200 g`) is shown as stored, in the family of its
+  first line, as every mixed row always was: the viewer's unit system applies to
+  a single total. The metric rule is for a row with one total.
+- **a list generated before this ships** keeps its old rows (`is_liquid` is false
+  on them) until it is regenerated; Settings changes do not regenerate a list,
+  for the flag or any other. The existing non-goal, stated again.
 - **a liquid stored in cups or ml:** the first unit family still wins the stored
   total; the display converts. `250 ml` + `1 cup` of water is 486 ml stored, read
   as `16 ⅜ fl oz` by a US viewer.
@@ -146,14 +158,17 @@ Added by this spec:
   - `merge.test.ts`: every criterion above with water, milk, cheddar and flour;
     no catalog entry; coconut milk once marked; the purchase hint; sources as
     written; a liquid with a weight and a count line; `is_liquid` on the item.
-  - `units.test.ts`: `formatLiquid` for US, metric, from each unit family.
+  - `units.test.ts`: `formatLiquid` for US, metric, from each unit family, and for a
+    spoonful.
   - `shop.test.ts`: `itemQuantity` for a liquid and a non-liquid, both systems.
   - `CatalogItemSheet` / `CatalogSection` tests: the checkbox saves, the badge shows.
-  - `supabase/tests/0035_liquid_fl_oz.test.sql`: the column defaults, the backfill
-    marks what the issue lists and nothing else (sour cream, coconut milk, butter,
-    rice stay), another household cannot flip the flag, `seed_household` marks the
-    seed's liquids, `generate_plan_items` writes the flag, `import_household`
-    carries both flags.
+  - `supabase/tests/0035_liquid_fl_oz.test.sql`: the column defaults, the name rule
+    (including `tuna in oil`), the backfill marks what the issue lists and nothing
+    else (sour cream, coconut milk, butter, rice, tuna in oil stay) and a second run
+    marks nothing, another household cannot flip the flag, `seed_household` marks
+    the seed's liquids, `generate_plan_items` writes the flag, `import_household`
+    carries both flags and an old file does not wipe them, the size merge keeps a
+    ticked flag.
   - `e2e/liquid-fl-oz.spec.ts` (iPhone 13): two recipes, "1 cup milk" and "8 oz
     milk"; the list reads `16 fl oz`, the sources page shows both lines as written.
   - `npm run check:export` is **not run** (no export shared).
@@ -183,14 +198,22 @@ of: `water`, `milk`, `buttermilk`, `cream`, `half-and-half`, `half and half`,
 `broth`, `stock`, `juice`, `oil`, `vinegar`, `wine`, `beer`, `soy sauce`, and is
 not one of the exceptions that name something else or that the owner's own
 example leaves to be ticked by hand: `sour cream`, `ice cream`, `coconut milk`,
-`powdered milk`, `dry milk`. It marks every existing household's catalog and is
-what `seed_household` uses for the starter set, so the seed's `milk`, `heavy
+`powdered milk`, `dry milk`, nor anything packed in a liquid (a name containing
+" in ": `tuna in oil`, `tomatoes in juice`, which are bought and measured by
+weight). `mark_common_liquids()` applies it to every existing household's
+catalog (the migration calls it; it only ever sets true, so it can run again) and
+`seed_household` uses it for the starter set, so the seed's `milk`, `heavy
 cream`, `olive oil`, `vegetable oil`, `soy sauce` and `chicken broth` are liquid.
 
-**The three replaced functions.** `seed_household`, `generate_plan_items` and
-`import_household` are each replaced whole (`create or replace`), with the
-smallest edit: one more column. The diff against the earlier version is checked
-to be only that.
+**The four replaced functions.** `seed_household`, `generate_plan_items`,
+`import_household` and #83's `merge_size_variant_catalog_entries` are each
+replaced whole (`create or replace`), with the smallest edit. The diff against
+the earlier version was checked to be only that. `import_household` takes the
+flag from the file; where the file has none (an export from before this) the
+entry takes `is_common_liquid`, and a flag already on is never switched off by a
+file, so restoring an old export cannot wipe a household's liquids. The merge
+function now keeps a ticked Liquid when it merges a variant into a plain entry
+(`or`), so running it again cannot lose one.
 
 **Order of work.** #83 first (its PR is open); this builds on its `merge.ts`.
 

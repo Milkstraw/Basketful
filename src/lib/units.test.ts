@@ -111,6 +111,18 @@ describe('formatLiquid', () => {
     expect(formatLiquid(1, 'fl oz', 'us')).toBe('1 fl oz');
   });
 
+  test('US: under a fluid ounce, teaspoons and tablespoons stay as they were', () => {
+    expect(formatLiquid(1, 'tsp', 'us')).toBe('1 tsp');
+    expect(formatLiquid(0.25, 'tsp', 'us')).toBe('¼ tsp');
+    expect(formatLiquid(3, 'tsp', 'us')).toBe('1 tbsp');
+    expect(formatLiquid(1, 'tbsp', 'us')).toBe('1 tbsp');
+    // From a fluid ounce up it is fl oz again.
+    expect(formatLiquid(2, 'tbsp', 'us')).toBe('1 fl oz');
+    expect(formatLiquid(6, 'tsp', 'us')).toBe('1 fl oz');
+    // And a fraction of an ounce that was stored in fl oz keeps its unit.
+    expect(formatLiquid(0.5, 'fl oz', 'us')).toBe('½ fl oz');
+  });
+
   test('US: the same total as formatQuantity would roll up', () => {
     expect(formatQuantity(16, 'fl oz', 'us')).toBe('2 cups');
     expect(formatLiquid(16, 'fl oz', 'us')).toBe('16 fl oz');
