@@ -18,7 +18,6 @@ const mutations = vi.hoisted(() => ({
   toggleChecked: vi.fn(),
   toggleSkipped: vi.fn(),
   quickAdd: vi.fn(),
-  quickAddHook: vi.fn(),
   setPlacement: vi.fn(),
   updateQuantity: vi.fn(),
   deleteItem: vi.fn(),
@@ -58,10 +57,7 @@ vi.mock('./shopApi', async () => {
     usePlanItemsRealtime: () => {},
     useToggleChecked: () => ({ mutate: mutations.toggleChecked, isPending: false }),
     useToggleSkipped: () => ({ mutate: mutations.toggleSkipped, isPending: false }),
-    useQuickAddItem: (...args: unknown[]) => {
-      mutations.quickAddHook(...args);
-      return { mutate: mutations.quickAdd, isPending: false };
-    },
+    useQuickAddItem: () => ({ mutate: mutations.quickAdd, isPending: false }),
     useSetItemPlacement: () => ({ mutateAsync: mutations.setPlacement, isPending: false }),
     useUpdateItemQuantity: () => ({ mutateAsync: mutations.updateQuantity, isPending: false }),
     useDeleteItem: () => ({ mutate: mutations.deleteItem, isPending: false }),
@@ -210,7 +206,7 @@ test('quick-add pins the new item to the current store', () => {
   });
   fireEvent.submit(screen.getByLabelText('Add something to Winco').closest('form')!);
   expect(mutations.quickAdd).toHaveBeenCalledWith(
-    { storeId: 'winco', name: 'Paper towels' },
+    { householdId: 'h1', week: '2026-09-13', storeId: 'winco', name: 'Paper towels' },
     expect.anything(),
   );
 });
@@ -225,9 +221,8 @@ test('quick-add works on a week with no plan yet', () => {
   expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('0 things to buy');
   fireEvent.change(screen.getByLabelText('Add something to Winco'), { target: { value: 'milk' } });
   fireEvent.submit(screen.getByLabelText('Add something to Winco').closest('form')!);
-  expect(mutations.quickAddHook).toHaveBeenLastCalledWith('h1', '2026-10-04');
   expect(mutations.quickAdd).toHaveBeenCalledWith(
-    { storeId: 'winco', name: 'milk' },
+    { householdId: 'h1', week: '2026-10-04', storeId: 'winco', name: 'milk' },
     expect.anything(),
   );
 });

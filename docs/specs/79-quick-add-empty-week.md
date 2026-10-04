@@ -27,13 +27,14 @@ uuid not null`, `supabase/migrations/0003_plans.sql:45`). That row is only
   - `supabase/migrations/0033_quick_add_item.sql` — **new.** One RPC.
   - `supabase/tests/0033_quick_add_item.test.sql` — **new.** pgTAP.
   - `src/types/database.ts` — regenerated (`npm run db:types`).
-  - `src/features/plans/shopApi.ts` — `useQuickAddItem(householdId, week)` calls
-    the RPC, loads the week's items, and refreshes the plan if the page had none.
+  - `src/features/plans/shopApi.ts` — `useQuickAddItem()` takes the household
+    and week in its variables, calls the RPC, then refreshes the list as
+    described under Implementation notes.
   - `src/app/queryClient.ts` — **new.** The app's `QueryClient` (with the
     reporting mutation and query caches) moved out of `App.tsx` so a test can
     build the real one.
-  - `src/features/plans/ShoppingPage.tsx` — `QuickAdd` takes the week, not
-    `planId!`.
+  - `src/features/plans/ShoppingPage.tsx` — `QuickAdd` passes the household
+    and week with each add, not `planId!`.
   - `src/features/plans/shopApi.test.tsx` (new), `ShoppingPage.test.tsx` —
     tests.
   - `e2e/quick-add-empty-week.spec.ts` — **new.** The phone flow.
@@ -104,6 +105,16 @@ week_start)` plus `on conflict do nothing`); the item is a new row on every
   as missing, so the RPC cannot attach an item to them.
 - **offline:** the mutation fails; the form clears (as today) and the toast
   appears; the mutation cache reports the error.
+- **the week changes while the write is in flight:** the field stays mounted
+  across a week change whenever the new week's plan is already cached (React
+  Router keeps the route's element; the page blanks to its skeleton only for a
+  plan it has not loaded). The household and week therefore travel with each
+  add, and the refresh goes to the week that was written to.
+- **a toggle is in flight:** the list refresh is skipped; the last toggle to
+  settle refetches, as it does for every other refresh, and picks the new item
+  up. A fetch before then would put the checkmark back.
+- **a fetch is already in flight:** it may predate the insert, so it is
+  cancelled before the refresh, not joined.
 
 ## Output / Deliverables
 
@@ -111,15 +122,25 @@ week_start)` plus `on conflict do nothing`); the item is a new row on every
 p_week_start date, p_store_id uuid, p_name text) returns uuid` (the plan's
   id), `security invoker`, execute revoked from `public` and `anon`, granted to
   `authenticated`. The Shop tab calls it with the week instead of asserting a
-  plan; on success it refreshes the week's plan (so `planId` appears) and the
-  items.
+  plan; on success it refreshes the week's items and, if the page had no plan,
+  the plan (so `planId` appears).
+- **Deploy order:** quick-add on every week now calls `0033`, so the migration
+  has to be applied **before** the merge deploys, or every quick-add fails until
+  it is. It is additive (one function), so applying it early is safe: the live
+  app does not call it. The PR description lists it as a before-merge step.
 - **Test checklist:**
-  - `supabase/tests/0033_quick_add_item.test.sql`: new week (plan, seven days,
+  - `supabase/tests/0033_quick_add_item.test.sql` (counts after the refused
+    calls are scoped to the fixture household, so a real plan on those weeks in
+    a shared database cannot fail it): new week (plan, seven days,
     item, no recipes), existing week (same plan id, one plan), two members, one
     plan, non-member, other household's store, blank name, `anon`.
-  - `shopApi.test.tsx`: the hook calls the RPC with the week and store, the
-    plan arrives with its items cached, and a failure is thrown and reported by
-    the app's own client (`createQueryClient`), not swallowed.
+  - `shopApi.test.tsx`: the hook calls the RPC with the household, week and
+    store; the new plan arrives with its items cached; a failed first fetch
+    caches an empty list; a week with a plan refreshes its items once and not
+    its plan; a fetch in flight is cancelled, not joined; a pending toggle holds
+    the refresh back; a week change mid-flight refreshes the original week;
+    a failure is thrown and reported by the app's own client
+    (`createQueryClient`), not swallowed.
   - `ShoppingPage.test.tsx`: quick-add on a week with no plan calls the mutation
     with the household and week.
   - `e2e/quick-add-empty-week.spec.ts` (iPhone 13): quick-add on an untouched
@@ -136,13 +157,27 @@ p_week_start date, p_store_id uuid, p_name text) returns uuid` (the plan's
 here too. The item is inserted exactly as the client did: `is_manual`,
 category `'Other'`, `position` left at its default.
 
-The hook takes `(householdId, week)`, not `planId`. Its `onSuccess` fetches the
-returned plan's items before the mutation settles, and `onSettled` refreshes
-`planKey(householdId, week)` only when the page held no plan. In that order the
-plan reaches the page with its items already cached, so the page does not swap
-to its skeleton: that would unmount the quick-add field and drop the keyboard
-on the first item of an empty week. A failed refresh of the items does not turn
-a saved item into an error.
+The hook takes the household and week in each call's variables, not as
+arguments and not as `planId`. What `onSuccess` does depends on whether the
+page already held the week's plan:
+
+- **It had one.** Its items query is mounted. Cancel any fetch in flight (an
+  initial load has no data yet, so an invalidate alone would join it, and any
+  fetch that began before the insert answers without the new item), then
+  invalidate the items: one refetch. Skip both while `pendingMutations` is not
+  empty, like the toggles' own refresh. The plan is not refetched.
+- **It had none.** Fetch the returned plan's items first (again cancelling
+  anything in flight), then invalidate the plan. In that order the plan reaches
+  the page with its items already cached, so the page does not swap to its
+  skeleton: that would unmount the quick-add field and drop the keyboard on the
+  first item of an empty week. **If that fetch fails**, the simplest fix that
+  keeps the page up is to cache an empty list and mark it stale: the page shows
+  an empty list for a moment and its own query fills it in. Considered and
+  rejected: caching a guessed item (it would need an id we do not have, and a
+  tap on it would fail), and reworking `ShoppingPage` to keep the page mounted
+  while its items load (a bigger change for a failure path).
+
+A failed refresh never turns a saved item into an error.
 
 The error path needs no new reporting code: a thrown RPC error rejects the
 mutation, the form's `onError` shows the toast, and the app's mutation cache
@@ -152,6 +187,14 @@ hook's test uses the real one: if it stopped reporting, the test fails.
 
 ## Open questions
 
-- None. **Assumption recorded:** a store that is not the household's is refused
+- **Which dates may be a week start?** (Owner to decide; raised on #79.)
+  `quick_add_item` accepts any date as `p_week_start`, and the Shop route only
+  checks that its URL segment is a date, so `/plan/<a Tuesday>/shop` can create
+  a plan on a date that is not a week start. Guarding it in the RPC means
+  editing `0033`, which may already be applied for preview testing, and #72
+  (migration `0030`) is changing how the week start is defined. Options: guard
+  on the client now, a follow-up migration, or leave it to #72. Not changed
+  here.
+- **Assumption recorded:** a store that is not the household's is refused
   in the RPC, which the old direct insert did not check. It cannot happen from
   the UI, and costs one `exists`.

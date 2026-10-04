@@ -383,13 +383,13 @@ function QuickAdd({
   week: string;
 }) {
   const [text, setText] = useState('');
-  const add = useQuickAddItem(householdId, week);
+  const add = useQuickAddItem();
   const submit = (e: React.FormEvent) => {
     e.preventDefault();
     const name = text.trim();
     if (!name) return;
     add.mutate(
-      { storeId: store.id, name },
+      { householdId, week, storeId: store.id, name },
       { onError: () => toast.error('Could not add that item. Try again.') },
     );
     setText('');

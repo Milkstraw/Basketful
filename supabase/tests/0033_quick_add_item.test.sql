@@ -160,15 +160,19 @@ select throws_ok(
 );
 
 -- Nothing was written by any of the refused calls. Read as the migration role,
--- which RLS does not filter.
+-- which RLS does not filter, so every count is scoped to the fixture household:
+-- the local database is shared and never reset, and another household may have
+-- a real plan on one of these weeks.
 reset role;
 select is(
-  (select count(*)::int from public.plan_items where name in ('intruder', 'sneaky')),
+  (select count(*)::int from public.plan_items i join public.plans p on p.id = i.plan_id
+   where p.household_id = '10000000-0000-0000-0000-000000000000' and i.name in ('intruder', 'sneaky')),
   0,
   'a refused call writes no item'
 );
 select is(
-  (select count(*)::int from public.plans where week_start in ('2026-11-01', '2026-12-06')),
+  (select count(*)::int from public.plans
+   where household_id = '10000000-0000-0000-0000-000000000000' and week_start in ('2026-11-01', '2026-12-06')),
   0,
   'and leaves no plan behind'
 );
