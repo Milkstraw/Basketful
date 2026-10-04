@@ -43,10 +43,16 @@ Cases, Output / Deliverables, Implementation notes, Open questions.
 
 Two things collide when specs are picked up in parallel rather than in order:
 
-- **Migration numbers.** Specs say "next free number". Claim yours in the
-  spec's header table the moment you start (`Migration: 0024`), so the next
-  person reads it rather than guessing the same number. A collision is only
-  found at `supabase db reset`, by which point both branches have tests written
+- **Migration numbers.** Specs say "next free number". Claim yours the moment
+  you start, in two places: a row in
+  [`supabase/migrations/CLAIMS.md`](../../supabase/migrations/CLAIMS.md) (status
+  `claimed`) and the spec's header table (`Migration: 0024`). Both go in the
+  branch's first commit, so the next person reads the table rather than
+  guessing the same number. When the migration file lands, flip the row to
+  `merged` in the same commit. `npm test` fails on a file with no row, a number
+  with two rows, or a row that disagrees with the directory
+  (`src/lib/migrations/claims.test.ts`). Without it, a collision is only found
+  at `supabase db reset`, by which point both branches have tests written
   against it.
 - **`src/types/database.ts` is generated.** Three specs regenerate it. Never
   resolve a merge conflict in it by hand — take either side, then re-run
