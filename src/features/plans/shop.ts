@@ -1,6 +1,6 @@
 // Shopping mode view logic (spec 4.8). Pure: the plan's items and a store's
 // aisle order in, what a store tab shows out.
-import { formatQuantity, isMeasured, systemOf, type UnitSystem } from '@/lib/units';
+import { formatLiquid, formatQuantity, isMeasured, systemOf, type UnitSystem } from '@/lib/units';
 
 export interface ItemSource {
   recipe_id: string;
@@ -25,6 +25,8 @@ export interface ShopItem {
   is_skipped: boolean;
   is_manual: boolean;
   is_staple: boolean;
+  /** A liquid: its total reads in fl oz or ml, never cups (#76). */
+  is_liquid: boolean;
   is_optional: boolean;
   sources: ItemSource[];
   position: number;
@@ -161,9 +163,11 @@ export function sourceQuantity(
  * hand-edited amounts have no measured total and show as stored.
  */
 export function itemQuantity(
-  item: Pick<ShopItem, 'quantity' | 'unit' | 'quantity_display'>,
+  item: Pick<ShopItem, 'quantity' | 'unit' | 'quantity_display' | 'is_liquid'>,
   system: UnitSystem,
 ): string | null {
   if (item.quantity === null || !isMeasured(item.unit)) return item.quantity_display;
+  // A liquid stays in fl oz (US) or ml / l (metric) whatever it was stored in (#76).
+  if (item.is_liquid) return formatLiquid(item.quantity, item.unit, system);
   return formatQuantity(item.quantity, item.unit, system);
 }

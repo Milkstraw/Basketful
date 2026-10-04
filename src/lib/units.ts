@@ -106,6 +106,18 @@ function formatDecimal(quantity: number, unit: string): string {
   return String(Number(quantity.toFixed(places)));
 }
 
+/**
+ * A liquid's amount on the list (#76): fluid ounces for a US viewer, millilitres
+ * or litres for a metric one, never rolled up to cups or quarts. Store labels
+ * give fl oz. A total that is not a volume (a weight, a count) reads as it
+ * always did.
+ */
+export function formatLiquid(total: number, unit: string | null, system: UnitSystem): string {
+  if (!sameKind(unit, 'fl oz')) return formatQuantity(total, unit, system);
+  if (system === 'metric') return formatQuantity(total, unit, 'metric');
+  return `${formatNumber(convert(total, unit, 'fl oz')!)} fl oz`;
+}
+
 const PLURAL: Record<string, string> = {
   cup: 'cups',
   pint: 'pints',

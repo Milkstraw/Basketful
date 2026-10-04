@@ -162,6 +162,7 @@ export function CatalogSection() {
                     <span className="flex max-w-full min-w-0 items-center gap-2">
                       <span className="truncate text-meta text-muted">{item.category}</span>
                       {item.is_staple && <Badge variant="pantry">staple</Badge>}
+                      {item.is_liquid && <Badge variant="pantry">liquid</Badge>}
                     </span>
                   </button>
                   <Button

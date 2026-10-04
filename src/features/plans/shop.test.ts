@@ -26,6 +26,7 @@ const item = (over: Partial<ShopItem>): ShopItem => ({
   is_skipped: false,
   is_manual: false,
   is_staple: false,
+  is_liquid: false,
   is_optional: false,
   sources: [],
   position: n,
@@ -119,21 +120,71 @@ describe('sourceQuantity', () => {
 });
 
 describe('itemQuantity', () => {
-  const milk = { quantity: 3, unit: 'cup', quantity_display: '3 cups' };
+  const milk = { quantity: 3, unit: 'cup', quantity_display: '3 cups', is_liquid: false };
 
   test('a stored total converts at display time to the viewer units (spec 10)', () => {
     expect(itemQuantity(milk, 'us')).toBe('3 cups');
     expect(itemQuantity(milk, 'metric')).toBe('710 ml');
-    expect(itemQuantity({ quantity: 500, unit: 'g', quantity_display: '500 g' }, 'us')).toBe(
-      '1.1 lb',
-    );
+    expect(
+      itemQuantity({ quantity: 500, unit: 'g', quantity_display: '500 g', is_liquid: false }, 'us'),
+    ).toBe('1.1 lb');
   });
 
   test('countable, mixed, and hand-edited amounts show as stored', () => {
-    expect(itemQuantity({ quantity: 2, unit: null, quantity_display: '2' }, 'metric')).toBe('2');
-    const mixed = { quantity: null, unit: null, quantity_display: '1 cup + 200 g' };
+    expect(
+      itemQuantity({ quantity: 2, unit: null, quantity_display: '2', is_liquid: false }, 'metric'),
+    ).toBe('2');
+    const mixed = {
+      quantity: null,
+      unit: null,
+      quantity_display: '1 cup + 200 g',
+      is_liquid: false,
+    };
     expect(itemQuantity(mixed, 'metric')).toBe('1 cup + 200 g');
-    expect(itemQuantity({ quantity: null, unit: null, quantity_display: null }, 'us')).toBeNull();
+    expect(
+      itemQuantity({ quantity: null, unit: null, quantity_display: null, is_liquid: false }, 'us'),
+    ).toBeNull();
+  });
+
+  // #76: a liquid reads in fl oz, or ml / l, whatever unit its total was stored in.
+  describe('a liquid', () => {
+    const water = (quantity: number, unit: string) => ({
+      quantity,
+      unit,
+      quantity_display: 'as stored',
+      is_liquid: true,
+    });
+
+    test('is in fl oz for a US viewer, never cups or quarts', () => {
+      expect(itemQuantity(water(16, 'fl oz'), 'us')).toBe('16 fl oz');
+      expect(itemQuantity(water(2, 'cup'), 'us')).toBe('16 fl oz');
+      expect(itemQuantity(water(6, 'cup'), 'us')).toBe('48 fl oz');
+      expect(itemQuantity(water(1, 'gallon'), 'us')).toBe('128 fl oz');
+      expect(itemQuantity(water(3, 'tsp'), 'us')).toBe('½ fl oz');
+    });
+
+    test('is in ml, then l, for a metric viewer', () => {
+      expect(itemQuantity(water(16, 'fl oz'), 'metric')).toBe('473 ml');
+      expect(itemQuantity(water(2, 'cup'), 'metric')).toBe('473 ml');
+      expect(itemQuantity(water(1, 'gallon'), 'metric')).toBe('3.79 l');
+      expect(itemQuantity(water(250, 'ml'), 'metric')).toBe('250 ml');
+    });
+
+    test('stored in ml reads in fl oz for a US viewer', () => {
+      expect(itemQuantity(water(473.2, 'ml'), 'us')).toBe('16 fl oz');
+    });
+
+    test('a weight or a count on a liquid shows as it always did', () => {
+      expect(itemQuantity(water(500, 'g'), 'us')).toBe('1.1 lb');
+      expect(itemQuantity({ ...water(2, 'cup'), quantity: null, unit: null }, 'us')).toBe(
+        'as stored',
+      );
+    });
+
+    test('a solid in cups is still rolled up', () => {
+      expect(itemQuantity({ ...water(2, 'cup'), is_liquid: false }, 'us')).toBe('2 cups');
+      expect(itemQuantity({ ...water(4, 'cup'), is_liquid: false }, 'us')).toBe('1 quart');
+    });
   });
 
   test('source lines convert too', () => {

@@ -36,6 +36,7 @@ export function CatalogItemSheet({
   const [aliases, setAliases] = useState<string | null>(null);
   const [category, setCategory] = useState<string | null>(null);
   const [isStaple, setIsStaple] = useState<boolean | null>(null);
+  const [isLiquid, setIsLiquid] = useState<boolean | null>(null);
   const [storeId, setStoreId] = useState<string | null>(null);
   const [purchaseUnit, setPurchaseUnit] = useState<string | null>(null);
   const [purchaseSize, setPurchaseSize] = useState<string | null>(null);
@@ -45,6 +46,7 @@ export function CatalogItemSheet({
   const aliasesValue = aliases ?? item.aliases.join(', ');
   const categoryValue = category ?? item.category;
   const isStapleValue = isStaple ?? item.is_staple;
+  const isLiquidValue = isLiquid ?? item.is_liquid;
   const storeIdValue = storeId ?? item.store_id ?? '';
   const purchaseUnitValue = purchaseUnit ?? item.purchase_unit ?? '';
   const purchaseSizeValue = purchaseSize ?? item.purchase_size?.toString() ?? '';
@@ -57,6 +59,7 @@ export function CatalogItemSheet({
         .filter(Boolean),
       category: categoryValue,
       is_staple: isStapleValue,
+      is_liquid: isLiquidValue,
       store_id: storeIdValue || null,
       purchase_unit: purchaseUnitValue.trim() || null,
       purchase_size: purchaseSizeValue.trim() ? Number(purchaseSizeValue) : null,
@@ -148,6 +151,14 @@ export function CatalogItemSheet({
             onCheckedChange={(checked) => setIsStaple(checked === true)}
           />
           <span className="text-row text-ink">Staple — always keep on the list</span>
+        </label>
+
+        <label className="flex min-h-12 items-center gap-3">
+          <Checkbox
+            checked={isLiquidValue}
+            onCheckedChange={(checked) => setIsLiquid(checked === true)}
+          />
+          <span className="text-row text-ink">Liquid — a bare oz means fluid ounces</span>
         </label>
 
         <SheetFooter>
