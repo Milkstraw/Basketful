@@ -187,14 +187,13 @@ hook's test uses the real one: if it stopped reporting, the test fails.
 
 ## Open questions
 
-- **Which dates may be a week start?** (Owner to decide; raised on #79.)
-  `quick_add_item` accepts any date as `p_week_start`, and the Shop route only
-  checks that its URL segment is a date, so `/plan/<a Tuesday>/shop` can create
-  a plan on a date that is not a week start. Guarding it in the RPC means
-  editing `0033`, which may already be applied for preview testing, and #72
-  (migration `0030`) is changing how the week start is defined. Options: guard
-  on the client now, a follow-up migration, or leave it to #72. Not changed
-  here.
+- **Which dates may be a week start?** Decided (owner, 2026-10-04): leave it to
+  #72. `quick_add_item` accepts any date as `p_week_start`, and the Shop route
+  only checks that its URL segment is a date, so `/plan/<a Tuesday>/shop` can
+  create a plan on a date that is not a week start. The Plan tab's route already
+  allowed the same through `ensure_plan`. #72 (migration `0030`) changes how the
+  week start is defined, so any guard belongs there, in the RPCs and the routes
+  together. Not changed here.
 - **Assumption recorded:** a store that is not the household's is refused
   in the RPC, which the old direct insert did not check. It cannot happen from
   the UI, and costs one `exists`.
