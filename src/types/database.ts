@@ -712,6 +712,24 @@ export type Database = {
           },
         ];
       };
+      schema_info: {
+        Row: {
+          id: boolean;
+          schema_version: number;
+          updated_at: string;
+        };
+        Insert: {
+          id?: boolean;
+          schema_version: number;
+          updated_at?: string;
+        };
+        Update: {
+          id?: boolean;
+          schema_version?: number;
+          updated_at?: string;
+        };
+        Relationships: [];
+      };
       stores: {
         Row: {
           aisle_order: string[];
@@ -959,6 +977,7 @@ export type Database = {
       recipe_is_global: { Args: { recipe_id: string }; Returns: boolean };
       recipe_search_text: { Args: { p_recipe_id: string }; Returns: unknown };
       recipe_visible: { Args: { recipe_id: string }; Returns: boolean };
+      record_schema_version: { Args: { p_version: number }; Returns: undefined };
       save_recipe_version: {
         Args: {
           p_expected_updated_at?: string;
