@@ -7,7 +7,7 @@
 | **Migration**  | `0032` (claimed in `supabase/migrations/CLAIMS.md`, which is in PR #105, not yet on `main`) |
 | **Depends on** | nothing                                                                                |
 | **Blocks**     | every later migration: each one is the first to be checked by this                     |
-| **Status**     | In progress                                                                            |
+| **Status**     | Built                                                                                  |
 
 ## Context
 
@@ -36,6 +36,9 @@
   - `src/vite-env.d.ts` — declares it.
   - `src/app/useSchemaStatus.ts` (+ test) — **new.** One query on start.
   - `src/app/SchemaBanner.tsx` (+ test) — **new.** The banner.
+  - `src/app/schemaDismissed.ts` — **new.** Whether the banner was dismissed.
+  - `e2e/schema-banner.spec.ts` — **new.** Current database: no banner; no
+    `schema_info`: banner, then Dismiss.
   - `src/app/AppShell.tsx` — renders the banner beside the other two.
   - `CLAUDE.md`, `docs/specs/README.md`, `.claude/commands/work-issue.md` — one
     line each: end every migration with the recording call.
@@ -65,21 +68,21 @@
 
 ## Acceptance Criteria
 
-- [ ] Given every migration up to N is applied, when the app starts, then no
+- [x] Given every migration up to N is applied, when the app starts, then no
       banner shows and nothing is reported.
-- [ ] Given the build expects N and the database reports N−1, when the app
+- [x] Given the build expects N and the database reports N−1, when the app
       starts, then the banner shows once per session and one `reportError`
       names both numbers.
-- [ ] Given the database reports a number higher than the build's, then nothing
+- [x] Given the database reports a number higher than the build's, then nothing
       shows.
-- [ ] Given `schema_info` is missing or unreadable (the migration adding it is
+- [x] Given `schema_info` is missing or unreadable (the migration adding it is
       not applied yet), then the app treats the database as behind and shows
       the banner, without crashing.
-- [ ] Given a new migration file that does not record its number, then
+- [x] Given a new migration file that does not record its number, then
       `npm test` fails and names the file.
-- [ ] A pgTAP test covers the table's RLS: `authenticated` can read, nobody but
+- [x] A pgTAP test covers the table's RLS: `authenticated` can read, nobody but
       migrations can write.
-- [ ] The owner's check is answered on the issue before the PR opens.
+- [x] The owner's check is answered on the issue before the PR opens.
 
 ## Edge Cases
 
@@ -94,11 +97,17 @@
   nothing, so the check runs after sign-in (inside `AuthGate`). Nobody can call
   `record_schema_version` from a client: execute is revoked from
   `public`, `anon` and `authenticated`.
-- **offline / the server unreachable:** a request that never got an answer says
-  nothing about the database. No banner, no report; the offline banner covers
-  it. The check runs again when the connection returns.
-- **paused project:** a "project is paused" answer is rethrown so
-  `DatabaseGate` shows its own screen, not this banner.
+- **offline, or any failure that is not about the migrations:** a request that
+  never got an answer, a schema cache still loading (`PGRST002`), an expired
+  session (`PGRST301`), a timeout (`57014`), too many connections (`53300`) or
+  a paused project (`540`) say nothing about the migrations. No banner, no
+  report; the check runs again when the app is next in view. Only a missing
+  table (`PGRST205`, `42P01`), no permission (`42501`) or no row means behind.
+  A paused project is `DatabaseGate`'s to explain, from the queries that fail
+  around this one.
+- **the owner applies the migration while the app is open:** "behind" is asked
+  again on focus and reconnect, so the banner clears when they come back,
+  without a reload. The report is not repeated for the same gap.
 - **a preview build on an older branch:** the database is ahead, so nothing.
 - **a preview of this very PR:** production lacks `0032` until the owner
   applies it, so the preview shows the banner. That is the feature working.
@@ -121,6 +130,7 @@
   - `schemaVersion.migrations.test.ts`: every real migration records.
   - `useSchemaStatus.test.tsx` and `SchemaBanner.test.tsx`: the first four criteria, with a mocked
     client.
+  - `e2e/schema-banner.spec.ts` (iPhone 13) against the local stack.
   - **Named manual check:** on the deploy preview, before `0032` is applied the
     banner shows; after it is applied and the app reloaded, it does not.
 - **Rollback notes:** drop the banner and the hook and the check goes quiet.
@@ -129,19 +139,19 @@
 
 ### pgTAP criteria (`supabase/tests/0032_schema_info.test.sql`)
 
-- [ ] Given the migrations are applied, then `schema_info` has exactly one row
+- [x] Given the migrations are applied, then `schema_info` has exactly one row
       and its version is at least 32.
-- [ ] Given a second row is inserted as the migration role, then it fails (one
+- [x] Given a second row is inserted as the migration role, then it fails (one
       row only).
-- [ ] Given `authenticated`, then it can read the row.
-- [ ] Given `authenticated`, then insert, update and delete each fail with
+- [x] Given `authenticated`, then it can read the row.
+- [x] Given `authenticated`, then insert, update and delete each fail with
       `42501`, and the row is unchanged.
-- [ ] Given `anon`, then reading fails with `42501`.
-- [ ] Given `authenticated` calls `record_schema_version`, then it fails with
+- [x] Given `anon`, then reading fails with `42501`.
+- [x] Given `authenticated` calls `record_schema_version`, then it fails with
       `42501`.
-- [ ] Given the migration role records a lower number, then the version does not
+- [x] Given the migration role records a lower number, then the version does not
       drop; a higher number raises it.
-- [ ] Given the table, then RLS is on and there is no non-`select` policy.
+- [x] Given the table, then RLS is on and there is no non-`select` policy.
 
 ## Implementation notes
 
@@ -171,11 +181,18 @@ legacy files need no recording: the database is "at 32" the moment `0032` is
 applied.
 
 **Reading it.** `supabase.from('schema_info').select('schema_version').maybeSingle()`
-once per session (`staleTime: Infinity`, refetched only after an unreadable
-answer). A PostgREST error that carries a `code` (`PGRST205` table missing,
-`42P01`, `42501`) means the server answered and the table is not usable:
-behind. An error with no `code` is a transport failure: unknown, nothing shown.
-A paused project's error is rethrown.
+after sign-in. A current answer is kept for the session (`staleTime: Infinity`);
+"behind" and "unknown" are stale at once, so focus and reconnect ask again.
+The codes in the edge case above decide behind or unknown; anything not on that
+list is unknown, because calling a transient error "behind" would send the
+owner to apply a migration that is already there. One `reportError` per
+distinct gap per page load, kept in module state (`resetSchemaReports` for
+tests).
+
+**Which file names count.** The Supabase CLI applies any `digits_name.sql`. A
+`.sql` file in `supabase/migrations/` that is not `NNNN_name.sql` (four digits,
+lowercase words and underscores) fails the recording test by name, so one
+cannot escape both the rule and the build's number.
 
 **Where it renders.** In `AppShell`, below the update banner, in the same style
 (`bg-sand`, `text-[13px]`, `role="status"`). Dismissal lasts until reload; it is

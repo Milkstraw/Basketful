@@ -56,9 +56,39 @@ export function latestMigrationNumber(files: readonly string[]): number {
   return files.reduce((max, f) => Math.max(max, migrationNumber(f) ?? 0), 0);
 }
 
-/** SQL without its comments. Good enough for reading the last statement. */
+/**
+ * SQL without its comments, leaving quoted text alone: a `--` inside a string
+ * or a dollar-quoted body is not a comment.
+ */
 function withoutComments(sql: string): string {
-  return sql.replace(/\/\*[\s\S]*?\*\//g, '').replace(/--[^\n]*/g, '');
+  const dollarTag = /\$[A-Za-z_]*\$/y;
+  let out = '';
+  let i = 0;
+  while (i < sql.length) {
+    let end = i + 1; // by default, copy one character
+    let keep = true;
+    dollarTag.lastIndex = i;
+    const tag = dollarTag.exec(sql)?.[0];
+    if (sql.startsWith('--', i)) {
+      const eol = sql.indexOf('\n', i);
+      end = eol === -1 ? sql.length : eol;
+      keep = false;
+    } else if (sql.startsWith('/*', i)) {
+      const close = sql.indexOf('*/', i + 2);
+      end = close === -1 ? sql.length : close + 2;
+      keep = false;
+    } else if (tag) {
+      const close = sql.indexOf(tag, i + tag.length);
+      end = close === -1 ? sql.length : close + tag.length;
+    } else if (sql[i] === "'") {
+      let j = i + 1;
+      while (j < sql.length && (sql[j] !== "'" || sql[j + 1] === "'")) j += sql[j] === "'" ? 2 : 1;
+      end = Math.min(j + 1, sql.length);
+    }
+    if (keep) out += sql.slice(i, end);
+    i = end;
+  }
+  return out;
 }
 
 /** The number in the file's last statement, if that statement is the recording call. */
@@ -71,9 +101,15 @@ export function recordedNumber(sql: string): number | null {
 
 /** Why a migration file breaks the recording rule; empty when it keeps it. */
 export function recordingProblems(file: string, sql: string): string[] {
-  if (LEGACY_MIGRATIONS.includes(file)) return [];
+  if (!file.endsWith('.sql') || LEGACY_MIGRATIONS.includes(file)) return [];
   const number = migrationNumber(file);
-  if (number === null) return [];
+  if (number === null) {
+    // The Supabase CLI applies any digits_name.sql, so a name this check cannot
+    // number would escape both the rule and the build's number.
+    return [
+      `${file} is not named NNNN_name.sql (four digits, then lowercase words and underscores)`,
+    ];
+  }
   if (number < RECORDER_MIGRATION) {
     return [
       `${file} is numbered below ${RECORDER_MIGRATION}, before record_schema_version exists, ` +

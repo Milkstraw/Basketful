@@ -1,8 +1,8 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { cleanup, render, renderHook, waitFor } from '@testing-library/react';
+import { cleanup, renderHook, waitFor } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
-import { useSchemaStatus } from './useSchemaStatus';
+import { resetSchemaReports, useSchemaStatus } from './useSchemaStatus';
 
 const state = vi.hoisted(() => ({
   answer: { data: null, error: null } as {
@@ -28,6 +28,7 @@ const wrapper = ({ children }: { children: ReactNode }) => (
 
 beforeEach(() => {
   client = new QueryClient();
+  resetSchemaReports();
   state.maybeSingle.mockImplementation(() => Promise.resolve(state.answer));
 });
 afterEach(() => {
@@ -58,13 +59,24 @@ test('a database one behind: behind, with one report naming both numbers', async
   expect(context).toEqual({ scope: 'schema-version', expected: 33, database: 32 });
 });
 
-test('the report happens once per session, however often the shell remounts', async () => {
+test('the report happens once per session, however often it is asked again', async () => {
   state.answer = database(32);
   expect(await status()).toBe('behind');
   cleanup();
   const { result } = renderHook(() => useSchemaStatus(33), { wrapper });
-  expect(result.current).toBe('behind');
-  expect(state.maybeSingle).toHaveBeenCalledOnce();
+  await waitFor(() => expect(state.maybeSingle).toHaveBeenCalledTimes(2));
+  await waitFor(() => expect(result.current).toBe('behind'));
+  expect(state.reportError).toHaveBeenCalledOnce();
+});
+
+test('once the owner applies the migration, asking again clears it', async () => {
+  state.answer = database(32);
+  expect(await status()).toBe('behind');
+  cleanup();
+
+  state.answer = database(33);
+  const { result } = renderHook(() => useSchemaStatus(33), { wrapper });
+  await waitFor(() => expect(result.current).toBe('ok'));
   expect(state.reportError).toHaveBeenCalledOnce();
 });
 
@@ -103,7 +115,7 @@ test('a request that got no answer is unknown: no banner, no report, asked again
   expect(state.maybeSingle).toHaveBeenCalledTimes(2);
 });
 
-test('an answer is not asked for again in the same session', async () => {
+test('a current database is not asked again in the same session', async () => {
   state.answer = database(33);
   expect(await status()).toBe('ok');
   const { result } = renderHook(() => useSchemaStatus(33), { wrapper });
@@ -117,14 +129,17 @@ test('a thrown request is unknown too', async () => {
   expect(state.reportError).not.toHaveBeenCalled();
 });
 
-test('a paused project is left to DatabaseGate: no banner, no report from here', async () => {
-  state.answer = failure('540', 'project is paused');
+// A restart, an expired session, a timeout, a paused project: the server
+// answered, but not about the migrations. Calling any of them "behind" would
+// send the owner to apply a migration that is already there.
+test.each([
+  ['the schema cache is still loading', 'PGRST002'],
+  ['the session has expired', 'PGRST301'],
+  ['the statement timed out', '57014'],
+  ['there are too many connections', '53300'],
+  ['the project is paused', '540'],
+])('%s: unknown, not behind', async (_, code) => {
+  state.answer = failure(code, 'something else');
   expect(await status()).toBe('unknown');
   expect(state.reportError).not.toHaveBeenCalled();
-});
-
-test('renders nothing itself', () => {
-  state.answer = database(33);
-  const { container } = render(<div />, { wrapper });
-  expect(container.textContent).toBe('');
 });

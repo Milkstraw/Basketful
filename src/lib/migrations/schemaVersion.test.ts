@@ -54,6 +54,22 @@ SELECT  public.record_schema_version( 33 ) ;
     ).toBeNull();
   });
 
+  test('a -- or /* inside a string or a dollar-quoted body is not a comment', () => {
+    expect(
+      recordedNumber("insert into t values ('a--b'); select public.record_schema_version(33);"),
+    ).toBe(33);
+    expect(
+      recordedNumber(
+        "insert into t values ('it''s /* odd'); select public.record_schema_version(33);",
+      ),
+    ).toBe(33);
+    expect(
+      recordedNumber(
+        "create function f() returns text language sql as $f$ select '--'; $f$;\nselect public.record_schema_version(33);",
+      ),
+    ).toBe(33);
+  });
+
   test('a function body that ends the file is not the call', () => {
     expect(
       recordedNumber('create function f() returns void language sql as $$ select 1; $$;'),
@@ -87,6 +103,15 @@ describe('recordingProblems', () => {
     );
     expect(problem).toContain('0030_late.sql is numbered below 32');
     expect(problem).toContain('Renumber');
+  });
+
+  test('a file the CLI would apply but this cannot number is named', () => {
+    for (const file of ['0033_add-thing.sql', '033_thing.sql', '0033_Thing.sql']) {
+      expect(recordingProblems(file, ok)).toEqual([
+        `${file} is not named NNNN_name.sql (four digits, then lowercase words and underscores)`,
+      ]);
+    }
+    expect(recordingProblems('CLAIMS.md', '')).toEqual([]);
   });
 
   test('the legacy migrations are exempt, and nothing newer is', () => {
