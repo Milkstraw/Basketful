@@ -936,6 +936,7 @@ export type Database = {
         Returns: undefined;
       };
       admin_system_state: { Args: never; Returns: Json };
+      catalog_plain_name: { Args: { p_name: string }; Returns: string };
       copy_last_week: {
         Args: { p_household_id: string; p_week_start: string };
         Returns: string;
@@ -960,6 +961,7 @@ export type Database = {
       };
       is_household_member: { Args: { household_id: string }; Returns: boolean };
       is_platform_admin: { Args: never; Returns: boolean };
+      merge_size_variant_catalog_entries: { Args: never; Returns: number };
       move_plan_recipe: {
         Args: {
           p_day: number;
