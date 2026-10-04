@@ -143,6 +143,7 @@ export type Database = {
           created_at: string;
           household_id: string;
           id: string;
+          is_liquid: boolean;
           is_staple: boolean;
           purchase_size: number | null;
           purchase_unit: string | null;
@@ -156,6 +157,7 @@ export type Database = {
           created_at?: string;
           household_id: string;
           id?: string;
+          is_liquid?: boolean;
           is_staple?: boolean;
           purchase_size?: number | null;
           purchase_unit?: string | null;
@@ -169,6 +171,7 @@ export type Database = {
           created_at?: string;
           household_id?: string;
           id?: string;
+          is_liquid?: boolean;
           is_staple?: boolean;
           purchase_size?: number | null;
           purchase_unit?: string | null;
@@ -233,6 +236,7 @@ export type Database = {
           created_at: string;
           id: string;
           is_checked: boolean;
+          is_liquid: boolean;
           is_manual: boolean;
           is_optional: boolean;
           is_skipped: boolean;
@@ -253,6 +257,7 @@ export type Database = {
           created_at?: string;
           id?: string;
           is_checked?: boolean;
+          is_liquid?: boolean;
           is_manual?: boolean;
           is_optional?: boolean;
           is_skipped?: boolean;
@@ -273,6 +278,7 @@ export type Database = {
           created_at?: string;
           id?: string;
           is_checked?: boolean;
+          is_liquid?: boolean;
           is_manual?: boolean;
           is_optional?: boolean;
           is_skipped?: boolean;
@@ -959,6 +965,7 @@ export type Database = {
         Args: { p_data: Json; p_household_id: string };
         Returns: Json;
       };
+      is_common_liquid: { Args: { p_name: string }; Returns: boolean };
       is_household_member: { Args: { household_id: string }; Returns: boolean };
       is_platform_admin: { Args: never; Returns: boolean };
       merge_size_variant_catalog_entries: { Args: never; Returns: number };
