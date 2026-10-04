@@ -206,7 +206,23 @@ test('quick-add pins the new item to the current store', () => {
   });
   fireEvent.submit(screen.getByLabelText('Add something to Winco').closest('form')!);
   expect(mutations.quickAdd).toHaveBeenCalledWith(
-    { storeId: 'winco', name: 'Paper towels' },
+    { householdId: 'h1', week: '2026-09-13', storeId: 'winco', name: 'Paper towels' },
+    expect.anything(),
+  );
+});
+
+// #79: a week nobody has touched has no plan row, so there is no plan id to
+// hand the quick-add. It gets the household and the week instead, and the RPC
+// makes the plan.
+test('quick-add works on a week with no plan yet', () => {
+  state.plan = null;
+  state.items = [];
+  renderAt('/plan/2026-10-04/shop?store=winco');
+  expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('0 things to buy');
+  fireEvent.change(screen.getByLabelText('Add something to Winco'), { target: { value: 'milk' } });
+  fireEvent.submit(screen.getByLabelText('Add something to Winco').closest('form')!);
+  expect(mutations.quickAdd).toHaveBeenCalledWith(
+    { householdId: 'h1', week: '2026-10-04', storeId: 'winco', name: 'milk' },
     expect.anything(),
   );
 });

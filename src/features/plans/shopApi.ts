@@ -9,6 +9,7 @@ import { supabase } from '@/lib/supabase';
 import { randomId } from '@/lib/id';
 import { reportError } from '@/lib/report';
 import type { Json } from '@/types/database';
+import { planKey } from './api';
 import type { ShopItem } from './shop';
 
 /**
@@ -50,6 +51,19 @@ export const itemsKey = (planId: string | undefined) => ['plans', 'items', planI
  */
 const SYNC_DOWN_POLL_MS = 20_000;
 
+async function fetchPlanItems(planId: string): Promise<ShopItem[]> {
+  const { data, error } = await supabase
+    .from('plan_items')
+    .select(
+      `id, store_id, name, quantity, unit, quantity_display, purchase_display, category,
+       is_checked, is_skipped, is_manual, is_staple, is_optional, sources, position`,
+    )
+    .eq('plan_id', planId)
+    .order('position');
+  if (error) throw error;
+  return data as unknown as ShopItem[];
+}
+
 /**
  * The items of the plan. `syncDown` comes from usePlanItemsRealtime: while the
  * channel is down this polls, so a list that cannot hear the other phone is
@@ -62,18 +76,7 @@ export function usePlanItems(planId: string | undefined, syncDown = false) {
     queryKey: itemsKey(planId),
     enabled: !!planId,
     refetchInterval: () => (syncDown && pendingMutations.size === 0 ? SYNC_DOWN_POLL_MS : false),
-    queryFn: async (): Promise<ShopItem[]> => {
-      const { data, error } = await supabase
-        .from('plan_items')
-        .select(
-          `id, store_id, name, quantity, unit, quantity_display, purchase_display, category,
-           is_checked, is_skipped, is_manual, is_staple, is_optional, sources, position`,
-        )
-        .eq('plan_id', planId!)
-        .order('position');
-      if (error) throw error;
-      return data as unknown as ShopItem[];
-    },
+    queryFn: () => fetchPlanItems(planId!),
   });
 }
 
@@ -214,21 +217,82 @@ export function useToggleSkipped(planId: string | undefined) {
   return useToggleField(planId, 'is_skipped');
 }
 
-/** Quick-add (4.8): a manual item pinned to the tab's store, category "Other". */
-export function useQuickAddItem(planId: string | undefined) {
+/**
+ * Quick-add (4.8): a manual item pinned to the tab's store, category "Other".
+ * The household and week travel in the variables, not the hook's arguments: the
+ * field can stay mounted when the week changes, and a write in flight must
+ * refresh the week it was made for. A week nobody has touched has no plan row,
+ * and the RPC creates it with the item in one transaction (#79). It returns the
+ * plan id.
+ *
+ * What happens next depends on whether the page already had a plan:
+ *
+ * - It had one: its items query is mounted, so refresh it the way a toggle
+ *   does. A fetch already in flight may have started before the insert, so
+ *   cancel it first (an initial load would otherwise be joined, not
+ *   restarted), and hold the refresh back while a toggle is pending: the last
+ *   toggle to settle refetches, and a fetch now would put its checkmark back.
+ * - It had none: the items are fetched before the mutation settles and the
+ *   plan refreshed after, so the plan reaches the page with its items already
+ *   cached. Without that the page swaps to its skeleton, which unmounts the
+ *   quick-add field and drops the keyboard on the first item of an empty week.
+ *   If that fetch fails, an empty list is cached instead: the page then shows
+ *   an empty list and fills it on its own refetch, rather than the skeleton.
+ *
+ * A failure is thrown, not caught: the caller's toast shows, and the mutation
+ * cache (createQueryClient) reports it. The key says which mutation it was.
+ */
+export function useQuickAddItem() {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: async ({ storeId, name }: { storeId: string; name: string }) => {
-      const { error } = await supabase.from('plan_items').insert({
-        plan_id: planId!,
-        store_id: storeId,
-        name,
-        is_manual: true,
-        category: 'Other',
+    mutationKey: ['quick-add-item'],
+    mutationFn: async ({
+      householdId,
+      week,
+      storeId,
+      name,
+    }: {
+      householdId: string | undefined;
+      week: string;
+      storeId: string;
+      name: string;
+    }): Promise<string> => {
+      if (!householdId) throw new Error('Quick-add needs a household');
+      const { data, error } = await supabase.rpc('quick_add_item', {
+        p_household_id: householdId,
+        p_week_start: week,
+        p_store_id: storeId,
+        p_name: name,
       });
       if (error) throw error;
+      return data;
     },
-    onSettled: () => queryClient.invalidateQueries({ queryKey: itemsKey(planId) }),
+    onSuccess: async (planId, { householdId, week }) => {
+      const key = itemsKey(planId);
+      const planKeyForWeek = planKey(householdId, week);
+
+      if (queryClient.getQueryData(planKeyForWeek)) {
+        if (pendingMutations.size === 0) {
+          await queryClient.cancelQueries({ queryKey: key });
+          void queryClient.invalidateQueries({ queryKey: key });
+        }
+        return;
+      }
+
+      // The item is saved: a failed refresh must not turn that into an error.
+      try {
+        await queryClient.cancelQueries({ queryKey: key });
+        await queryClient.fetchQuery({
+          queryKey: key,
+          queryFn: () => fetchPlanItems(planId),
+          staleTime: 0,
+        });
+      } catch {
+        queryClient.setQueryData<ShopItem[]>(key, (old) => old ?? []);
+        void queryClient.invalidateQueries({ queryKey: key });
+      }
+      void queryClient.invalidateQueries({ queryKey: planKeyForWeek });
+    },
   });
 }
 
