@@ -18,6 +18,8 @@ export const RELEASE_NOTES: Release[] = [
       'The recipe form warns about ingredients no step mentions and names that look broken, and Settings lists Recipes to check.',
     ],
     fixed: [
+      'A recipe now opens, and goes on the plan, at the servings it makes instead of a default from Settings.',
+      'A recipe opened from the plan shows the servings planned, and changing them there updates the plan and the shopping list.',
       'Adding an item to the shopping list now works on a week with nothing planned yet.',
       'Imported amounts written as a sum, like ¼ cup + 2 tbsp, now come in as one amount.',
       'Tapping Plan or Shop while already on it no longer slides the screen away and back.',

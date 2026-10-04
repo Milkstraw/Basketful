@@ -65,7 +65,7 @@ vi.mock('./shopApi', async () => {
   };
 });
 vi.mock('@/features/recipes/detailApi', () => ({
-  usePlanDefaults: () => ({ data: { defaultServings: 4, weekStartDow: 0 }, isPending: false }),
+  usePlanDefaults: () => ({ data: { weekStartDow: 0 }, isPending: false }),
 }));
 vi.mock('@/features/auth/AuthProvider', () => ({
   useHousehold: () => ({ data: { household_id: 'h1', role: 'owner' }, isPending: false }),

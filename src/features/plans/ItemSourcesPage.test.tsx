@@ -29,7 +29,7 @@ vi.mock('./shopApi', () => ({
   }),
 }));
 vi.mock('@/features/recipes/detailApi', () => ({
-  usePlanDefaults: () => ({ data: { defaultServings: 4, weekStartDow: 0, unitSystem: 'us' } }),
+  usePlanDefaults: () => ({ data: { weekStartDow: 0, unitSystem: 'us' } }),
 }));
 vi.mock('@/features/auth/AuthProvider', () => ({
   useHousehold: () => ({ data: { household_id: 'h1', role: 'owner' }, isPending: false }),
