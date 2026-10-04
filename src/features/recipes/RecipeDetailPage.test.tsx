@@ -1,9 +1,11 @@
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { QueryClient, QueryClientProvider, useQuery } from '@tanstack/react-query';
 import { MemoryRouter, Route, Routes } from 'react-router';
-import { beforeEach, expect, test, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
+import type { PlanCard } from '@/features/plans/api';
 import type { IngredientRow } from './api';
 import type { RecipeDetail } from './detailApi';
+import { SAVE_DELAY_MS } from './plannedServings';
 import { RecipeDetailPage } from './RecipeDetailPage';
 
 const mutations = vi.hoisted(() => ({
@@ -14,11 +16,13 @@ const mutations = vi.hoisted(() => ({
   deleteVariant: vi.fn(),
   setTint: vi.fn(),
   addCurated: vi.fn(),
+  updatePlan: vi.fn(),
 }));
 const state = vi.hoisted(() => ({
   recipe: null as unknown,
   pref: null as string | null,
   ingredients: [] as unknown[],
+  card: null as PlanCard | null,
 }));
 
 vi.mock('./detailApi', () => ({
@@ -26,7 +30,7 @@ vi.mock('./detailApi', () => ({
   useRecipe: () => ({ data: state.recipe, isPending: false, isError: false }),
   useViewPref: () => ({ data: state.pref, isPending: false }),
   useIngredients: () => ({ data: state.ingredients, isPending: false }),
-  usePlanDefaults: () => ({ data: { defaultServings: 4, weekStartDow: 0 } }),
+  usePlanDefaults: () => ({ data: { weekStartDow: 0 } }),
   useSetViewPref: () => ({ mutate: mutations.setPref }),
   useSetArchived: () => ({ mutate: mutations.setArchived }),
   useRedetectTags: () => ({ mutate: mutations.redetect, isPending: false }),
@@ -38,6 +42,17 @@ vi.mock('./detailApi', () => ({
 vi.mock('./api', () => ({ useTagVocabulary: () => ({ data: [] }) }));
 vi.mock('@/features/plans/api', () => ({
   usePlan: () => ({ data: null, isPending: false }),
+  // A real query, seeded from state.card, so a test's setQueryData re-renders the page.
+  usePlanCard: (id: string | null) =>
+    useQuery({
+      queryKey: ['plans', 'card', id],
+      queryFn: () => null,
+      enabled: !!id,
+      staleTime: Infinity,
+      initialData: () => (id ? (state.card?.id === id ? state.card : null) : undefined),
+    }),
+  useUpdatePlanRecipe: () => ({ mutate: mutations.updatePlan }),
+  planCardKey: (id: string | null) => ['plans', 'card', id],
 }));
 vi.mock('./images', () => ({
   useSignedImageUrl: (path: string | null) => ({
@@ -83,6 +98,7 @@ const row = (over: Partial<IngredientRow>): IngredientRow => ({
 beforeEach(() => {
   Object.values(mutations).forEach((m) => m.mockReset());
   state.pref = null;
+  state.card = null;
   state.recipe = {
     id: 'r1',
     household_id: 'h1',
@@ -137,9 +153,11 @@ beforeEach(() => {
   ];
 });
 
-function renderPage(url = '/recipes/r1') {
+const servingsShown = () => screen.getByText(/^\d+$/, { selector: '[aria-live]' }).textContent;
+
+function renderPage(url = '/recipes/r1', client = new QueryClient()) {
   render(
-    <QueryClientProvider client={new QueryClient()}>
+    <QueryClientProvider client={client}>
       <MemoryRouter initialEntries={[url]}>
         <Routes>
           <Route path="/recipes/:id" element={<RecipeDetailPage />} />
@@ -181,44 +199,195 @@ test('a manual recipe has no source link', () => {
   expect(document.querySelector('a[target="_blank"]')).toBeNull();
 });
 
-test('servings default to the household default and scale the amounts', () => {
+// #77: a recipe opens at what it makes, not at a household default.
+test('servings start at the recipe yield, amounts as written, and the stepper scales them', () => {
+  (state.recipe as RecipeDetail).versions = [version({ servings: 8 })];
   renderPage();
-  // Recipe makes 2, household default 4: everything doubles.
-  expect(screen.getByText('Recipe makes 2')).toBeTruthy();
-  expect(screen.getByText('2 lb')).toBeTruthy();
-  expect(screen.getByText('1 cup')).toBeTruthy();
+  expect(servingsShown()).toBe('8');
+  expect(screen.queryByText('Recipe makes 8')).toBeNull();
+  expect(screen.getByText('1 lb')).toBeTruthy();
+  expect(screen.getByText('½ cup')).toBeTruthy();
 
-  // Two taps in the same tick both count.
+  // Two taps in the same tick both count: 6 of 8.
   const fewer = screen.getByRole('button', { name: 'Fewer servings' });
   act(() => {
     fewer.click();
     fewer.click();
   });
-  expect(screen.getByText('1 lb')).toBeTruthy();
-  expect(screen.getByText('½ cup')).toBeTruthy();
-  expect(screen.queryByText('Recipe makes 2')).toBeNull();
+  expect(servingsShown()).toBe('6');
+  expect(screen.getByText('¾ lb')).toBeTruthy();
+  expect(screen.getByText('Recipe makes 8')).toBeTruthy();
 });
 
 test('Add to this week picks a day in the sheet and sends the derived multiplier', () => {
+  (state.recipe as RecipeDetail).versions = [version({ servings: 8 })];
   vi.useFakeTimers({ now: new Date(2026, 8, 16, 12), toFake: ['Date'] });
   renderPage();
-  fireEvent.click(screen.getByRole('button', { name: 'More servings' })); // 5 of a recipe making 2
+  const fewer = screen.getByRole('button', { name: 'Fewer servings' });
+  for (let i = 0; i < 4; i++) fireEvent.click(fewer); // 4 of a recipe making 8
   fireEvent.click(screen.getByRole('button', { name: 'Add to this week' }));
+  expect(screen.getByText('Sep 13 – 19 · 4 servings')).toBeTruthy();
   fireEvent.click(screen.getByRole('button', { name: /^THU 17/ }));
   vi.useRealTimers();
   expect(mutations.addToWeek).toHaveBeenCalledWith(
-    { recipeId: 'r1', versionId: 'v-original', weekStart: '2026-09-13', multiplier: 2.5, day: 4 },
+    { recipeId: 'r1', versionId: 'v-original', weekStart: '2026-09-13', multiplier: 0.5, day: 4 },
+    expect.anything(),
+  );
+  // A page not opened from a plan card never writes to one.
+  expect(mutations.updatePlan).not.toHaveBeenCalled();
+});
+
+test('picker mode adds straight to the day the plan asked for, at the recipe yield', () => {
+  renderPage('/recipes/r1?week=2026-09-20&day=u');
+  fireEvent.click(screen.getByRole('button', { name: 'Add to Unscheduled' }));
+  expect(mutations.addToWeek).toHaveBeenCalledWith(
+    { recipeId: 'r1', versionId: 'v-original', weekStart: '2026-09-20', multiplier: 1, day: null },
     expect.anything(),
   );
 });
 
-test('picker mode adds straight to the day the plan asked for', () => {
-  renderPage('/recipes/r1?week=2026-09-20&day=u');
-  fireEvent.click(screen.getByRole('button', { name: 'Add to Unscheduled' }));
+test('an unknown yield has no stepper, shows the amounts as written, and is planned at 1x', () => {
+  (state.recipe as RecipeDetail).versions = [version({ servings: null })];
+  renderPage();
+  expect(screen.queryByRole('button', { name: 'More servings' })).toBeNull();
+  expect(screen.getByText('Yield unknown, amounts as written')).toBeTruthy();
+  expect(screen.getByText('1 lb')).toBeTruthy();
+  expect(screen.getByRole('link', { name: 'Cook mode' }).getAttribute('href')).toBe(
+    '/recipes/r1/cook?version=v-original',
+  );
+  fireEvent.click(screen.getByRole('button', { name: 'Add to this week' }));
+  expect(screen.queryByText(/servings$/)).toBeNull();
+  fireEvent.click(screen.getByRole('button', { name: 'Unscheduled' }));
   expect(mutations.addToWeek).toHaveBeenCalledWith(
-    { recipeId: 'r1', versionId: 'v-original', weekStart: '2026-09-20', multiplier: 2, day: null },
+    expect.objectContaining({ multiplier: 1 }),
     expect.anything(),
   );
+});
+
+describe('opened from a plan card (#77)', () => {
+  // Recipe makes 4, planned at 1.5x = 6 servings on Thu 8 Oct.
+  const thursday: PlanCard = {
+    id: 'pr-thu',
+    plan_id: 'p1',
+    recipe_id: 'r1',
+    servings_multiplier: 1.5,
+    day: 4,
+    plan: { week_start: '2026-10-04' },
+  };
+  const fromPlan = '/recipes/r1?version=v-original&planRecipe=pr-thu';
+
+  beforeEach(() => {
+    (state.recipe as RecipeDetail).versions = [version({ servings: 4 })];
+    state.card = { ...thursday };
+  });
+  afterEach(() => vi.useRealTimers());
+
+  test('shows the planned servings and day, and Cook mode carries them', () => {
+    renderPage(fromPlan);
+    expect(servingsShown()).toBe('6');
+    expect(screen.getByText('1 ½ lb')).toBeTruthy();
+    expect(screen.getByText('Planned for Thu 8 · changes update the plan')).toBeTruthy();
+    expect(screen.getByRole('link', { name: 'Cook mode' }).getAttribute('href')).toBe(
+      '/recipes/r1/cook?version=v-original&servings=6',
+    );
+  });
+
+  test('quick taps save that card once, after they settle', () => {
+    vi.useFakeTimers();
+    renderPage(fromPlan);
+    const more = screen.getByRole('button', { name: 'More servings' });
+    act(() => {
+      more.click(); // 7
+    });
+    act(() => vi.advanceTimersByTime(SAVE_DELAY_MS - 100));
+    act(() => {
+      more.click(); // 8
+      more.click(); // 9
+    });
+    act(() => vi.advanceTimersByTime(SAVE_DELAY_MS - 100));
+    expect(mutations.updatePlan).not.toHaveBeenCalled();
+    act(() => vi.advanceTimersByTime(100));
+    // Only the card it was opened from (the Thu one), and only the last value.
+    expect(mutations.updatePlan).toHaveBeenCalledTimes(1);
+    expect(mutations.updatePlan).toHaveBeenCalledWith(
+      { id: 'pr-thu', planId: 'p1', multiplier: 2.25 },
+      expect.anything(),
+    );
+  });
+
+  test('once saved, the page shows what the plan holds, rounding included', () => {
+    vi.useFakeTimers();
+    const client = new QueryClient();
+    mutations.updatePlan.mockImplementation(
+      (args: { multiplier: number }, options: { onSuccess: () => void }) => {
+        state.card = { ...state.card!, servings_multiplier: args.multiplier };
+        client.setQueryData(['plans', 'card', 'pr-thu'], state.card);
+        options.onSuccess();
+      },
+    );
+    // Makes 8, planned at 0.75x = 6. One more is 7 of 8, which the plan rounds to 1x = 8.
+    (state.recipe as RecipeDetail).versions = [version({ servings: 8 })];
+    state.card = { ...thursday, servings_multiplier: 0.75 };
+    renderPage(fromPlan, client);
+    expect(servingsShown()).toBe('6');
+    fireEvent.click(screen.getByRole('button', { name: 'More servings' }));
+    expect(servingsShown()).toBe('7');
+    act(() => vi.advanceTimersByTime(SAVE_DELAY_MS));
+    expect(mutations.updatePlan).toHaveBeenCalledWith(
+      { id: 'pr-thu', planId: 'p1', multiplier: 1 },
+      expect.anything(),
+    );
+    expect(servingsShown()).toBe('8');
+  });
+
+  test('leaving the page saves a change still waiting', () => {
+    vi.useFakeTimers();
+    renderPage(fromPlan);
+    fireEvent.click(screen.getByRole('button', { name: 'Fewer servings' }));
+    cleanup();
+    expect(mutations.updatePlan).toHaveBeenCalledWith(
+      { id: 'pr-thu', planId: 'p1', multiplier: 1.25 },
+      expect.anything(),
+    );
+  });
+
+  test('a card removed since is a scratch view: the yield, no plan line, no save', () => {
+    vi.useFakeTimers();
+    state.card = null;
+    renderPage(fromPlan);
+    expect(servingsShown()).toBe('4');
+    expect(screen.queryByText(/^Planned for/)).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'More servings' }));
+    act(() => vi.advanceTimersByTime(SAVE_DELAY_MS));
+    expect(servingsShown()).toBe('5');
+    expect(mutations.updatePlan).not.toHaveBeenCalled();
+  });
+
+  test('a card removed while the page is open keeps the number chosen, with no error', () => {
+    vi.useFakeTimers();
+    const client = new QueryClient();
+    mutations.updatePlan.mockImplementation(
+      (_args: unknown, options: { onSuccess: () => void }) => {
+        // The update found no row; the refetch says the card is gone.
+        state.card = null;
+        client.setQueryData(['plans', 'card', 'pr-thu'], null);
+        options.onSuccess();
+      },
+    );
+    renderPage(fromPlan, client);
+    fireEvent.click(screen.getByRole('button', { name: 'More servings' }));
+    act(() => vi.advanceTimersByTime(SAVE_DELAY_MS));
+    act(() => vi.runOnlyPendingTimers()); // react-query notifies observers on a timer
+    expect(servingsShown()).toBe('7');
+    expect(screen.queryByText(/^Planned for/)).toBeNull();
+  });
+
+  test("another recipe's card id is ignored", () => {
+    state.card = { ...thursday, recipe_id: 'r2' };
+    renderPage(fromPlan);
+    expect(servingsShown()).toBe('4');
+    expect(screen.queryByText(/^Planned for/)).toBeNull();
+  });
 });
 
 test('version switcher: defaults to our version, switching saves the preference', () => {

@@ -10,7 +10,11 @@ import type { RecipeDetail } from './detailApi';
 import { CookModePage } from './CookModePage';
 import { RecipeDetailPage } from './RecipeDetailPage';
 
-const state = vi.hoisted(() => ({ recipe: null as unknown, broken: false }));
+const state = vi.hoisted(() => ({
+  recipe: null as unknown,
+  broken: false,
+  ingredients: [] as unknown[],
+}));
 
 vi.mock('./detailApi', () => ({
   recipeKey: (id: string) => ['recipes', id],
@@ -19,8 +23,8 @@ vi.mock('./detailApi', () => ({
       ? { data: undefined, isPending: false, isError: true }
       : { data: state.recipe, isPending: false, isError: false },
   useViewPref: () => ({ data: null, isPending: false }),
-  useIngredients: () => ({ data: [], isPending: false }),
-  usePlanDefaults: () => ({ data: { defaultServings: 4, weekStartDow: 0 } }),
+  useIngredients: () => ({ data: state.ingredients, isPending: false }),
+  usePlanDefaults: () => ({ data: { weekStartDow: 0 } }),
   useSetViewPref: () => ({ mutate: vi.fn() }),
   useSetArchived: () => ({ mutate: vi.fn() }),
   useRedetectTags: () => ({ mutate: vi.fn(), isPending: false }),
@@ -31,7 +35,12 @@ vi.mock('./detailApi', () => ({
 }));
 vi.mock('./api', () => ({ useTagVocabulary: () => ({ data: [] }) }));
 vi.mock('./libraryApi', () => ({ useSetFavorite: () => ({ mutate: vi.fn() }) }));
-vi.mock('@/features/plans/api', () => ({ usePlan: () => ({ data: null, isPending: false }) }));
+vi.mock('@/features/plans/api', () => ({
+  usePlan: () => ({ data: null, isPending: false }),
+  usePlanCard: () => ({ data: undefined, isPending: true }),
+  useUpdatePlanRecipe: () => ({ mutate: vi.fn() }),
+  planCardKey: (id: string | null) => ['plans', 'card', id],
+}));
 vi.mock('./images', () => ({
   useSignedImageUrl: () => ({ data: undefined }),
   copyRecipeImage: vi.fn(),
@@ -60,6 +69,7 @@ const version = (id: string, kind: 'original' | 'variant', title: string) => ({
 
 beforeEach(() => {
   state.broken = false;
+  state.ingredients = [];
   state.recipe = {
     id: 'r1',
     household_id: 'h1',
@@ -186,10 +196,11 @@ test('the broken-recipe state → exit: the library, and Back never reaches the 
 });
 
 test('exit returns to the same version and servings the recipe showed before Cook mode', () => {
-  // Our version, opened by link, with servings stepped from 4 to 6.
+  // Our version, opened by link, with servings stepped from its yield of 2 to 6.
   renderAt(['/start', '/recipes', '/recipes/r1?version=v-mine']);
-  fireEvent.click(screen.getByRole('button', { name: 'More servings' }));
-  fireEvent.click(screen.getByRole('button', { name: 'More servings' }));
+  expect(servingsShown()).toBe('2');
+  for (let i = 0; i < 4; i++)
+    fireEvent.click(screen.getByRole('button', { name: 'More servings' }));
   expect(servingsShown()).toBe('6');
   expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('My tacos');
 
@@ -202,4 +213,31 @@ test('exit returns to the same version and servings the recipe showed before Coo
 
   back();
   expect(at()).toBe('/recipes');
+});
+
+// #77: no household default. Cook mode cooks the recipe's own yield unless the
+// page asked for more or fewer, and an unknown yield has no count at all.
+test("Cook mode without servings cooks the recipe's yield; an unknown yield has no count", () => {
+  state.ingredients = [
+    {
+      position: 0,
+      section: null,
+      raw_text: '1 lb chicken',
+      quantity: 1,
+      unit: 'lb',
+      quantity_max: null,
+      name: 'chicken',
+      prep_note: null,
+      is_optional: false,
+    },
+  ];
+  renderAt(['/recipes/r1/cook?version=v-original']);
+  expect(screen.getByText('Ingredients for 2')).toBeTruthy();
+  expect(screen.getByText('1 lb')).toBeTruthy();
+  cleanup();
+
+  (state.recipe as RecipeDetail).versions[0]!.servings = null;
+  renderAt(['/recipes/r1/cook?version=v-original']);
+  expect(screen.getByText('Ingredients')).toBeTruthy();
+  expect(screen.getByText('1 lb')).toBeTruthy();
 });
