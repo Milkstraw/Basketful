@@ -569,6 +569,26 @@ describe('liquids (#76)', () => {
     });
   });
 
+  test('a liquid sold by the ounce still gets its purchase hint', () => {
+    const soy = entry({
+      canonical_name: 'soy sauce',
+      is_liquid: true,
+      purchase_unit: 'oz',
+      purchase_size: 10,
+    });
+    const [item] = merge([{ name: 'soy sauce', quantity: 8, unit: 'oz' }], [soy]);
+    expect(item).toMatchObject({
+      quantity_display: '8 fl oz',
+      purchase_display: '8 fl oz, buy 1 10 fl oz',
+    });
+    // A solid sold by the ounce keeps its hint, as it always did.
+    const [cheese] = merge(
+      [{ name: 'cheddar', quantity: 8, unit: 'oz' }],
+      [entry({ canonical_name: 'cheddar', purchase_unit: 'oz', purchase_size: 8 })],
+    );
+    expect(cheese!.purchase_display).toBe('8 oz, buy 1 8 oz');
+  });
+
   test('a spoonful of a liquid is not turned into a fraction of an ounce', () => {
     const soy = entry({ canonical_name: 'soy sauce', is_liquid: true });
     expect(display([{ name: 'soy sauce', quantity: 1, unit: 'tsp' }], [soy])).toBe('1 tsp');

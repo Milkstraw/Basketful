@@ -25,7 +25,9 @@ as $$
     and lower(btrim(p_name)) !~ '(^|[ -])(sour[ -]cream|ice[ -]cream|coconut[ -](milk|cream)|powdered[ -]milk|dry[ -]milk)$'
     and lower(btrim(p_name)) !~ ' in ';
 $$;
-revoke execute on function public.is_common_liquid(text) from public, anon, authenticated;
+-- Pure, so signed-in users may call it: set_item_placement runs as the caller.
+revoke execute on function public.is_common_liquid(text) from public, anon;
+grant execute on function public.is_common_liquid(text) to authenticated;
 
 -- Marks the common liquids in every household, the seed household included, and
 -- says how many entries it marked. Only ever sets true, so it can run again.
@@ -50,7 +52,9 @@ select public.mark_common_liquids();
 -- the flag (generate_plan_items), a restore keeps both (import_household: a file
 -- that states the flag wins, a file from before it leaves an entry's flag alone),
 -- and the catalog merge from #83 does not lose a ticked Liquid when it runs
--- again (merge_size_variant_catalog_entries).
+-- again (merge_size_variant_catalog_entries), and an entry the list creates when
+-- someone sets an item's aisle is a liquid if its name says so
+-- (set_item_placement).
 create or replace function public.seed_household(p_household_id uuid)
 returns void
 language sql
@@ -558,5 +562,39 @@ begin
   return v_merged;
 end;
 $$;
+
+create or replace function public.set_item_placement(
+  p_item_id uuid,
+  p_category text,
+  p_store_id uuid
+)
+returns void
+language plpgsql
+security invoker
+set search_path = ''
+as $$
+declare
+  v_household_id uuid;
+  v_name text;
+begin
+  update public.plan_items it
+  set category = p_category, store_id = p_store_id
+  from public.plans p
+  where it.id = p_item_id and it.plan_id = p.id
+  returning it.name, p.household_id into v_name, v_household_id;
+
+  if v_household_id is null then
+    raise exception 'item % not found', p_item_id using errcode = 'P0002';
+  end if;
+
+  insert into public.ingredient_catalog (household_id, canonical_name, category, store_id, is_liquid)
+  values (v_household_id, v_name, p_category, p_store_id, public.is_common_liquid(v_name))
+  on conflict (household_id, canonical_name)
+  do update set category = excluded.category, store_id = excluded.store_id;
+end;
+$$;
+
+revoke execute on function public.set_item_placement(uuid, text, uuid) from public, anon;
+grant execute on function public.set_item_placement(uuid, text, uuid) to authenticated;
 
 select public.record_schema_version(35);

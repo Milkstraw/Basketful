@@ -5,7 +5,7 @@
 -- Fixtures only: the local database is shared, so every read is scoped to them.
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(36);
+select plan(39);
 
 -- The columns.
 select has_column('public', 'ingredient_catalog', 'is_liquid', 'the catalog has the flag');
@@ -163,10 +163,13 @@ select is(
   'while the other household''s flag is as it was'
 );
 
--- anon cannot call the word rule; neither can a member.
+-- The word rule is pure: a member may call it, anon may not.
 select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-0000000000a1","role":"authenticated"}', true);
 set local role authenticated;
-select throws_ok($$ select public.is_common_liquid('milk') $$, '42501', null, 'a member cannot call is_common_liquid');
+select is(public.is_common_liquid('milk'), true, 'a member can call is_common_liquid');
+reset role;
+set local role anon;
+select throws_ok($$ select public.is_common_liquid('milk') $$, '42501', null, 'anon cannot call is_common_liquid');
 reset role;
 
 -- generate_plan_items writes the flag, and a list item defaults to not liquid.
@@ -207,6 +210,33 @@ select is(
   (select is_liquid from public.plan_items where plan_id = '30000000-0000-0000-0000-0000000000a1' and name = 'paper towels'),
   false,
   'a hand-added item is not liquid'
+);
+
+-- An entry the list creates when someone sets an item's aisle is a liquid if its
+-- name says so; one that already exists keeps its own flag.
+insert into public.plan_items (id, plan_id, store_id, name, is_manual) values
+  ('70000000-0000-0000-0000-0000000000a1', '30000000-0000-0000-0000-0000000000a1',
+   '60000000-0000-0000-0000-00000000000a', 'oat milk', false),
+  ('70000000-0000-0000-0000-0000000000a2', '30000000-0000-0000-0000-0000000000a1',
+   '60000000-0000-0000-0000-00000000000a', 'tuna in oil', false);
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-0000000000a1","role":"authenticated"}', true);
+set local role authenticated;
+select public.set_item_placement('70000000-0000-0000-0000-0000000000a1', 'Dairy & Eggs', '60000000-0000-0000-0000-00000000000a');
+select public.set_item_placement('70000000-0000-0000-0000-0000000000a2', 'Canned', '60000000-0000-0000-0000-00000000000a');
+select public.set_item_placement('70000000-0000-0000-0000-0000000000a1', 'Beverages', '60000000-0000-0000-0000-00000000000a');
+reset role;
+select results_eq(
+  $$ select canonical_name, is_liquid, category from public.ingredient_catalog
+     where household_id = '10000000-0000-0000-0000-000000000000' and canonical_name in ('oat milk', 'tuna in oil')
+     order by canonical_name $$,
+  $$ values ('oat milk', true, 'Beverages'), ('tuna in oil', false, 'Canned') $$,
+  'setting an item''s aisle creates a liquid entry for oat milk, not for tuna in oil, and changing it again leaves the flag'
+);
+select is(
+  (select count(*)::int from public.ingredient_catalog
+   where household_id = '10000000-0000-0000-0000-000000000000' and canonical_name = 'oat milk'),
+  1,
+  'and one entry, not two'
 );
 
 -- A restore keeps both flags.

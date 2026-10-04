@@ -117,8 +117,8 @@ export function formatLiquid(total: number, unit: string | null, system: UnitSys
   if (system === 'metric') return formatQuantity(total, unit, 'metric');
   const flOz = convert(total, unit, 'fl oz')!;
   // Under a fluid ounce, spoons are exact where an eighth of an ounce is not (1 tsp
-  // is a sixth, 5 ml a sixth too), and a list never needs fractions of one. A
-  // total stored in ml reads in the spoons it comes to.
+  // is a sixth, 5 ml a sixth too), so a total stored in spoons or ml reads in the
+  // spoons it comes to. One stored in fl oz keeps its unit: ½ fl oz is exact.
   if (flOz < 1 - SNAP_TOLERANCE && unit !== 'fl oz') return formatQuantity(total, unit, 'us');
   return `${formatNumber(flOz)} fl oz`;
 }

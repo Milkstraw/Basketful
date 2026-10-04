@@ -37,8 +37,8 @@
 - **Files touched:**
   - `supabase/migrations/0035_liquid_fl_oz.sql` — **new.** The two columns, the
     backfill (`mark_common_liquids`), and `seed_household`, `generate_plan_items`,
-    `import_household` and `merge_size_variant_catalog_entries` (#83) carrying the
-    flag.
+    `import_household`, `merge_size_variant_catalog_entries` (#83) and
+    `set_item_placement` carrying the flag.
   - `supabase/tests/0035_liquid_fl_oz.test.sql` — **new.** pgTAP.
   - `src/types/database.ts` — regenerated.
   - `src/lib/units.ts` — `formatLiquid`; plurals are untouched.
@@ -193,6 +193,9 @@ unit (`oz`), so the sources page reads `8 oz`.
 to `fl oz` and written as a mixed number, with no roll-up to cups; metric is
 `formatQuantity(..., 'metric')`, which already rolls ml up to l.
 
+**The purchase hint.** A liquid's purchase unit of `oz` is read as `fl oz`, so
+"8 oz soy sauce" bought in 10 oz bottles reads `8 fl oz, buy 1 10 fl oz`.
+
 **The row.** `itemQuantity` uses `formatLiquid` when the item is a liquid and its
 unit is a volume; everything else is unchanged. `plan_items.is_liquid` is read in
 the three places that read an item and restored with the item.
@@ -209,14 +212,18 @@ catalog (the migration calls it; it only ever sets true, so it can run again) an
 `seed_household` uses it for the starter set, so the seed's `milk`, `heavy
 cream`, `olive oil`, `vegetable oil`, `soy sauce` and `chicken broth` are liquid.
 
-**The four replaced functions.** `seed_household`, `generate_plan_items`,
-`import_household` and #83's `merge_size_variant_catalog_entries` are each
+**The five replaced functions.** `seed_household`, `generate_plan_items`,
+`import_household`, #83's `merge_size_variant_catalog_entries` and
+`set_item_placement` (it creates a catalog entry when a list item is first
+placed, so a new "oat milk" entry takes `is_common_liquid`) are each
 replaced whole (`create or replace`), with the smallest edit. The diff against
 the earlier version was checked to be only that. `import_household` takes the
 flag from the file when the file states it (an explicit `false` is restored
 unticked); a new entry from a file that does not state it takes
 `is_common_liquid`, and an existing entry it does not state keeps its own flag,
-so restoring an old export cannot wipe a household's liquids. The merge
+so restoring an old export cannot wipe a household's liquids. `is_common_liquid`
+is pure, so it is executable by `authenticated` (the invoker-rights
+`set_item_placement` calls it) and not by `anon`. The merge
 function now keeps a ticked Liquid when it merges a variant into a plain entry
 (`or`), so running it again cannot lose one.
 
