@@ -38,7 +38,7 @@ vi.mock('./libraryApi', () => ({ useSetFavorite: () => ({ mutate: vi.fn() }) }))
 vi.mock('@/features/plans/api', () => ({
   usePlan: () => ({ data: null, isPending: false }),
   usePlanCard: () => ({ data: undefined, isPending: true }),
-  useUpdatePlanRecipe: () => ({ mutate: vi.fn() }),
+  useUpdatePlanRecipe: () => ({ mutateAsync: vi.fn() }),
   planCardKey: (id: string | null) => ['plans', 'card', id],
 }));
 vi.mock('./images', () => ({
@@ -240,4 +240,12 @@ test("Cook mode without servings cooks the recipe's yield; an unknown yield has 
   renderAt(['/recipes/r1/cook?version=v-original']);
   expect(screen.getByText('Ingredients')).toBeTruthy();
   expect(screen.getByText('1 lb')).toBeTruthy();
+});
+
+// #77: a recipe opened from a plan card hands the card to Cook mode, so the exit
+// that cannot step back still lands on the page that edits that card.
+test('Cook mode from a link with a plan card exits onto the same card', () => {
+  renderAt(['/start', '/recipes/r1/cook?version=v-original&servings=6&planRecipe=pr1']);
+  exitCook();
+  expect(at()).toBe('/recipes/r1?version=v-original&planRecipe=pr1');
 });

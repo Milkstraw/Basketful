@@ -182,6 +182,7 @@ export interface PlanCard {
   id: string;
   plan_id: string;
   recipe_id: string;
+  version_id: string | null;
   servings_multiplier: number;
   day: number | null;
   plan: { week_start: string };
@@ -198,7 +199,9 @@ export function usePlanCard(id: string | null) {
     queryFn: async (): Promise<PlanCard | null> => {
       const { data, error } = await supabase
         .from('plan_recipes')
-        .select('id, plan_id, recipe_id, servings_multiplier, day, plan:plans(week_start)')
+        .select(
+          'id, plan_id, recipe_id, version_id, servings_multiplier, day, plan:plans(week_start)',
+        )
         .eq('id', id!)
         .maybeSingle();
       if (error) throw error;

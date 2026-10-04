@@ -328,10 +328,20 @@ export function RecipeDetailPage() {
       })
     : undefined;
   const ingredients = useIngredients(version?.id);
-  // #77: opened from a plan card. A card that is gone, or another recipe's, is no card.
+  // #77: opened from a plan card. A card that is gone, or another recipe's, is
+  // no card; and its servings belong to its version (the original once a
+  // variant it used is deleted, as cardVersion has it), so with another
+  // version on screen the page is a scratch view.
   const planCardId = search.get('planRecipe');
   const planCard = usePlanCard(planCardId);
-  const card = planCard.data?.recipe_id === id ? planCard.data : null;
+  const cardVersionId =
+    planCard.data?.recipe_id === id
+      ? (
+          versions.find((v) => v.id === planCard.data?.version_id) ??
+          versions.find((v) => v.kind === 'original')
+        )?.id
+      : undefined;
+  const card = cardVersionId && cardVersionId === version?.id ? planCard.data! : null;
   const { servings, step } = usePageServings({
     yieldServings: version?.servings ?? null,
     card,
@@ -392,7 +402,11 @@ export function RecipeDetailPage() {
   const multiplier = version.servings ? servings / version.servings : 1;
   const minutes = (version.prep_minutes ?? 0) + (version.cook_minutes ?? 0);
 
-  const cookPath = `/recipes/${data.id}/cook?version=${version.id}${scalable ? `&servings=${servings}` : ''}`;
+  const cookParams = new URLSearchParams({ version: version.id });
+  if (scalable) cookParams.set('servings', String(servings));
+  // So Cook mode's own exit, when it cannot step back, still lands on the card.
+  if (card) cookParams.set('planRecipe', card.id);
+  const cookPath = `/recipes/${data.id}/cook?${cookParams}`;
   // #80: Cook mode's exit steps back to this entry rather than pushing a new
   // one, and the servings live in state, so leave them on the entry first.
   const keepServings = () =>

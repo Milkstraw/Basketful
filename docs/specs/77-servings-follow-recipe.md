@@ -35,9 +35,11 @@ tab shows 4, so the page, Cook mode and the list disagree.
     (`src/features/plans/api.ts`), which regenerates a generated list.
 - **Files touched:** the five above, `src/app/pages.tsx` (drops the Settings
   row), `src/features/plans/AddToWeekSheet.tsx` (no servings count for an
-  unknown yield), a new `src/features/recipes/plannedServings.ts` (the plan
-  card link and the debounced save), `PLAN.md` §3 and §4.5, release notes, and
-  the tests named below.
+  unknown yield), `src/features/plans/plan.ts` (`cardLink`, `plannedFor`),
+  `src/lib/servings.ts` (`servingsFor`, `stepPlannedServings`), a new
+  `src/features/recipes/plannedServings.ts` (the page's servings and the
+  debounced save), `PLAN.md` §3 and §4.5, release notes, and the tests named
+  below.
 - **Files read for reference:** `src/features/plans/plan.ts` (`cardVersion`,
   `cardServings`), `src/lib/servings.ts` (`servingsMultiplier`),
   `src/features/recipes/cookMode.ts` (`returnServings`).
@@ -109,21 +111,32 @@ tab shows 4, so the page, Cook mode and the list disagree.
   "Ingredients" with no count. The add-to-week sheet and toast leave out the
   servings count.
 - **Rounding:** the plan stores the multiplier rounded to the nearest 0.25
-  (`servingsMultiplier`, unchanged). On an 8-serving recipe, 7 servings rounds
-  to 1x = 8. Once a save lands, the page shows the plan's servings, so the
-  page and the card never disagree; the stepper may settle on the rounded
-  number.
+  (`servingsMultiplier`, unchanged). On a plan-linked page each tap moves to
+  the next count that changes the stored multiplier, shown as the servings it
+  stands for (`stepPlannedServings` in `src/lib/servings.ts`): a recipe making
+  4 steps one at a time, one making 8 steps 8 → 10, one making 6 steps
+  6 → 7.5 → 9. So the page, Cook mode and the card never disagree, and a
+  single tap is never silently undone by the rounding. A page not opened from
+  a card steps one serving at a time, as before.
+- **Version:** the card's servings belong to its version (the original once a
+  variant it used is deleted, as `cardVersion` has it). With another version
+  on screen (the switcher), the page is a scratch view: the yield, no
+  "Planned for" line, no save. Switching the card's version stays in the
+  card's sheet.
 - **duplicates/idempotency:** the link names the `plan_recipes` row, not the
   recipe, so a recipe on Mon and Thu changes only the card it was opened
   from. Saving the same multiplier twice is harmless.
 - **concurrency/race:** taps are debounced (one save after the taps settle,
-  ~600 ms); a pending save is flushed when the page is left (Back, Cook mode).
-  A tap made while a save is in flight is not overwritten by that save's
-  result. A card removed while the page is open: the next save updates no
+  ~600 ms); a pending save is flushed when the page is left (Back, Cook mode),
+  and a failure still shows a toast after the page has gone. Saves run one
+  after another, so two list regenerations never overlap. A tap made while a
+  save is in flight is not overwritten by that save's result. A card removed while the page is open: the next save updates no
   row and does not error; the page drops the "Planned for" line and keeps the
   number the user chose.
 - **Cook mode round trip:** a plan-linked page ignores the servings Cook mode
-  hands back (#80) and shows the plan's, which is where the save went.
+  hands back (#80) and shows the plan's, which is where the save went. Cook
+  mode's link carries `planRecipe`, so its exit, when it cannot step back,
+  returns to the page for the same card.
 - **permissions/visibility:** the plan-card read and update go through the
   existing `plan_recipes` RLS. A card id from another household reads as
   missing, so the page is a scratch view.
@@ -144,7 +157,7 @@ tab shows 4, so the page, Cook mode and the list disagree.
     deleted.
   - `PLAN.md` §3 marks `default_servings` unused, §4.5 says the stepper starts
     at the recipe's yield and a plan-linked recipe page edits its card.
-- **Test checklist:**
+- **Test checklist:** (the e2e flow is `e2e/servings-follow-recipe.spec.ts`)
   - `RecipeDetailPage.test.tsx`: opens at the yield; add at 4 of 8 is 0.5x;
     plan-linked page shows planned servings, the "Planned for" line and Cook
     mode carries them; one debounced save for several taps with the right
@@ -175,4 +188,5 @@ tab shows 4, so the page, Cook mode and the list disagree.
 ## Open questions
 
 - None open. Assumptions made where the issue is silent: the unknown-yield
-  stepper is hidden (above), and the rounding rule above.
+  stepper is hidden, a plan-linked stepper steps to what the plan can hold,
+  and another version on screen unlinks the page (all above).

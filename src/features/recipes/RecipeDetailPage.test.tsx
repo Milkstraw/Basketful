@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import type { PlanCard } from '@/features/plans/api';
 import type { IngredientRow } from './api';
 import type { RecipeDetail } from './detailApi';
+import { toast } from 'sonner';
 import { SAVE_DELAY_MS } from './plannedServings';
 import { RecipeDetailPage } from './RecipeDetailPage';
 
@@ -40,6 +41,9 @@ vi.mock('./detailApi', () => ({
   useAddCuratedRecipe: () => ({ mutate: mutations.addCurated, isPending: false }),
 }));
 vi.mock('./api', () => ({ useTagVocabulary: () => ({ data: [] }) }));
+vi.mock('sonner', () => ({
+  toast: Object.assign(vi.fn(), { success: vi.fn(), error: vi.fn() }),
+}));
 vi.mock('@/features/plans/api', () => ({
   usePlan: () => ({ data: null, isPending: false }),
   // A real query, seeded from state.card, so a test's setQueryData re-renders the page.
@@ -51,7 +55,7 @@ vi.mock('@/features/plans/api', () => ({
       staleTime: Infinity,
       initialData: () => (id ? (state.card?.id === id ? state.card : null) : undefined),
     }),
-  useUpdatePlanRecipe: () => ({ mutate: mutations.updatePlan }),
+  useUpdatePlanRecipe: () => ({ mutateAsync: mutations.updatePlan }),
   planCardKey: (id: string | null) => ['plans', 'card', id],
 }));
 vi.mock('./images', () => ({
@@ -97,6 +101,7 @@ const row = (over: Partial<IngredientRow>): IngredientRow => ({
 
 beforeEach(() => {
   Object.values(mutations).forEach((m) => m.mockReset());
+  vi.mocked(toast.error).mockReset();
   state.pref = null;
   state.card = null;
   state.recipe = {
@@ -270,29 +275,32 @@ describe('opened from a plan card (#77)', () => {
     id: 'pr-thu',
     plan_id: 'p1',
     recipe_id: 'r1',
+    version_id: 'v-original',
     servings_multiplier: 1.5,
     day: 4,
     plan: { week_start: '2026-10-04' },
   };
   const fromPlan = '/recipes/r1?version=v-original&planRecipe=pr-thu';
+  type Save = { id: string; planId: string; multiplier: number };
 
   beforeEach(() => {
     (state.recipe as RecipeDetail).versions = [version({ servings: 4 })];
     state.card = { ...thursday };
+    mutations.updatePlan.mockResolvedValue(undefined);
   });
   afterEach(() => vi.useRealTimers());
 
-  test('shows the planned servings and day, and Cook mode carries them', () => {
+  test('shows the planned servings and day, and Cook mode carries them and the card', () => {
     renderPage(fromPlan);
     expect(servingsShown()).toBe('6');
     expect(screen.getByText('1 ½ lb')).toBeTruthy();
     expect(screen.getByText('Planned for Thu 8 · changes update the plan')).toBeTruthy();
     expect(screen.getByRole('link', { name: 'Cook mode' }).getAttribute('href')).toBe(
-      '/recipes/r1/cook?version=v-original&servings=6',
+      '/recipes/r1/cook?version=v-original&servings=6&planRecipe=pr-thu',
     );
   });
 
-  test('quick taps save that card once, after they settle', () => {
+  test('quick taps save that card once, after they settle', async () => {
     vi.useFakeTimers();
     renderPage(fromPlan);
     const more = screen.getByRole('button', { name: 'More servings' });
@@ -304,51 +312,80 @@ describe('opened from a plan card (#77)', () => {
       more.click(); // 8
       more.click(); // 9
     });
-    act(() => vi.advanceTimersByTime(SAVE_DELAY_MS - 100));
+    await act(() => vi.advanceTimersByTimeAsync(SAVE_DELAY_MS - 100));
+    expect(servingsShown()).toBe('9');
     expect(mutations.updatePlan).not.toHaveBeenCalled();
-    act(() => vi.advanceTimersByTime(100));
+    await act(() => vi.advanceTimersByTimeAsync(100));
     // Only the card it was opened from (the Thu one), and only the last value.
     expect(mutations.updatePlan).toHaveBeenCalledTimes(1);
-    expect(mutations.updatePlan).toHaveBeenCalledWith(
-      { id: 'pr-thu', planId: 'p1', multiplier: 2.25 },
-      expect.anything(),
-    );
+    expect(mutations.updatePlan).toHaveBeenCalledWith({
+      id: 'pr-thu',
+      planId: 'p1',
+      multiplier: 2.25,
+    } satisfies Save);
   });
 
-  test('once saved, the page shows what the plan holds, rounding included', () => {
-    vi.useFakeTimers();
+  test('a tap lands on the next servings the plan can hold, and a save follows the plan', async () => {
     const client = new QueryClient();
-    mutations.updatePlan.mockImplementation(
-      (args: { multiplier: number }, options: { onSuccess: () => void }) => {
-        state.card = { ...state.card!, servings_multiplier: args.multiplier };
-        client.setQueryData(['plans', 'card', 'pr-thu'], state.card);
-        options.onSuccess();
-      },
-    );
-    // Makes 8, planned at 0.75x = 6. One more is 7 of 8, which the plan rounds to 1x = 8.
+    mutations.updatePlan.mockImplementation(async (args: Save) => {
+      state.card = { ...state.card!, servings_multiplier: args.multiplier };
+      client.setQueryData(['plans', 'card', 'pr-thu'], state.card);
+    });
+    // Makes 8, planned at 0.75x = 6. 7 of 8 would round to 1x, so one tap shows 8.
     (state.recipe as RecipeDetail).versions = [version({ servings: 8 })];
     state.card = { ...thursday, servings_multiplier: 0.75 };
     renderPage(fromPlan, client);
     expect(servingsShown()).toBe('6');
     fireEvent.click(screen.getByRole('button', { name: 'More servings' }));
-    expect(servingsShown()).toBe('7');
-    act(() => vi.advanceTimersByTime(SAVE_DELAY_MS));
-    expect(mutations.updatePlan).toHaveBeenCalledWith(
-      { id: 'pr-thu', planId: 'p1', multiplier: 1 },
-      expect.anything(),
-    );
     expect(servingsShown()).toBe('8');
+    await act(() => new Promise((done) => setTimeout(done, SAVE_DELAY_MS + 50)));
+    expect(mutations.updatePlan).toHaveBeenCalledWith({
+      id: 'pr-thu',
+      planId: 'p1',
+      multiplier: 1,
+    } satisfies Save);
+    expect(servingsShown()).toBe('8');
+    expect(screen.getByText('Planned for Thu 8 · changes update the plan')).toBeTruthy();
   });
 
-  test('leaving the page saves a change still waiting', () => {
+  test('leaving the page saves a change still waiting, and a failure still says so', async () => {
     vi.useFakeTimers();
+    mutations.updatePlan.mockRejectedValue(new Error('offline'));
     renderPage(fromPlan);
     fireEvent.click(screen.getByRole('button', { name: 'Fewer servings' }));
     cleanup();
-    expect(mutations.updatePlan).toHaveBeenCalledWith(
-      { id: 'pr-thu', planId: 'p1', multiplier: 1.25 },
-      expect.anything(),
+    await vi.waitFor(() =>
+      expect(mutations.updatePlan).toHaveBeenCalledWith({
+        id: 'pr-thu',
+        planId: 'p1',
+        multiplier: 1.25,
+      } satisfies Save),
     );
+    await vi.waitFor(() =>
+      expect(toast.error).toHaveBeenCalledWith('Could not change the plan. Try again.'),
+    );
+  });
+
+  test('a save waits for the one before it', async () => {
+    vi.useFakeTimers();
+    let finishFirst = () => {};
+    mutations.updatePlan.mockImplementationOnce(
+      () => new Promise<void>((done) => (finishFirst = done)),
+    );
+    renderPage(fromPlan);
+    const more = screen.getByRole('button', { name: 'More servings' });
+    fireEvent.click(more);
+    await act(() => vi.advanceTimersByTimeAsync(SAVE_DELAY_MS));
+    fireEvent.click(more);
+    await act(() => vi.advanceTimersByTimeAsync(SAVE_DELAY_MS));
+    expect(mutations.updatePlan).toHaveBeenCalledTimes(1);
+    await act(async () => finishFirst());
+    expect(mutations.updatePlan).toHaveBeenCalledTimes(2);
+    expect(mutations.updatePlan).toHaveBeenLastCalledWith({
+      id: 'pr-thu',
+      planId: 'p1',
+      multiplier: 2,
+    } satisfies Save);
   });
 
   test('a card removed since is a scratch view: the yield, no plan line, no save', () => {
@@ -363,23 +400,20 @@ describe('opened from a plan card (#77)', () => {
     expect(mutations.updatePlan).not.toHaveBeenCalled();
   });
 
-  test('a card removed while the page is open keeps the number chosen, with no error', () => {
-    vi.useFakeTimers();
+  test('a card removed while the page is open keeps the number chosen, with no error', async () => {
     const client = new QueryClient();
-    mutations.updatePlan.mockImplementation(
-      (_args: unknown, options: { onSuccess: () => void }) => {
-        // The update found no row; the refetch says the card is gone.
-        state.card = null;
-        client.setQueryData(['plans', 'card', 'pr-thu'], null);
-        options.onSuccess();
-      },
-    );
+    mutations.updatePlan.mockImplementation(async () => {
+      // The update found no row; the refetch says the card is gone.
+      state.card = null;
+      client.setQueryData(['plans', 'card', 'pr-thu'], null);
+    });
     renderPage(fromPlan, client);
     fireEvent.click(screen.getByRole('button', { name: 'More servings' }));
-    act(() => vi.advanceTimersByTime(SAVE_DELAY_MS));
-    act(() => vi.runOnlyPendingTimers()); // react-query notifies observers on a timer
+    await act(() => new Promise((done) => setTimeout(done, SAVE_DELAY_MS + 50)));
+    expect(mutations.updatePlan).toHaveBeenCalledTimes(1);
     expect(servingsShown()).toBe('7');
     expect(screen.queryByText(/^Planned for/)).toBeNull();
+    expect(toast.error).not.toHaveBeenCalled();
   });
 
   test("another recipe's card id is ignored", () => {
@@ -387,6 +421,19 @@ describe('opened from a plan card (#77)', () => {
     renderPage(fromPlan);
     expect(servingsShown()).toBe('4');
     expect(screen.queryByText(/^Planned for/)).toBeNull();
+  });
+
+  test("with another version on screen than the card's, the page is a scratch view", () => {
+    vi.useFakeTimers();
+    (state.recipe as RecipeDetail).versions.push(
+      version({ id: 'v-mine', kind: 'variant', title: 'My tacos', servings: 8 }),
+    );
+    renderPage('/recipes/r1?version=v-mine&planRecipe=pr-thu');
+    expect(servingsShown()).toBe('8');
+    expect(screen.queryByText(/^Planned for/)).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'More servings' }));
+    act(() => vi.advanceTimersByTime(SAVE_DELAY_MS));
+    expect(mutations.updatePlan).not.toHaveBeenCalled();
   });
 });
 

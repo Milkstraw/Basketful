@@ -83,11 +83,15 @@ export function CookModePage() {
   const parts = step ? highlightStep(step.text, names) : [];
   const exit = () => {
     if (openedFromRecipe(location.state)) void navigate(-1);
-    else
-      void navigate(`/recipes/${id}?version=${version.id}`, {
-        replace: true,
-        state: { servings },
+    else {
+      // #77: back onto the plan card it was cooked from, if any.
+      const card = search.get('planRecipe');
+      const params = new URLSearchParams({
+        version: version.id,
+        ...(card ? { planRecipe: card } : {}),
       });
+      void navigate(`/recipes/${id}?${params}`, { replace: true, state: { servings } });
+    }
   };
 
   return (

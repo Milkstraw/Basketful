@@ -35,7 +35,7 @@ vi.mock('./libraryApi', () => ({ useSetFavorite: () => ({ mutate: vi.fn() }) }))
 vi.mock('@/features/plans/api', () => ({
   usePlan: () => ({ data: null, isPending: false }),
   usePlanCard: () => ({ data: undefined, isPending: true }),
-  useUpdatePlanRecipe: () => ({ mutate: vi.fn() }),
+  useUpdatePlanRecipe: () => ({ mutateAsync: vi.fn() }),
   planCardKey: (id: string | null) => ['plans', 'card', id],
 }));
 vi.mock('./images', () => ({
