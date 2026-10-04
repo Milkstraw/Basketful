@@ -6,7 +6,7 @@
 | **Spec**          | `docs/specs/P6-session-durability.md` (P6-05)      |
 | **Depends on**    | nothing                                            |
 | **Blocks**        | nothing; it reddens CI at random                   |
-| **Status**        | Done (`a7240bb`, 2026-09-21)                                        |
+| **Status**        | Done (`a7240bb`, 2026-09-20)                                        |
 
 ## Context
 
