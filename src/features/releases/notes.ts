@@ -18,6 +18,7 @@ export const RELEASE_NOTES: Release[] = [
       'The recipe form warns about ingredients no step mentions and names that look broken, and Settings lists Recipes to check.',
     ],
     fixed: [
+      'The shopping list now counts "medium carrots" and "carrots" as one item, and shows a small bunch of cilantro as a bunch.',
       'Adding an item to the shopping list now works on a week with nothing planned yet.',
       'Imported amounts written as a sum, like ¼ cup + 2 tbsp, now come in as one amount.',
       'Tapping Plan or Shop while already on it no longer slides the screen away and back.',

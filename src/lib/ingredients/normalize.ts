@@ -78,6 +78,28 @@ const PREP_WORDS = new Set([
   'lightly',
 ]);
 
+// Words that say how big something is, or what it comes in, and so are no part of
+// what to buy. The grocery list drops them from the front of a name (#83);
+// recipes keep them. "whole", "ground", "smoked" and "shredded" change the
+// product and stay. Packaging words are matched by their singular form, so
+// "cloves" and "bunches" count. The migration that merges the catalog keeps its
+// own copy of these lists; listNameSql.test.ts holds the two together.
+export const SIZE_WORDS: readonly string[] = ['small', 'medium', 'large', 'jumbo', 'extra-large'];
+export const PACKAGING_WORDS: readonly string[] = [
+  'bunch',
+  'head',
+  'crown',
+  'stick',
+  'block',
+  'jar',
+  'can',
+  'package',
+  'bag',
+  'clove',
+];
+/** The prep words, for the migration's copy of the rule. */
+export const PREP_WORD_LIST: readonly string[] = [...PREP_WORDS];
+
 function clean(name: string): string {
   return name
     .toLowerCase()
@@ -113,4 +135,55 @@ export function normalizeName(name: string, index: AliasIndex): string {
   if (aliased) return aliased;
   const stripped = stripPrep(cleaned);
   return index.get(stripped) ?? stripped;
+}
+
+const isSize = (word: string) => SIZE_WORDS.includes(word);
+const packagingOf = (word: string) => {
+  const singular = singularize(word);
+  return PACKAGING_WORDS.includes(singular) ? singular : null;
+};
+
+/**
+ * Leading size and packaging words, off the front of a cleaned, lowercase name:
+ * "small bunch cilantro" -> cilantro, packaged as a bunch. At least one word
+ * is always left, and the first packaging word seen is returned.
+ */
+function stripSizeAndPackaging(cleaned: string): { rest: string; packaging: string | null } {
+  const words = cleaned.split(' ');
+  let packaging: string | null = null;
+  while (words.length > 1) {
+    const first = words[0]!;
+    if (first === 'extra' && words[1] === 'large' && words.length > 2) {
+      words.splice(0, 2);
+    } else if (isSize(first)) {
+      words.shift();
+    } else if (packagingOf(first)) {
+      packaging ??= packagingOf(first);
+      words.shift();
+    } else {
+      break;
+    }
+  }
+  return { rest: words.join(' '), packaging };
+}
+
+/** Whether a name starts with a size or packaging word, which the list drops and a recipe keeps. */
+export function hasSizeOrPackaging(name: string): boolean {
+  return stripSizeAndPackaging(clean(name)).rest !== clean(name);
+}
+
+/**
+ * The name the grocery list merges and files an item under (#83): size and
+ * packaging words are dropped from the front, then everything `normalizeName`
+ * does (prep, plurals, catalog aliases). "medium carrots" and "carrots" are
+ * both `carrot`. `packaging` is the word that was dropped, if there was one:
+ * the list uses it as the unit of a line that has none ("1 small bunch
+ * cilantro" is one bunch). Recipes never use this; they keep what they say.
+ */
+export function normalizeListName(
+  name: string,
+  index: AliasIndex,
+): { name: string; packaging: string | null } {
+  const { rest, packaging } = stripSizeAndPackaging(clean(name));
+  return { name: normalizeName(rest, index), packaging };
 }

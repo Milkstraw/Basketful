@@ -1,5 +1,11 @@
 import { describe, expect, test } from 'vitest';
-import { buildAliasIndex, normalizeName, singularize } from './normalize';
+import {
+  buildAliasIndex,
+  hasSizeOrPackaging,
+  normalizeListName,
+  normalizeName,
+  singularize,
+} from './normalize';
 
 const catalog = buildAliasIndex([
   { canonical_name: 'green onion', aliases: ['scallion', 'scallions', 'spring onion'] },
@@ -82,5 +88,105 @@ describe('singularize', () => {
     ['pasta', 'pasta'],
   ])('%s -> %s', (word, singular) => {
     expect(singularize(word)).toBe(singular);
+  });
+});
+
+// #83: the grocery list ignores sizes and packaging; the recipe does not.
+describe('normalizeListName', () => {
+  test.each([
+    ['medium carrots', 'carrot', null],
+    ['medium carrot', 'carrot', null],
+    ['carrots', 'carrot', null],
+    ['medium yellow onion', 'yellow onion', null],
+    ['small bunch cilantro', 'cilantro', 'bunch'],
+    ['small bunch green onion', 'green onion', 'bunch'],
+    ['small head red cabbage', 'red cabbage', 'head'],
+    ['crowns broccoli', 'broccoli', 'crown'],
+    ['jar diced pimento', 'pimento', 'jar'],
+    ['large cloves garlic', 'garlic', 'clove'],
+    ['large clove garlic', 'garlic', 'clove'],
+    ['stick butter', 'butter', 'stick'],
+    ['block cream cheese', 'cream cheese', 'block'],
+    ['bag spinach', 'spinach', 'bag'],
+    ['package cream cheese', 'cream cheese', 'package'],
+    ['can diced tomatoes', 'tomato', 'can'],
+    ['jumbo eggs', 'egg', null],
+    ['extra-large eggs', 'egg', null],
+    ['extra large eggs', 'egg', null],
+    ['Large  Medium Carrots', 'carrot', null],
+    ['bunches cilantro', 'cilantro', 'bunch'],
+  ])('%s -> %s (%s)', (name, plain, packaging) => {
+    expect(normalizeListName(name, empty)).toEqual({ name: plain, packaging });
+  });
+
+  test('the first packaging word is the one reported', () => {
+    expect(normalizeListName('small bunch head lettuce', empty)).toEqual({
+      name: 'lettuce',
+      packaging: 'bunch',
+    });
+  });
+
+  test('words that change the product stay', () => {
+    for (const [name, kept] of [
+      ['whole nutmeg', 'whole nutmeg'],
+      ['whole cloves', 'whole clove'],
+      ['ground beef', 'ground beef'],
+      ['smoked paprika', 'smoked paprika'],
+      ['shredded cheese', 'shredded cheese'],
+      ['cloves', 'clove'],
+    ] as const) {
+      expect(normalizeListName(name, empty)).toEqual({ name: kept, packaging: null });
+    }
+  });
+
+  test('a name that is only a size or packaging word is left whole', () => {
+    expect(normalizeListName('large', empty).name).toBe('large');
+    expect(normalizeListName('bunch', empty).name).toBe('bunch');
+    expect(normalizeListName('extra large', empty).name).toBe('extra large');
+  });
+
+  test('trailing words are not touched', () => {
+    expect(normalizeListName('garlic cloves', empty).name).toBe('garlic clove');
+    expect(normalizeListName('tomatoes in a can', empty).name).toBe('tomatoes in a can');
+  });
+
+  test('then prep, plurals and catalog aliases apply, as for any name', () => {
+    expect(normalizeListName('medium scallions, sliced', catalog)).toEqual({
+      name: 'green onion',
+      packaging: null,
+    });
+    expect(normalizeListName('small bunch scallions', catalog)).toEqual({
+      name: 'green onion',
+      packaging: 'bunch',
+    });
+    expect(normalizeListName('large eggs', catalog)).toEqual({ name: 'egg', packaging: null });
+  });
+
+  test('an old catalog entry that kept its size is found through its alias', () => {
+    const migrated = buildAliasIndex([{ canonical_name: 'carrot', aliases: ['medium carrot'] }]);
+    expect(normalizeListName('medium carrots', migrated).name).toBe('carrot');
+  });
+});
+
+describe('normalizeName is not the list name', () => {
+  test('it keeps sizes and packaging, so a saved recipe line says what the recipe said', () => {
+    expect(normalizeName('medium carrots', empty)).toBe('medium carrot');
+    expect(normalizeName('small bunch cilantro', empty)).toBe('small bunch cilantro');
+    expect(normalizeName('large cloves garlic', empty)).toBe('large cloves garlic');
+  });
+});
+
+describe('hasSizeOrPackaging', () => {
+  test('is true when the list would drop a leading word', () => {
+    expect(hasSizeOrPackaging('Medium Carrots')).toBe(true);
+    expect(hasSizeOrPackaging('small bunch cilantro')).toBe(true);
+    expect(hasSizeOrPackaging('jar diced pimento')).toBe(true);
+  });
+
+  test('is false otherwise', () => {
+    expect(hasSizeOrPackaging('carrots')).toBe(false);
+    expect(hasSizeOrPackaging('whole cloves')).toBe(false);
+    expect(hasSizeOrPackaging('large')).toBe(false);
+    expect(hasSizeOrPackaging('garlic cloves')).toBe(false);
   });
 });
