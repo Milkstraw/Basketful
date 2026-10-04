@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest';
-import { servingsMultiplier, weekStart } from './servings';
+import { servingsFor, servingsMultiplier, stepPlannedServings, weekStart } from './servings';
 
 describe('servingsMultiplier', () => {
   test.each([
@@ -12,6 +12,33 @@ describe('servingsMultiplier', () => {
     [4, 0, 1],
   ])('want %s of a recipe making %s -> %s', (wanted, makes, expected) => {
     expect(servingsMultiplier(wanted, makes)).toBe(expected);
+  });
+});
+
+test('servingsFor: what a stored multiplier stands for', () => {
+  expect(servingsFor(4, 1.5)).toBe(6);
+  expect(servingsFor(6, 1.25)).toBe(7.5);
+  expect(servingsFor(3, 1 / 3)).toBe(1);
+});
+
+describe('stepPlannedServings', () => {
+  test.each([
+    [6, 1, 4, 7], // a yield of 4 steps one serving at a time
+    [6, -1, 4, 5],
+    [2, 1, 2, 3], // 1.5x
+    [8, 1, 8, 10], // 9 of 8 rounds to 1.25x: the tap lands on what the plan holds
+    [8, -1, 8, 6],
+    [12, 1, 12, 15], // a single tap is never undone by the rounding
+    [12, -1, 12, 9],
+    [6, 1, 6, 7.5],
+    [7.5, 1, 6, 9],
+    [7.5, -1, 6, 6],
+    [2, -1, 8, 2], // already at the 0.25 floor
+    [1, -1, 1, 1],
+  ] as const)('from %s, a tap of %s on a recipe making %s -> %s', (from, delta, makes, to) => {
+    expect(stepPlannedServings(from, delta, makes)).toBe(to);
+    // And it is exactly what the plan will store.
+    expect(servingsFor(makes, servingsMultiplier(to, makes))).toBe(to);
   });
 });
 

@@ -2,6 +2,7 @@
 // screen shows out.
 import { versionLabel, type VersionRef } from '@/features/recipes/versions';
 import type { PlanLine } from '@/lib/ingredients/merge';
+import { servingsFor } from '@/lib/servings';
 import { END } from './move';
 import { dayLabel } from './weeks';
 
@@ -54,7 +55,7 @@ export function cardVersion(recipe: PlanRecipe): PlanVersion | undefined {
 /** Servings the multiplier stands for, or null when the recipe's yield is unknown. */
 export function cardServings(recipe: PlanRecipe): number | null {
   const servings = cardVersion(recipe)?.servings;
-  return servings ? Math.round(servings * recipe.servings_multiplier * 100) / 100 : null;
+  return servings ? servingsFor(servings, recipe.servings_multiplier) : null;
 }
 
 /**
