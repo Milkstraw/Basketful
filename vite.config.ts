@@ -47,6 +47,9 @@ export default defineConfig({
   server: { proxy: { '/.netlify/functions': 'http://localhost:9999' } },
   test: {
     environment: 'jsdom',
+    // One jsdom per worker instead of one per test file, with each file still
+    // in its own VM context: about three times faster than the default pool.
+    pool: 'vmThreads',
     globals: true,
     // Pins Date so the suite does not depend on what week it really is.
     setupFiles: ['./src/test/setup.ts'],

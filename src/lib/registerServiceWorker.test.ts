@@ -24,10 +24,10 @@ describe('registerServiceWorker', () => {
     const register = vi.fn().mockResolvedValue(undefined);
     const listeners: Record<string, () => void> = {};
     vi.stubGlobal('navigator', { serviceWorker: { register } });
-    vi.stubGlobal('window', {
-      addEventListener: (event: string, cb: () => void) => {
-        listeners[event] = cb;
-      },
+    // Spy rather than stub `window`: under the vmThreads pool `window` is a
+    // non-configurable global and cannot be replaced.
+    vi.spyOn(window, 'addEventListener').mockImplementation((event, cb) => {
+      listeners[event] = cb as () => void;
     });
 
     registerServiceWorker(false);
