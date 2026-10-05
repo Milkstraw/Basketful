@@ -43,7 +43,7 @@ export default defineConfig({
     'import.meta.env.VITE_APP_RELEASE': JSON.stringify(APP_RELEASE),
     'import.meta.env.VITE_APP_VERSION': JSON.stringify(APP_VERSION),
   },
-  // `npm run dev:functions` serves the Netlify functions on 9999 in local dev.
+  // `scripts/netlify-local.sh` serves the Netlify functions on 9999 in local dev.
   server: { proxy: { '/.netlify/functions': 'http://localhost:9999' } },
   test: {
     environment: 'jsdom',
