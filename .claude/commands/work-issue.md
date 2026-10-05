@@ -9,8 +9,7 @@ repeated here; this is the checklist.
 
 ## 1. Understand it
 
-- Read the issue, its comments, and any linked spec. Read `CLAUDE.md` if you
-  have not this session.
+- Read the issue, its comments, and any linked spec.
 - **Check for the `ready` label.** Without it, do not build: if the
   acceptance criteria are missing or unclear, draft them in a comment, ask the
   owner to approve and label it `ready`, and stop. If it carries

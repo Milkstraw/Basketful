@@ -7,9 +7,10 @@ any code.
 ## Where things are
 
 - `PLAN.md` is the product spec. Section 10 is the test plan; section 12 is
-  the design. When the spec and your instinct disagree, the spec wins. When
-  the spec is silent, pick the simplest option, note it in your final
-  message, and keep going.
+  the design. When `PLAN.md` and your instinct disagree, `PLAN.md` wins.
+  When it is silent on a detail the acceptance criteria leave open, pick the
+  simplest option, note it in your final message, and keep going. Ambiguous
+  acceptance criteria are different: ask on the issue (step 4 below).
 - **GitHub Issues are the work queue.** Every bug and feature is an issue
   before it is code. See "How work flows" below.
 - `docs/specs/` holds the spec files for work too big to specify in an issue
