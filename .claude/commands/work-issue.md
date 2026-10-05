@@ -51,8 +51,8 @@ npm run lint && npm run typecheck && npm test
 ```
 
 Act on the result, never on a pipe into grep. Run the Playwright smoke test
-for the area if one exists. Then `/code-review high` on the diff against
-`origin/main`; fix what is real.
+for the area if one exists and WebKit is installed (see `CLAUDE.md`). Then
+`/code-review high` on the diff against `origin/main`; fix what is real.
 
 ## 5. Open the PR
 

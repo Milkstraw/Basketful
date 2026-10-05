@@ -1,13 +1,25 @@
 # Basketful — builder notes
 
 You are building Basketful, a private meal-planning and grocery-list web app
-for a two-person household. Read this file, then `PLAN.md`, before writing
-any code.
+for a two-person household.
 
 ## Where things are
 
-- `PLAN.md` is the product spec. Section 10 is the test plan; section 12 is
-  the design. When `PLAN.md` and your instinct disagree, `PLAN.md` wins.
+- `PLAN.md` is the product spec, about 1,800 lines. Before writing code,
+  read the sections the work touches rather than the whole file:
+
+  | The work touches                   | Read                                                 |
+  | ---------------------------------- | ---------------------------------------------------- |
+  | Tables, migrations, RLS, RPCs      | §3 data model, §5 auth and access                    |
+  | A feature                          | its part of §4, its entries in §6, its screen in §7 |
+  | Anything visual                    | §12 design                                           |
+  | Tests                              | §10 test plan                                        |
+  | A new dependency                   | §2 stack                                             |
+  | Where a file goes                  | §9 repo layout                                       |
+  | The admin portal or the home page  | §14, §15                                             |
+
+  §8 is the finished phase plan and §13 is not to be built.
+  When `PLAN.md` and your instinct disagree, `PLAN.md` wins.
   When it is silent on a detail the acceptance criteria leave open, pick the
   simplest option, note it in your final message, and keep going. Ambiguous
   acceptance criteria are different: ask on the issue (step 4 below).
@@ -19,9 +31,9 @@ any code.
 - `docs/TASKS.md` is the frozen record of phases 0–8. Read it for history;
   do not add new tasks to it.
 - `docs/design/reference-dribbble.jpg` is the visual reference and
-  `docs/design/mockups/*.dc.html` are the six screen mockups. Section 12 of
-  the spec lists the exact colors, type, and component sizes lifted from
-  them; use those values, do not re-derive from the image.
+  `docs/design/mockups/*.dc.html` are the five screen mockups and the app
+  icon. Section 12 of the spec lists the exact colors, type, and component
+  sizes lifted from them; use those values, do not re-derive from the image.
 
 ## How work flows
 
@@ -39,12 +51,12 @@ any code.
      non-goals. If the issue lacks them, add them as a comment and get a nod
      before building.
    - **Everything else** (a feature, a migration, an RLS policy or RPC, more
-     than one screen, or anything you are unsure about): write
+     than one screen): write
      `docs/specs/<issue#>-<slug>.md` from the template as the branch's first
      commit and link it from the issue. The file is the source of truth; the
      issue points at it.
-   - If a small fix turns out bigger, promote it to a spec file before going
-     further.
+   - **Unsure:** start in the issue. If writing the criteria shows it is
+     bigger, promote it to a spec file before writing code.
 3. **One branch per issue, from the latest `main`.** Name it
    `<type>/<issue#>-<slug>` where type is `fix`, `feat`, `chore`, or `docs`
    (for example `fix/47-ingredient-row-overflow`). If the session was started
@@ -113,6 +125,8 @@ npm run lint && npm run typecheck && npm test
 
 All three must pass. If a Playwright smoke test exists for the area you
 touched, run it against `npm run dev:local` too (`npx supabase start` first).
+The suite runs in WebKit; where only Chromium is installed, as in cloud
+sessions, skip the local run and read the PR's `e2e` job instead.
 
 If you changed `src/lib/ingredients/**`, the step matcher, or the allergy groups, and the
 owner has shared a Settings export, also run
