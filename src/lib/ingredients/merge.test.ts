@@ -1,4 +1,5 @@
 import { describe, expect, test } from 'vitest';
+import { PACKAGING_WORDS } from './normalize';
 import { mergeIngredients, purchaseHint, type CatalogEntry, type PlanLine } from './merge';
 
 const WINCO = 'winco';
@@ -261,5 +262,139 @@ describe('flags, stores, categories, sources', () => {
       },
     ]);
     expect(item!.quantity_display).toBe('3');
+  });
+});
+
+// #83: the list ignores sizes and packaging; the sources keep each line as written.
+describe('sizes and packaging (#83)', () => {
+  const carrots = [
+    { name: 'medium carrots', quantity: 4, raw_text: '4 medium carrots' },
+    { name: 'carrots', quantity: 2, raw_text: '2 carrots' },
+  ];
+
+  test('"4 medium carrots" and "2 carrots" are one carrot row: 6', () => {
+    const items = merge(carrots);
+    expect(items).toHaveLength(1);
+    expect(items[0]).toMatchObject({ name: 'carrot', quantity: 6, quantity_display: '6' });
+  });
+
+  test('"1 medium yellow onion" and "1 yellow onion" are one row: 2', () => {
+    const items = merge([
+      { name: 'medium yellow onion', quantity: 1 },
+      { name: 'yellow onion', quantity: 1 },
+    ]);
+    expect(items).toHaveLength(1);
+    expect(items[0]).toMatchObject({ name: 'yellow onion', quantity_display: '2' });
+  });
+
+  test('"1 small bunch cilantro" is counted in bunches, and merges with "1 bunch cilantro"', () => {
+    expect(display([{ name: 'small bunch cilantro', quantity: 1 }])).toBe('1 bunch');
+    const items = merge([
+      { name: 'small bunch cilantro', quantity: 1 },
+      { name: 'cilantro', quantity: 1, unit: 'bunch' },
+    ]);
+    expect(items).toHaveLength(1);
+    expect(items[0]).toMatchObject({ name: 'cilantro', quantity: 2, unit: 'bunch' });
+    expect(items[0]!.quantity_display).toBe('2 bunches');
+  });
+
+  test('"large cloves garlic" and "garlic" in cloves are one row', () => {
+    const items = merge([
+      { name: 'large cloves garlic', quantity: 2 },
+      { name: 'garlic', quantity: 3, unit: 'clove' },
+    ]);
+    expect(items).toHaveLength(1);
+    expect(items[0]).toMatchObject({ name: 'garlic', quantity: 5, unit: 'clove' });
+  });
+
+  test('a unit on the line wins over the packaging word', () => {
+    const items = merge([{ name: 'jar pimento', quantity: 8, unit: 'oz' }]);
+    expect(items[0]).toMatchObject({ name: 'pimento', quantity: 8, unit: 'oz' });
+  });
+
+  test('whole cloves and whole nutmeg stay their own rows, apart from the ground spices', () => {
+    const items = merge([
+      { name: 'whole cloves', quantity: 5 },
+      { name: 'whole nutmeg', quantity: 0.5 },
+      { name: 'ground cloves', quantity: 1, unit: 'tsp' },
+      { name: 'ground nutmeg', quantity: 1, unit: 'tsp' },
+    ]);
+    expect(items.map((i) => i.name)).toEqual([
+      'whole clove',
+      'whole nutmeg',
+      'ground clove',
+      'ground nutmeg',
+    ]);
+  });
+
+  test('the sources keep each line as the recipe wrote it', () => {
+    const [item] = merge(carrots);
+    expect(item!.sources.map((s) => s.raw_text)).toEqual(['4 medium carrots', '2 carrots']);
+    // The packaging word is for the list's total, not the line's own unit.
+    const [bunch] = merge([
+      { name: 'small bunch cilantro', quantity: 1, raw_text: '1 small bunch cilantro' },
+    ]);
+    expect(bunch!.sources[0]).toMatchObject({ raw_text: '1 small bunch cilantro', unit: null });
+  });
+
+  test('an item is filed under the catalog entry for the plain name', () => {
+    const catalog = [
+      entry({ canonical_name: 'carrot', category: 'Produce', store_id: COSTCO, is_staple: true }),
+    ];
+    const [item] = merge(carrots, catalog);
+    expect(item).toMatchObject({
+      name: 'carrot',
+      store_id: COSTCO,
+      category: 'Produce',
+      is_staple: true,
+    });
+  });
+
+  test('an old catalog entry that kept its size is reached through its alias', () => {
+    const catalog = [
+      entry({ canonical_name: 'carrot', aliases: ['medium carrot'], category: 'Produce' }),
+    ];
+    expect(merge([{ name: 'medium carrots', quantity: 1 }], catalog)[0]).toMatchObject({
+      name: 'carrot',
+      category: 'Produce',
+    });
+  });
+
+  test('every packaging word a line can be counted in has a plural', () => {
+    for (const word of PACKAGING_WORDS) {
+      const text = display([{ name: `large ${word} thing`, quantity: 2 }]);
+      expect(text, word).toMatch(/^2 \w+s$|^2 bunches$/);
+    }
+  });
+
+  test('"1 small bunch of cilantro" is filed as cilantro, not "of cilantro"', () => {
+    expect(merge([{ name: 'small bunch of cilantro', quantity: 1 }])[0]).toMatchObject({
+      name: 'cilantro',
+      quantity_display: '1 bunch',
+    });
+  });
+
+  test('medium grain rice is not medium rice, and small and large curd are two items', () => {
+    const items = merge([
+      { name: 'medium grain rice', quantity: 1, unit: 'cup' },
+      { name: 'rice', quantity: 1, unit: 'cup' },
+      { name: 'small curd cottage cheese', quantity: 1, unit: 'cup' },
+      { name: 'large curd cottage cheese', quantity: 1, unit: 'cup' },
+    ]);
+    expect(items.map((i) => i.name)).toEqual([
+      'medium grain rice',
+      'rice',
+      'small curd cottage cheese',
+      'large curd cottage cheese',
+    ]);
+  });
+
+  test('a name with no size or packaging merges exactly as before', () => {
+    expect(
+      display([
+        { name: 'flour', quantity: 2, unit: 'cup' },
+        { name: 'flour', quantity: 1, unit: 'cup' },
+      ]),
+    ).toBe('3 cups');
   });
 });
