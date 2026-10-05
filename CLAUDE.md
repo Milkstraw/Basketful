@@ -23,6 +23,8 @@ for a two-person household.
   When it is silent on a detail the acceptance criteria leave open, pick the
   simplest option, note it in your final message, and keep going. Ambiguous
   acceptance criteria are different: ask on the issue (step 4 below).
+- `README.md` covers setup, local development, and operations. This file is
+  the rulebook for people and agents alike; `CONTRIBUTING.md` points here.
 - **GitHub Issues are the work queue.** Every bug and feature is an issue
   before it is code. See "How work flows" below.
 - `docs/specs/` holds the spec files for work too big to specify in an issue
@@ -45,6 +47,8 @@ for a two-person household.
    tells you to) once they have approved the acceptance criteria. Never build
    an issue without `ready`, and never apply it on your own judgement — draft
    the criteria, ask, and wait.
+   The owner can waive the issue for a chore in chat; say so in the commit
+   messages and the PR. Dependabot's grouped update PRs need no issue.
 2. **Acceptance criteria before code, sized to the work.**
    - **Small** (one area, obvious fix, no schema/RLS/RPC change): the spec is
      the issue body — context, Given/When/Then acceptance criteria,
@@ -62,7 +66,9 @@ for a two-person household.
    (for example `fix/47-ingredient-row-overflow`). If the session was started
    on an assigned branch (`claude/...`), use that branch instead and carry the
    issue number in every commit and the PR. One issue per branch; do not fold
-   unrelated fixes in — open another issue.
+   unrelated fixes in — open another issue. The exception is a batch of small
+   fixes the owner asks for together: name every issue in the commits and
+   the PR.
 4. **Work in the open, but no PR yet.** Commit and push to the issue branch
    as you go. Post short progress notes or questions on the issue, not in a
    PR. When the acceptance criteria are ambiguous, ask on the issue, add
@@ -107,9 +113,9 @@ against the files. If another schema issue already has an open branch, leave you
   sequences of inserts.
 - Row-level security on every household table. The service-role key is used
   only inside Netlify functions, never shipped to the browser.
-- Pure logic (`src/lib/**`, `src/features/tagging/**`,
-  `netlify/functions/lib/extract/**`) takes plain data in and returns plain
-  data out. No Supabase calls inside it. Every pure module has Vitest tests
+- Pure logic (`src/lib/**` apart from `supabase.ts` and the browser helpers,
+  `src/features/tagging/**`, `netlify/functions/lib/extract/**`) takes plain
+  data in and returns plain data out. No Supabase calls inside it. Every pure module has Vitest tests
   before the feature that uses it is considered done.
 - Never skip, disable, or quarantine a failing test to get green.
 - Do not add dependencies beyond the ones section 2 of the spec names
