@@ -1,15 +1,30 @@
 # Basketful — builder notes
 
 You are building Basketful, a private meal-planning and grocery-list web app
-for a two-person household. Read this file, then `PLAN.md`, before writing
-any code.
+for a two-person household.
 
 ## Where things are
 
-- `PLAN.md` is the product spec. Section 10 is the test plan; section 12 is
-  the design. When the spec and your instinct disagree, the spec wins. When
-  the spec is silent, pick the simplest option, note it in your final
-  message, and keep going.
+- `PLAN.md` is the product spec, about 1,800 lines. Before writing code,
+  read the sections the work touches rather than the whole file:
+
+  | The work touches                   | Read                                                 |
+  | ---------------------------------- | ---------------------------------------------------- |
+  | Tables, migrations, RLS, RPCs      | §3 data model, §5 auth and access                    |
+  | A feature                          | its part of §4, its entries in §6, its screen in §7 |
+  | Anything visual                    | §12 design                                           |
+  | Tests                              | §10 test plan                                        |
+  | A new dependency                   | §2 stack                                             |
+  | Where a file goes                  | §9 repo layout                                       |
+  | The admin portal or the home page  | §14, §15                                             |
+
+  §8 is the finished phase plan and §13 is not to be built.
+  When `PLAN.md` and your instinct disagree, `PLAN.md` wins.
+  When it is silent on a detail the acceptance criteria leave open, pick the
+  simplest option, note it in your final message, and keep going. Ambiguous
+  acceptance criteria are different: ask on the issue (step 4 below).
+- `README.md` covers setup, local development, and operations. This file is
+  the rulebook for people and agents alike; `CONTRIBUTING.md` points here.
 - **GitHub Issues are the work queue.** Every bug and feature is an issue
   before it is code. See "How work flows" below.
 - `docs/specs/` holds the spec files for work too big to specify in an issue
@@ -18,9 +33,9 @@ any code.
 - `docs/TASKS.md` is the frozen record of phases 0–8. Read it for history;
   do not add new tasks to it.
 - `docs/design/reference-dribbble.jpg` is the visual reference and
-  `docs/design/mockups/*.dc.html` are the six screen mockups. Section 12 of
-  the spec lists the exact colors, type, and component sizes lifted from
-  them; use those values, do not re-derive from the image.
+  `docs/design/mockups/*.dc.html` are the five screen mockups and the app
+  icon. Section 12 of the spec lists the exact colors, type, and component
+  sizes lifted from them; use those values, do not re-derive from the image.
 
 ## How work flows
 
@@ -32,24 +47,28 @@ any code.
    tells you to) once they have approved the acceptance criteria. Never build
    an issue without `ready`, and never apply it on your own judgement — draft
    the criteria, ask, and wait.
+   The owner can waive the issue for a chore in chat; say so in the commit
+   messages and the PR. Dependabot's grouped update PRs need no issue.
 2. **Acceptance criteria before code, sized to the work.**
    - **Small** (one area, obvious fix, no schema/RLS/RPC change): the spec is
      the issue body — context, Given/When/Then acceptance criteria,
      non-goals. If the issue lacks them, add them as a comment and get a nod
      before building.
    - **Everything else** (a feature, a migration, an RLS policy or RPC, more
-     than one screen, or anything you are unsure about): write
+     than one screen): write
      `docs/specs/<issue#>-<slug>.md` from the template as the branch's first
      commit and link it from the issue. The file is the source of truth; the
      issue points at it.
-   - If a small fix turns out bigger, promote it to a spec file before going
-     further.
+   - **Unsure:** start in the issue. If writing the criteria shows it is
+     bigger, promote it to a spec file before writing code.
 3. **One branch per issue, from the latest `main`.** Name it
    `<type>/<issue#>-<slug>` where type is `fix`, `feat`, `chore`, or `docs`
    (for example `fix/47-ingredient-row-overflow`). If the session was started
    on an assigned branch (`claude/...`), use that branch instead and carry the
    issue number in every commit and the PR. One issue per branch; do not fold
-   unrelated fixes in — open another issue.
+   unrelated fixes in — open another issue. The exception is a batch of small
+   fixes the owner asks for together: name every issue in the commits and
+   the PR.
 4. **Work in the open, but no PR yet.** Commit and push to the issue branch
    as you go. Post short progress notes or questions on the issue, not in a
    PR. When the acceptance criteria are ambiguous, ask on the issue, add
@@ -94,9 +113,9 @@ against the files. If another schema issue already has an open branch, leave you
   sequences of inserts.
 - Row-level security on every household table. The service-role key is used
   only inside Netlify functions, never shipped to the browser.
-- Pure logic (`src/lib/**`, `src/features/tagging/**`,
-  `netlify/functions/lib/extract/**`) takes plain data in and returns plain
-  data out. No Supabase calls inside it. Every pure module has Vitest tests
+- Pure logic (`src/lib/**` apart from `supabase.ts` and the browser helpers,
+  `src/features/tagging/**`, `netlify/functions/lib/extract/**`) takes plain
+  data in and returns plain data out. No Supabase calls inside it. Every pure module has Vitest tests
   before the feature that uses it is considered done.
 - Never skip, disable, or quarantine a failing test to get green.
 - Do not add dependencies beyond the ones section 2 of the spec names
@@ -112,6 +131,8 @@ npm run lint && npm run typecheck && npm test
 
 All three must pass. If a Playwright smoke test exists for the area you
 touched, run it against `npm run dev:local` too (`npx supabase start` first).
+The suite runs in WebKit; where only Chromium is installed, as in cloud
+sessions, skip the local run and read the PR's `e2e` job instead.
 
 If you changed `src/lib/ingredients/**`, the step matcher, or the allergy groups, and the
 owner has shared a Settings export, also run
@@ -138,17 +159,27 @@ Users see the version from `package.json` in Settings, and a "What's new"
 card after each release (spec `docs/specs/REL-01-05-release-notes.md`). The
 notes live in `src/features/releases/notes.ts`.
 
-- A change a user would notice adds one line to the `next` entry at the top
-  (create it as `{ version: 'next', date: '', new: [], fixed: [] }` if it is
-  not there). Put it under `new` or `fixed`. Refactors, tests, admin-only and
-  owner-only changes get no line.
-- Write it for the household, not the codebase: "The shopping list no longer
-  loses items offline." Not task ids, not function names. One sentence, ending
-  in a full stop, no emoji.
-- A release to `main` renames `next` to the new version, dates it, and bumps
-  `package.json` (a feature bumps the minor number, a fix-only release bumps
-  the patch number) in the same commit. `notes.test.ts` fails if the two
-  disagree.
+Every PR with a change a user would notice is its own release, so each update
+reaches the household with a version number and a list of what changed. A PR
+with no such change (refactors, tests, admin-only and owner-only changes)
+gets no release and no line.
+
+- Add an entry at the top of `RELEASE_NOTES` with the next version and
+  today's date, and set the same version with
+  `npm version <x.y.z> --no-git-tag-version`, which updates `package.json`
+  and `package-lock.json`. Same commit. Anything new bumps the minor number
+  (1.1.0 to 1.2.0); fixes alone bump the patch number (1.1.0 to 1.1.1).
+  `notes.test.ts` fails if the entry and `package.json` disagree. Do not use
+  a `next` entry.
+- One line per change, under `new` or `fixed`. Write it for the household,
+  not the codebase: "The shopping list no longer loses items offline." Not
+  task ids, not function names. One sentence, ending in a full stop, no
+  emoji.
+- Parallel PRs can claim the same version. Whenever you merge `main` into the
+  branch and `main` has released since, keep `main`'s entries, put yours
+  back on top, renumber it from `main`'s version, re-date it, and bump again.
+  The PR's version is settled only when its branch is up to date with
+  `main`.
 
 ## Commit style
 
