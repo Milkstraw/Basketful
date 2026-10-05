@@ -34,7 +34,7 @@ const SHORT_UNIT: Record<string, string> = {
   deciliter: 'dl',
 };
 // Sizes describe the item, they are not something you buy by.
-const SIZE_WORDS = new Set(['large', 'medium', 'small']);
+export const SIZE_WORDS = new Set(['large', 'medium', 'small']);
 
 const OPTIONAL_PREFIX = /^optional\s*:\s*/i;
 const OPTIONAL_PAREN = /\s*\(\s*optional\s*\)/i;

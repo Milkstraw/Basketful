@@ -6,7 +6,7 @@
 | **Spec**          | `PLAN.md` §4.5, §4.7, §12 (nav)                     |
 | **Depends on**    | nothing                                             |
 | **Blocks**        | nothing                                             |
-| **Status**        | Not started                                         |
+| **Status**        | Done (`df1f451`, on `main` via #61)                                         |
 
 ## Context
 
@@ -57,15 +57,15 @@
 
 ## Acceptance Criteria
 
-- [ ] Given this week's plan is `done`, When `/plan` opens, Then it lands on
+- [x] Given this week's plan is `done`, When `/plan` opens, Then it lands on
       the week containing today, not the following week.
-- [ ] Given this week has no list and next week does, When `/shop` opens, Then
+- [x] Given this week has no list and next week does, When `/shop` opens, Then
       it lands on the week containing today.
-- [ ] Given any state at all, When either redirect renders, Then it navigates
+- [x] Given any state at all, When either redirect renders, Then it navigates
       on the first render and issues no plan query of its own.
-- [ ] Given `week_start_dow` is 1 and today is Sunday, When `/plan` opens,
+- [x] Given `week_start_dow` is 1 and today is Sunday, When `/plan` opens,
       Then it lands on the preceding Monday — the week containing today.
-- [ ] `usePlanStatus` and `usePlanListState` have no remaining callers and are
+- [x] `usePlanStatus` and `usePlanListState` have no remaining callers and are
       deleted; nothing imports them.
 
 ## Edge Cases

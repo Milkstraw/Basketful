@@ -13,6 +13,7 @@ import { WhatsNewGate } from '@/features/releases/WhatsNewGate';
 import { useHousehold } from '@/features/auth/AuthProvider';
 import { activeWeekStart } from '@/features/plans/weeks';
 import { usePlanDefaults } from '@/features/recipes/detailApi';
+import { SchemaBanner } from './SchemaBanner';
 import { TransitionStage, useCurrentPathname } from './PageTransition';
 import { TAB_PATHS, tabPath, type TabPath } from './motion';
 
@@ -107,6 +108,7 @@ export function AppShell() {
         <main className="mx-auto max-w-[720px] px-6 pt-4 pb-[calc(112px+env(safe-area-inset-bottom))] md:px-8 md:pb-8">
           <OfflineBanner />
           <UpdateBanner />
+          <SchemaBanner />
           <TransitionStage>
             <Outlet />
           </TransitionStage>

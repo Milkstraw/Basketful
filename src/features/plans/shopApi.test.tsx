@@ -1,5 +1,6 @@
 import { act, renderHook, waitFor } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { createQueryClient } from '@/app/queryClient';
 import { beforeEach, expect, test, vi } from 'vitest';
 import {
   isNetworkError,
@@ -7,7 +8,9 @@ import {
   markPending,
   pendingMutations,
   releasePending,
+  usePlanItems,
   usePlanItemsRealtime,
+  useQuickAddItem,
   useToggleChecked,
 } from './shopApi';
 
@@ -18,6 +21,9 @@ const subscribe = vi.fn<(onStatus?: StatusCallback) => typeof CHANNEL_HANDLE>(()
 const channel = vi.fn();
 const removeChannel = vi.fn();
 const update = vi.fn();
+const rpc = vi.fn();
+const selectItems = vi.fn();
+const reportError = vi.fn();
 
 vi.mock('@/lib/supabase', () => ({
   supabase: {
@@ -26,11 +32,16 @@ vi.mock('@/lib/supabase', () => ({
       return { on: (...onArgs: unknown[]) => (on(...onArgs), { subscribe }) };
     },
     removeChannel: (...args: unknown[]) => removeChannel(...args),
-    from: () => ({ update: () => ({ eq: () => update() }) }),
+    from: () => ({
+      update: () => ({ eq: () => update() }),
+      select: () => ({ eq: () => ({ order: () => selectItems() }) }),
+    }),
+    rpc: (...args: unknown[]) => rpc(...args),
   },
 }));
 
 vi.mock('sonner', () => ({ toast: { error: vi.fn() } }));
+vi.mock('@/lib/report', () => ({ reportError: (...args: unknown[]) => reportError(...args) }));
 
 beforeEach(() => {
   on.mockReset();
@@ -39,6 +50,9 @@ beforeEach(() => {
   channel.mockReset();
   removeChannel.mockReset();
   update.mockReset();
+  rpc.mockReset();
+  selectItems.mockReset();
+  reportError.mockReset();
   pendingMutations.clear();
 });
 
@@ -257,4 +271,213 @@ test('a server rejection is not retried', async () => {
 
   await waitFor(() => expect(result.current.isError).toBe(true));
   expect(update).toHaveBeenCalledTimes(1);
+});
+
+// #79: quick-add goes through the RPC with the week, so a week with no plan row
+// still gets its item.
+const WEEK = '2026-10-04';
+const plan = (week = WEEK) => ['plans', 'h1', week] as const;
+const add = (over: Record<string, unknown> = {}) => ({
+  householdId: 'h1',
+  week: WEEK,
+  storeId: 'winco',
+  name: 'milk',
+  ...over,
+});
+const MILK = [{ id: 'i1', name: 'milk' }];
+const settle = () => new Promise((resolve) => setTimeout(resolve, 30));
+
+test('quick-add calls the RPC with the household, week, store and name', async () => {
+  rpc.mockResolvedValue({ data: 'plan-1', error: null });
+  selectItems.mockResolvedValue({ data: MILK, error: null });
+  const { result } = renderHook(() => useQuickAddItem(), { wrapper: wrap(new QueryClient()) });
+
+  await act(() => result.current.mutateAsync(add()));
+
+  expect(rpc).toHaveBeenCalledExactlyOnceWith('quick_add_item', {
+    p_household_id: 'h1',
+    p_week_start: WEEK,
+    p_store_id: 'winco',
+    p_name: 'milk',
+  });
+});
+
+// Without this the plan reaches the page before its items do, the page swaps to
+// its skeleton, and the quick-add field (and the keyboard) goes with it.
+test('the new plan arrives with its items already cached, and the missing plan is refreshed', async () => {
+  rpc.mockResolvedValue({ data: 'plan-1', error: null });
+  selectItems.mockResolvedValue({ data: MILK, error: null });
+  const queryClient = new QueryClient();
+  queryClient.setQueryData(plan(), null);
+  const invalidate = vi.spyOn(queryClient, 'invalidateQueries');
+  const { result } = renderHook(() => useQuickAddItem(), { wrapper: wrap(queryClient) });
+
+  await act(() => result.current.mutateAsync(add()));
+
+  expect(queryClient.getQueryData(itemsKey('plan-1'))).toEqual(MILK);
+  expect(invalidate).toHaveBeenCalledWith({ queryKey: plan() });
+});
+
+// A failed fetch here used to leave nothing cached: the plan then arrived, the
+// items query was pending, and the page showed its skeleton.
+test('if the first items fetch fails, an empty list is cached so the page does not blank', async () => {
+  rpc.mockResolvedValue({ data: 'plan-9', error: null });
+  selectItems.mockResolvedValue({ data: null, error: { message: 'offline' } });
+  const queryClient = new QueryClient();
+  queryClient.setQueryData(plan(), null);
+  const { result } = renderHook(() => useQuickAddItem(), { wrapper: wrap(queryClient) });
+
+  await act(async () => {
+    await expect(result.current.mutateAsync(add())).resolves.toBe('plan-9');
+  });
+
+  expect(queryClient.getQueryData(itemsKey('plan-9'))).toEqual([]);
+  // Marked stale, so the page's own query fills it in when it mounts.
+  expect(queryClient.getQueryState(itemsKey('plan-9'))?.isInvalidated).toBe(true);
+});
+
+test('a week that already has a plan refreshes its items once, and does not refetch the plan', async () => {
+  rpc.mockResolvedValue({ data: 'plan-1', error: null });
+  selectItems.mockResolvedValue({ data: [], error: null });
+  const queryClient = new QueryClient();
+  queryClient.setQueryData(plan(), { id: 'plan-1' });
+  const invalidate = vi.spyOn(queryClient, 'invalidateQueries');
+  const { result } = renderHook(() => ({ items: usePlanItems('plan-1'), add: useQuickAddItem() }), {
+    wrapper: wrap(queryClient),
+  });
+  await waitFor(() => expect(result.current.items.isSuccess).toBe(true));
+  const before = selectItems.mock.calls.length;
+
+  await act(() => result.current.add.mutateAsync(add()));
+  await settle();
+
+  expect(selectItems.mock.calls.length - before).toBe(1);
+  expect(invalidate).toHaveBeenCalledExactlyOnceWith({ queryKey: itemsKey('plan-1') });
+});
+
+// A fetch that began before the insert would otherwise be joined and its stale
+// answer kept until the next poll. An initial load has no data yet, so even an
+// invalidate alone would join it: it is cancelled first.
+test('a fetch already in flight when the item is added does not stand in for the refresh', async () => {
+  rpc.mockResolvedValue({ data: 'plan-1', error: null });
+  let releaseStale!: (answer: unknown) => void;
+  selectItems.mockImplementationOnce(
+    () =>
+      new Promise((resolve) => {
+        releaseStale = resolve;
+      }),
+  );
+  selectItems.mockResolvedValue({ data: MILK, error: null });
+  const queryClient = new QueryClient();
+  queryClient.setQueryData(plan(), { id: 'plan-1' });
+  const { result } = renderHook(() => ({ items: usePlanItems('plan-1'), add: useQuickAddItem() }), {
+    wrapper: wrap(queryClient),
+  });
+
+  let done!: Promise<string>;
+  act(() => {
+    done = result.current.add.mutateAsync(add());
+  });
+  await settle();
+  // The old fetch answers after the insert, with the list as it was before it.
+  await act(async () => releaseStale({ data: [], error: null }));
+  await act(async () => {
+    await done;
+  });
+  await settle();
+
+  expect(queryClient.getQueryData(itemsKey('plan-1'))).toEqual(MILK);
+});
+
+// Every other items refresh holds back while a toggle is in flight; the last
+// toggle to settle refetches, and a fetch before then would put its checkmark back.
+test('a toggle in flight keeps its checkmark: the refresh waits for it', async () => {
+  rpc.mockResolvedValue({ data: 'plan-1', error: null });
+  selectItems.mockResolvedValue({ data: [{ id: 'a', is_checked: false }], error: null });
+  const queryClient = new QueryClient();
+  queryClient.setQueryData(plan(), { id: 'plan-1' });
+  queryClient.setQueryData(itemsKey('plan-1'), [{ id: 'a', is_checked: true }]);
+  const { result } = renderHook(() => useQuickAddItem(), { wrapper: wrap(queryClient) });
+
+  markPending('a');
+  await act(() => result.current.mutateAsync(add()));
+
+  expect(selectItems).not.toHaveBeenCalled();
+  expect(queryClient.getQueryData(itemsKey('plan-1'))).toEqual([{ id: 'a', is_checked: true }]);
+});
+
+// The field stays mounted when the week changes, so the hook's own week can move
+// on while a write is in flight. It must refresh the week it wrote to.
+test('the week changing mid-flight does not redirect the refresh', async () => {
+  let releaseRpc!: (answer: unknown) => void;
+  rpc.mockImplementation(
+    () =>
+      new Promise((resolve) => {
+        releaseRpc = resolve;
+      }),
+  );
+  selectItems.mockResolvedValue({ data: MILK, error: null });
+  const queryClient = new QueryClient();
+  queryClient.setQueryData(plan(), null);
+  queryClient.setQueryData(plan('2026-10-11'), { id: 'next-weeks-plan' });
+  const invalidate = vi.spyOn(queryClient, 'invalidateQueries');
+  const { result, rerender } = renderHook(({ week }) => ({ week, add: useQuickAddItem() }), {
+    wrapper: wrap(queryClient),
+    initialProps: { week: WEEK },
+  });
+
+  let done!: Promise<string>;
+  act(() => {
+    done = result.current.add.mutateAsync(add({ week: result.current.week }));
+  });
+  await settle();
+  rerender({ week: '2026-10-11' });
+  await act(async () => {
+    releaseRpc({ data: 'plan-9', error: null });
+    await done;
+  });
+
+  expect(rpc).toHaveBeenCalledWith(
+    'quick_add_item',
+    expect.objectContaining({ p_week_start: WEEK }),
+  );
+  const keys = invalidate.mock.calls.map((call) => (call[0] as { queryKey: unknown }).queryKey);
+  expect(keys).toContainEqual(plan());
+  expect(keys).not.toContainEqual(plan('2026-10-11'));
+});
+
+test('an item that saved is not undone by a failed refresh of the list', async () => {
+  rpc.mockResolvedValue({ data: 'plan-1', error: null });
+  selectItems.mockResolvedValue({ data: null, error: { message: 'offline' } });
+  const { result } = renderHook(() => useQuickAddItem(), { wrapper: wrap(new QueryClient()) });
+
+  await act(async () => {
+    await expect(result.current.mutateAsync(add())).resolves.toBe('plan-1');
+  });
+});
+
+test('without a household it fails loudly instead of calling the RPC', async () => {
+  const { result } = renderHook(() => useQuickAddItem(), { wrapper: wrap(new QueryClient()) });
+  await act(async () => {
+    await expect(result.current.mutateAsync(add({ householdId: undefined }))).rejects.toThrow(
+      'Quick-add needs a household',
+    );
+  });
+  expect(rpc).not.toHaveBeenCalled();
+});
+
+// The app's own client, not one built here: if its mutation cache stopped
+// reporting, this fails.
+test('a failed quick-add rejects, and the app reports it with reportError', async () => {
+  const failure = { code: '42501', message: 'new row violates row-level security policy' };
+  rpc.mockResolvedValue({ data: null, error: failure });
+  const { result } = renderHook(() => useQuickAddItem(), { wrapper: wrap(createQueryClient()) });
+
+  await act(async () => {
+    await expect(result.current.mutateAsync(add())).rejects.toBe(failure);
+  });
+  expect(reportError).toHaveBeenCalledExactlyOnceWith(failure, {
+    scope: 'mutation',
+    mutationKey: ['quick-add-item'],
+  });
 });

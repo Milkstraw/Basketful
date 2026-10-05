@@ -373,15 +373,23 @@ function ItemSheet({
   );
 }
 
-function QuickAdd({ store, planId }: { store: Store; planId: string }) {
+function QuickAdd({
+  store,
+  householdId,
+  week,
+}: {
+  store: Store;
+  householdId: string | undefined;
+  week: string;
+}) {
   const [text, setText] = useState('');
-  const add = useQuickAddItem(planId);
+  const add = useQuickAddItem();
   const submit = (e: React.FormEvent) => {
     e.preventDefault();
     const name = text.trim();
     if (!name) return;
     add.mutate(
-      { storeId: store.id, name },
+      { householdId, week, storeId: store.id, name },
       { onError: () => toast.error('Could not add that item. Try again.') },
     );
     setText('');
@@ -608,7 +616,7 @@ export function ShoppingPage() {
 
         {selected && (
           <div className="flex flex-col gap-3" data-motion-group>
-            <QuickAdd store={selected} planId={planId!} />
+            <QuickAdd store={selected} householdId={householdId} week={week} />
 
             {/*
             A week with no list at all said so twice: once for the week and

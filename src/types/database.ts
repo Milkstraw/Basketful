@@ -143,6 +143,7 @@ export type Database = {
           created_at: string;
           household_id: string;
           id: string;
+          is_liquid: boolean;
           is_staple: boolean;
           purchase_size: number | null;
           purchase_unit: string | null;
@@ -156,6 +157,7 @@ export type Database = {
           created_at?: string;
           household_id: string;
           id?: string;
+          is_liquid?: boolean;
           is_staple?: boolean;
           purchase_size?: number | null;
           purchase_unit?: string | null;
@@ -169,6 +171,7 @@ export type Database = {
           created_at?: string;
           household_id?: string;
           id?: string;
+          is_liquid?: boolean;
           is_staple?: boolean;
           purchase_size?: number | null;
           purchase_unit?: string | null;
@@ -233,6 +236,7 @@ export type Database = {
           created_at: string;
           id: string;
           is_checked: boolean;
+          is_liquid: boolean;
           is_manual: boolean;
           is_optional: boolean;
           is_skipped: boolean;
@@ -253,6 +257,7 @@ export type Database = {
           created_at?: string;
           id?: string;
           is_checked?: boolean;
+          is_liquid?: boolean;
           is_manual?: boolean;
           is_optional?: boolean;
           is_skipped?: boolean;
@@ -273,6 +278,7 @@ export type Database = {
           created_at?: string;
           id?: string;
           is_checked?: boolean;
+          is_liquid?: boolean;
           is_manual?: boolean;
           is_optional?: boolean;
           is_skipped?: boolean;
@@ -712,6 +718,24 @@ export type Database = {
           },
         ];
       };
+      schema_info: {
+        Row: {
+          id: boolean;
+          schema_version: number;
+          updated_at: string;
+        };
+        Insert: {
+          id?: boolean;
+          schema_version: number;
+          updated_at?: string;
+        };
+        Update: {
+          id?: boolean;
+          schema_version?: number;
+          updated_at?: string;
+        };
+        Relationships: [];
+      };
       stores: {
         Row: {
           aisle_order: string[];
@@ -918,6 +942,7 @@ export type Database = {
         Returns: undefined;
       };
       admin_system_state: { Args: never; Returns: Json };
+      catalog_plain_name: { Args: { p_name: string }; Returns: string };
       copy_last_week: {
         Args: { p_household_id: string; p_week_start: string };
         Returns: string;
@@ -940,8 +965,10 @@ export type Database = {
         Args: { p_data: Json; p_household_id: string };
         Returns: Json;
       };
+      is_common_liquid: { Args: { p_name: string }; Returns: boolean };
       is_household_member: { Args: { household_id: string }; Returns: boolean };
       is_platform_admin: { Args: never; Returns: boolean };
+      merge_size_variant_catalog_entries: { Args: never; Returns: number };
       move_plan_recipe: {
         Args: {
           p_day: number;
@@ -956,9 +983,19 @@ export type Database = {
         Returns: undefined;
       };
       plan_visible: { Args: { plan_id: string }; Returns: boolean };
+      quick_add_item: {
+        Args: {
+          p_household_id: string;
+          p_name: string;
+          p_store_id: string;
+          p_week_start: string;
+        };
+        Returns: string;
+      };
       recipe_is_global: { Args: { recipe_id: string }; Returns: boolean };
       recipe_search_text: { Args: { p_recipe_id: string }; Returns: unknown };
       recipe_visible: { Args: { recipe_id: string }; Returns: boolean };
+      record_schema_version: { Args: { p_version: number }; Returns: undefined };
       save_recipe_version: {
         Args: {
           p_expected_updated_at?: string;

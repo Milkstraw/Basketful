@@ -10,7 +10,7 @@ import { detectTags, type TagDef, type TagInput } from '@/features/tagging/detec
 import { useCatalog } from '@/features/settings/catalogApi';
 import { chipState, tagRows, type Override } from '@/features/tagging/selection';
 import type { TagRow } from '@/features/tagging/selection';
-import { normalizeName, type AliasIndex } from '@/lib/ingredients/normalize';
+import { hasSizeOrPackaging, normalizeName, type AliasIndex } from '@/lib/ingredients/normalize';
 import { parseIngredients } from '@/lib/ingredients/parse';
 import { checkNote, checkRecipe } from '@/lib/ingredients/recipeCheck';
 import { formatInstructions, parseInstructions, type Step } from '@/lib/instructions';
@@ -94,8 +94,18 @@ function rowsToText(rows: IngredientRow[]): string {
   return lines.join('\n');
 }
 
+// A name that starts with a size or packaging word ("medium carrot", "small bunch
+// cilantro") is saved as the recipe wrote it. The catalog keeps such names as
+// aliases of the plain one so the grocery list can merge them (#83); applying
+// them here would turn "4 medium carrots" into "4 carrot" on the recipe page.
+const NO_ALIASES: AliasIndex = new Map();
+
 function normalizeRows(rows: IngredientRow[], aliases: AliasIndex | undefined): IngredientRow[] {
-  return aliases ? rows.map((row) => ({ ...row, name: normalizeName(row.name, aliases) })) : rows;
+  if (!aliases) return rows;
+  return rows.map((row) => ({
+    ...row,
+    name: normalizeName(row.name, hasSizeOrPackaging(row.name) ? NO_ALIASES : aliases),
+  }));
 }
 
 function detectFor(

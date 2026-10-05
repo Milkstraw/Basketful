@@ -1,11 +1,14 @@
 import { fireEvent, render, screen } from '@testing-library/react';
 import { describe, expect, test, vi } from 'vitest';
+import { buildAliasIndex, type AliasIndex } from '@/lib/ingredients/normalize';
 import type { IngredientRow } from './api';
 import { RecipeForm, type FormAction } from './RecipeForm';
 
+const catalog = vi.hoisted(() => ({ aliases: undefined as AliasIndex | undefined }));
+
 vi.mock('./api', () => ({
   useTagVocabulary: () => ({ data: [] }),
-  useAliasIndex: () => ({ data: undefined }),
+  useAliasIndex: () => ({ data: catalog.aliases }),
   useCreateTag: () => ({ mutateAsync: vi.fn() }),
 }));
 vi.mock('./detailApi', () => ({ usePlanDefaults: () => ({ data: undefined }) }));
@@ -97,6 +100,37 @@ test('a row with a name and no quantity or unit saves', () => {
     name: 'Salt',
     quantity: null,
     unit: null,
+  });
+});
+
+// #83: the catalog folds sizes away for the grocery list through aliases. The
+// recipe is not the list: what it said is what it keeps.
+describe('saving a size or packaging name', () => {
+  const save = (text: string) => {
+    catalog.aliases = buildAliasIndex([
+      { canonical_name: 'carrot', aliases: ['medium carrot'] },
+      { canonical_name: 'cilantro', aliases: ['small bunch cilantro'] },
+      { canonical_name: 'egg', aliases: ['large egg', 'eggs'] },
+      { canonical_name: 'green onion', aliases: ['scallion'] },
+    ]);
+    const onSubmit = renderForm();
+    fireEvent.change(ingredients(), { target: { value: text } });
+    fireEvent.blur(ingredients());
+    fireEvent.click(screen.getByRole('button', { name: 'Save recipe' }));
+    catalog.aliases = undefined;
+    return (onSubmit.mock.calls[0]![0].ingredients as IngredientRow[]).map((r) => r.name);
+  };
+
+  test('keeps its size, whatever the catalog says', () => {
+    expect(save('4 medium carrots\n1 small bunch cilantro\n2 large eggs')).toEqual([
+      'medium carrot',
+      'small bunch cilantro',
+      'large egg',
+    ]);
+  });
+
+  test('a plain name still takes its catalog name', () => {
+    expect(save('2 eggs\n3 scallions')).toEqual(['egg', 'green onion']);
   });
 });
 

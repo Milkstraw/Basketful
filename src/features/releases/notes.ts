@@ -1,24 +1,34 @@
 // REL-01: what changed in each release, newest first, in words a household
 // using the app would recognise. Only what a user would notice: no refactors,
-// no task ids. See CLAUDE.md "Release notes" for when and how to add a line.
+// no task ids. See CLAUDE.md "Release notes": every PR with such a change adds
+// its own versioned entry here and bumps package.json in the same commit;
+// notes.test.ts holds the two together.
 //
-// Work merged but not released goes under a `{ version: 'next', date: '' }`
-// entry at the top, which the app never shows. Releasing renames it, dates it,
-// and bumps package.json in the same commit; notes.test.ts holds the two
-// together.
+// A `{ version: 'next', date: '' }` entry at the top is still accepted, and
+// the app never shows it, but changes no longer wait there.
 import type { Release } from '@/lib/releases';
 
 export const RELEASE_NOTES: Release[] = [
   {
-    version: 'next',
-    date: '',
+    version: '1.2.0',
+    date: '2026-10-05',
     new: [
       'When a recipe site will not let the app read a link, you can paste the recipe text from the page instead.',
+    ],
+    fixed: [],
+  },
+  {
+    version: '1.1.0',
+    date: '2026-10-05',
+    new: [
       'Each step of a recipe, and Cook mode, now lists the ingredients that step uses, with amounts; anything no step uses shows as Also needed.',
       'Step ingredient lists know common other names, like scallions for green onions and coriander for cilantro.',
       'The recipe form warns about ingredients no step mentions and names that look broken, and Settings lists Recipes to check.',
     ],
     fixed: [
+      'Water, milk, broth and other liquids written as "8 oz" now add up with the cups on the shopping list, shown in fluid ounces; a Liquid checkbox in the ingredient settings says which ingredients count.',
+      'The shopping list now counts "medium carrots" and "carrots" as one item, and shows a small bunch of cilantro as a bunch.',
+      'Adding an item to the shopping list now works on a week with nothing planned yet.',
       'Imported amounts written as a sum, like ¼ cup + 2 tbsp, now come in as one amount.',
       'Tapping Plan or Shop while already on it no longer slides the screen away and back.',
       'Tapping another tab just after opening the shopping list no longer sends you back to the list.',

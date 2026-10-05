@@ -7,7 +7,7 @@
 | **Depends on**    | the `database` job in `.github/workflows/ci.yml`       |
 | **Blocks**        | nothing, but every P7 spec's DB test inherits the problem |
 | **Migration**     | none                                                   |
-| **Status**        | Not started                                            |
+| **Status**        | Partly done: `0004_seed` scoped (`69b3087`); the pollution harness is not built |
 
 ## Context
 
@@ -97,7 +97,7 @@ scopeable without weakening what it asserts.
 - [ ] Given a fresh database, when `npm run test:db` runs, then all 22 files
       still pass — the scoping must not have turned an assertion into one that
       passes vacuously.
-- [ ] Given `0004_seed.test.sql`'s three scoped assertions, when the seed
+- [x] Given `0004_seed.test.sql`'s three scoped assertions, when the seed
       household is inspected, then each still asserts what it asserted before:
       one household named `Home` with `default_servings` 4, Winco default and
       Costco second **for that household**, and salt/milk/egg with their
@@ -112,7 +112,7 @@ scopeable without weakening what it asserts.
 - [ ] Given a new test file written unscoped in future, when CI runs, then the
       polluted pass fails — this is the whole point and should be confirmed by
       deliberately writing one bad assertion, watching it fail, and deleting it.
-- [ ] `npm run lint && npm run typecheck && npm test` still pass (they should be
+- [x] `npm run lint && npm run typecheck && npm test` still pass (they should be
       untouched).
 
 ## Edge Cases

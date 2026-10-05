@@ -106,6 +106,23 @@ function formatDecimal(quantity: number, unit: string): string {
   return String(Number(quantity.toFixed(places)));
 }
 
+/**
+ * A liquid's amount on the list (#76): fluid ounces for a US viewer, millilitres
+ * or litres for a metric one, never rolled up to cups or quarts. Store labels
+ * give fl oz. A total under a fluid ounce reads in teaspoons or tablespoons. A total that is not a volume (a weight, a count) reads as it
+ * always did.
+ */
+export function formatLiquid(total: number, unit: string | null, system: UnitSystem): string {
+  if (!sameKind(unit, 'fl oz')) return formatQuantity(total, unit, system);
+  if (system === 'metric') return formatQuantity(total, unit, 'metric');
+  const flOz = convert(total, unit, 'fl oz')!;
+  // Under a fluid ounce, spoons are exact where an eighth of an ounce is not (1 tsp
+  // is a sixth, 5 ml a sixth too), so a total stored in spoons or ml reads in the
+  // spoons it comes to. One stored in fl oz keeps its unit: ½ fl oz is exact.
+  if (flOz < 1 - SNAP_TOLERANCE && unit !== 'fl oz') return formatQuantity(total, unit, 'us');
+  return `${formatNumber(flOz)} fl oz`;
+}
+
 const PLURAL: Record<string, string> = {
   cup: 'cups',
   pint: 'pints',
@@ -120,6 +137,9 @@ const PLURAL: Record<string, string> = {
   container: 'containers',
   ear: 'ears',
   head: 'heads',
+  jar: 'jars',
+  crown: 'crowns',
+  block: 'blocks',
   pack: 'packs',
   package: 'packages',
   piece: 'pieces',

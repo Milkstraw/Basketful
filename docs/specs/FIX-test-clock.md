@@ -6,7 +6,7 @@
 | **Spec**          | `PLAN.md` §10 (test plan)                        |
 | **Depends on**    | nothing                                          |
 | **Blocks**        | every open chain PR into `P5-P8`                 |
-| **Status**        | Not started                                      |
+| **Status**        | Done (`6988a8f`)                                      |
 
 ## Context
 
@@ -58,15 +58,16 @@
 
 ## Acceptance Criteria
 
-- [ ] Given the suite runs on any date, When `npm test` runs, Then the same
-      772 tests pass — including `ShoppingPage.test.tsx` "the Shop tab opens
-      next week when that is where the list is".
-- [ ] Given a test reads `new Date()` or `Date.now()`, When it runs, Then the
+- [x] Given the suite runs on any date, When `npm test` runs, Then the same
+      tests pass (772 when written; the suite has grown since) — including
+      `ShoppingPage.test.tsx` "the Shop tab opens next week when that is where
+      the list is" (rewritten since by `FIX-open-on-current-week.md`).
+- [x] Given a test reads `new Date()` or `Date.now()`, When it runs, Then the
       date is 2026-09-15 (a Tuesday, inside the week of Sep 13 that the
       suites assume).
-- [ ] Given a test uses `setTimeout`, a CSS transition, or a realtime
+- [x] Given a test uses `setTimeout`, a CSS transition, or a realtime
       subscription, When it runs, Then its timers behave as they do today.
-- [ ] Given CI runs the suite at any UTC hour, When the local day and the UTC
+- [x] Given CI runs the suite at any UTC hour, When the local day and the UTC
       day differ, Then the result does not change.
 
 ## Edge Cases
