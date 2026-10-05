@@ -155,6 +155,8 @@ recipe_tags           recipe_id, tag_id, source ('auto'|'user'),
 -- Ingredient knowledge: aliases, aisle, staples (4.4)
 ingredient_catalog    household_id, canonical_name, aliases (text[]),
                       category (aisle), is_staple,
+                      is_liquid (bool default false; a bare oz means fl oz,
+                        see 4.7),
                       store_id (nullable → household default store),
                       purchase_unit (nullable, e.g. 'quart'),   -- see 4.7
                       purchase_size (numeric, nullable)         -- e.g. 1
@@ -174,7 +176,8 @@ plan_recipes          plan_id, recipe_id, version_id, servings_multiplier
 plan_items            plan_id, store_id, name, quantity, quantity_display
                       (text), unit, purchase_display (text, nullable),
                       category, is_checked, is_skipped, is_manual,
-                      is_staple, is_optional,
+                      is_staple, is_liquid (copied from the catalog, like
+                      is_staple), is_optional,
                       sources (jsonb: [{recipe_id, version_id, title,
                         raw_text, quantity, unit, multiplier}]),  -- see 4.8
                       position
@@ -693,6 +696,23 @@ optional ones included:
      `lib/units.ts` owns this and has a test for it.
    - incompatible families (`1 cup` + `200 g`): one row, `quantity_display` =
      "1 cup + 200 g". Never convert volume↔weight.
+   - **Liquids are the one exception** (owner decision, 2026-09-30). In a
+     recipe, a bare `oz` of a liquid means a *fluid* ounce (`8 oz` of water is
+     exactly 1 cup). When the catalog marks the ingredient `is_liquid` (a
+     checkbox on the catalog entry in Settings; the starter set and every
+     existing household's water, milk, cream, broth, stock, juice, oil, vinegar,
+     wine, beer and soy sauce are marked), a line whose unit is exactly `oz` is
+     counted as `fl oz`, so `1 cup water` + `8 oz water` is one row, `16 fl oz`.
+     A liquid's total **always displays in `fl oz`** for US units (store labels
+     use it), never rolled up to cups or quarts, and in `ml` / `l` for metric
+     units; the item carries `is_liquid` so the list can do that at display
+     time. Only a bare `oz` is read as fluid: `lb`, `g` and `kg` stay weight and
+     their own part. A solid is never converted: `1 cup shredded cheddar` +
+     `8 oz cheddar` stays `1 cup + 8 oz`. An ingredient with no catalog entry is
+     not a liquid. The item's sources keep each line as the recipe wrote it
+     (`8 oz water`), and the purchase hint still works from the total.
+     Converting weight↔volume for solids still needs a per-ingredient density
+     and is not done.
    - no quantity on either side: one row, no number.
    - countable units (none, "clove", "can", "egg"): sum and round UP to a
      whole number for display.

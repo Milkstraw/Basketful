@@ -32,7 +32,7 @@ export async function generateList(planId: string, householdId?: string): Promis
     supabase
       .from('ingredient_catalog')
       .select(
-        'canonical_name, aliases, category, is_staple, store_id, purchase_unit, purchase_size',
+        'canonical_name, aliases, category, is_staple, is_liquid, store_id, purchase_unit, purchase_size',
       )
       .eq('household_id', household),
     supabase

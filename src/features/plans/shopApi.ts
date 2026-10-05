@@ -56,7 +56,7 @@ async function fetchPlanItems(planId: string): Promise<ShopItem[]> {
     .from('plan_items')
     .select(
       `id, store_id, name, quantity, unit, quantity_display, purchase_display, category,
-       is_checked, is_skipped, is_manual, is_staple, is_optional, sources, position`,
+       is_checked, is_skipped, is_manual, is_staple, is_liquid, is_optional, sources, position`,
     )
     .eq('plan_id', planId)
     .order('position');
@@ -373,6 +373,7 @@ export function useRestoreItem(planId: string | undefined) {
         is_skipped: item.is_skipped,
         is_manual: item.is_manual,
         is_staple: item.is_staple,
+        is_liquid: item.is_liquid,
         is_optional: item.is_optional,
         sources: item.sources as unknown as Json,
         position: item.position,
@@ -393,7 +394,7 @@ export function usePlanItem(planId: string | undefined, itemId: string | undefin
         .from('plan_items')
         .select(
           `id, store_id, name, quantity, unit, quantity_display, purchase_display, category,
-           is_checked, is_skipped, is_manual, is_staple, is_optional, sources, position,
+           is_checked, is_skipped, is_manual, is_staple, is_liquid, is_optional, sources, position,
            store:stores(name)`,
         )
         .eq('id', itemId!)

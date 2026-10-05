@@ -165,6 +165,7 @@ begin
         null::text as purchase_display,
         coalesce(min(c.category), min(m.category), 'Other') as category,
         coalesce(bool_or(c.is_staple), false) as is_staple,
+        coalesce(bool_or(c.is_liquid), false) as is_liquid,
         bool_and(i.is_optional) as is_optional,
         jsonb_agg(jsonb_build_object(
           'recipe_id', pr.recipe_id, 'version_id', pr.version_id, 'title', v.title,

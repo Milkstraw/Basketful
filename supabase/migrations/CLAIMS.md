@@ -54,7 +54,7 @@ migration that has been applied anywhere.
 | 0032   | #87   | schema info                      | merged  |
 | 0033   | #79   | quick add item                   | merged  |
 | 0034   | #83   | merge size variant catalog       | merged  |
-| 0035   | #76   | liquid fl oz                     | claimed |
+| 0035   | #76   | liquid fl oz                     | merged  |
 
 Notes:
 

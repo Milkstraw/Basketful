@@ -85,6 +85,7 @@ const item = (over: Partial<ShopItem>): ShopItem => ({
   is_skipped: false,
   is_manual: false,
   is_staple: false,
+  is_liquid: false,
   is_optional: false,
   sources: [],
   position: n,
