@@ -29,7 +29,8 @@ repeated here; this is the checklist.
   given a branch, stay on it. Otherwise:
   `git fetch origin main && git switch -c <type>/$1-<slug> origin/main`.
 - If the branch already exists with work on it, continue it; merge `main` in
-  if it has moved.
+  if it has moved, and renumber the release if `main` has released since
+  ("Release notes" in `CLAUDE.md`).
 
 ## 3. Build
 
@@ -43,6 +44,9 @@ repeated here; this is the checklist.
   the issue, add `needs-info`, and stop.
 - End every migration with `select public.record_schema_version(NNNN);`, its own
   number; `npm test` fails on one that does not.
+- If a user would notice the change, release it in the branch: a new entry in
+  `src/features/releases/notes.ts` and the matching version bump ("Release
+  notes" in `CLAUDE.md`).
 
 ## 4. Gate
 
@@ -59,9 +63,10 @@ for the area if one exists and WebKit is installed (see `CLAUDE.md`). Then
 Only once step 4 is clean and every criterion is met:
 
 - Open one PR from the branch into `main` using
-  `.github/pull_request_template.md`. `Closes #$1` in the body. Each
-  acceptance criterion listed with the test file or manual check that covers
-  it. Deploy-preview steps concrete enough for the owner to follow on a phone.
+  `.github/pull_request_template.md`. `Closes #$1` in the body, and the
+  version it releases (or none). Each acceptance criterion listed with the
+  test file or manual check that covers it. Deploy-preview steps concrete
+  enough for the owner to follow on a phone.
 - Flip the spec's Status row to Done in the last commit.
 - Label the issue `ready-for-preview` and comment the PR link on it.
 - Watch the PR: fix CI and review comments until green. Never merge.
