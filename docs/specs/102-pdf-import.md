@@ -164,6 +164,11 @@
   Reload the app and try again." with **Reload**. `netlify.toml` answers a
   missing `/assets/*` file with a 404 rather than the app's page, which the
   service worker would otherwise keep under the chunk's name.
+- **error codes:** every PDF error shows its code (`E14xx`, #115), which a tap
+  copies with the app version. "Damaged" is split by the step that failed:
+  opening the document, opening a page, reading its text, or putting the text
+  together. The codes are listed in `src/lib/errorCodes.ts` and
+  `docs/specs/115-error-codes.md`.
 - **permissions/visibility:** the text goes through `import-recipe` with the
   same JWT check and the same 2 MB cap as a paste.
 
