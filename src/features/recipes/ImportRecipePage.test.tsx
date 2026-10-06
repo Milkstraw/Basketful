@@ -4,6 +4,7 @@ import { MemoryRouter, Route, Routes } from 'react-router';
 import { beforeEach, describe, expect, test, vi } from 'vitest';
 import { ImportRecipePage } from './ImportRecipePage';
 import { FunctionError, type ImportResult } from './importApi';
+import { PdfError } from './pdfImport';
 
 const tables: Record<string, unknown[]> = {
   tags: [
@@ -41,6 +42,14 @@ const api = vi.hoisted(() => ({
 vi.mock('./importApi', async (original) => ({
   ...(await original<typeof import('./importApi')>()),
   ...api,
+}));
+// #102: the lazily loaded PDF reader. `loads` counts requests for the chunk.
+const pdfReader = vi.hoisted(() => ({ loads: 0, readPdf: vi.fn() }));
+vi.mock('./pdfLoader', () => ({
+  loadPdfReader: async () => {
+    pdfReader.loads += 1;
+    return { readPdf: (...a: unknown[]) => pdfReader.readPdf(...a) };
+  },
 }));
 const copyRecipeImage = vi.fn();
 vi.mock('./images', () => ({ copyRecipeImage: (...a: unknown[]) => copyRecipeImage(...a) }));
@@ -80,6 +89,8 @@ const imported: ImportResult = {
   ],
 };
 
+const pdfText = 'Lentil Soup\nIngredients\n1 cup lentils\n4 cups stock';
+
 const pastedRecipe = {
   ...imported.recipes[0]!,
   confidence: 'low' as const,
@@ -103,6 +114,8 @@ beforeEach(() => {
   // The image preview: a failed load shows the placeholder, which is fine here.
   api.postFunction.mockReset().mockRejectedValue(new FunctionError(502, 'http_error', 403));
   copyRecipeImage.mockReset().mockResolvedValue('h1/r1.jpg');
+  pdfReader.loads = 0;
+  pdfReader.readPdf.mockReset().mockResolvedValue({ text: pdfText, title: 'Grandma Soup' });
   vi.spyOn(console, 'error').mockImplementation(() => {});
 });
 
@@ -472,6 +485,172 @@ describe('pasting the recipe text (#99)', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Import from a link instead' }));
     expect(screen.getByLabelText('Recipe link')).toBeTruthy();
     expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('From a link');
+  });
+});
+
+describe('uploading a PDF (#102)', () => {
+  const pdf = (name = 'grandma_soup.pdf', type = 'application/pdf') =>
+    new File(['%PDF-1.4'], name, { type });
+
+  async function choosePdf(file = pdf()) {
+    fireEvent.change(screen.getByTestId('pdf-input'), { target: { files: [file] } });
+  }
+
+  async function getRecipe() {
+    const button = screen.getByRole('button', { name: 'Get recipe' });
+    await waitFor(() => expect(button.hasAttribute('disabled')).toBe(false));
+    fireEvent.click(button);
+  }
+
+  test('Upload a PDF is offered, and the reader loads only when it is tapped', async () => {
+    renderPage();
+    const upload = screen.getByRole('button', { name: 'Upload a PDF' });
+    expect(upload.className).toContain('h-[52px]');
+    expect(pdfReader.loads).toBe(0);
+
+    fireEvent.click(upload);
+    expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('From a PDF');
+    await waitFor(() => expect(pdfReader.loads).toBeGreaterThan(0));
+    expect(screen.getByRole('button', { name: 'Get recipe' }).hasAttribute('disabled')).toBe(true);
+  });
+
+  test('a PDF with text: the preview reads it, titled from the PDF, with no image, and only the text is sent', async () => {
+    renderPage();
+    fireEvent.click(screen.getByRole('button', { name: 'Upload a PDF' }));
+    await choosePdf();
+    expect(await screen.findByText('grandma_soup.pdf')).toBeTruthy();
+    await getRecipe();
+
+    expect(api.importText).toHaveBeenCalledWith(pdfText, null);
+    expect(((await screen.findByLabelText('Title')) as HTMLInputElement).value).toBe(
+      'Grandma Soup',
+    );
+    expect((screen.getByLabelText('Ingredients') as HTMLTextAreaElement).value).toBe(
+      '1 cup lentils\n4 cups stock',
+    );
+    expect(screen.getByText('The recipe was read from the PDF. Check every field.')).toBeTruthy();
+    expect(api.postFunction).not.toHaveBeenCalled();
+    expect(api.importRecipe).not.toHaveBeenCalled();
+    expect(screen.getByText('No image. Add a photo later.')).toBeTruthy();
+
+    // The title can be changed before saving.
+    fireEvent.change(screen.getByLabelText('Title'), { target: { value: 'Soup for Sundays' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Save recipe' }));
+    await screen.findByRole('heading', { name: 'Detail' });
+    expect(rpc.mock.calls[0]![1]).toMatchObject({
+      p_recipe: {
+        source_url: null,
+        image_source_url: null,
+        import_snapshot: pastedRecipe.snapshot,
+      },
+      p_version: { title: 'Soup for Sundays' },
+    });
+  });
+
+  test('with no title in the PDF, the first line of its text; with neither, the file name', async () => {
+    pdfReader.readPdf.mockResolvedValue({ text: pdfText, title: null });
+    renderPage();
+    fireEvent.click(screen.getByRole('button', { name: 'Upload a PDF' }));
+    await choosePdf();
+    await getRecipe();
+    expect(((await screen.findByLabelText('Title')) as HTMLInputElement).value).toBe('Lentil Soup');
+
+    api.importText.mockResolvedValue({ url: null, recipes: [{ ...pastedRecipe, title: null }] });
+    await choosePdf(pdf('Mom_s_chili.pdf'));
+    await getRecipe();
+    await waitFor(() =>
+      expect((screen.getByLabelText('Title') as HTMLInputElement).value).toBe('Mom s chili'),
+    );
+  });
+
+  test('a source link with the PDF dedupes against the library', async () => {
+    api.importText.mockResolvedValue({
+      url: 'https://example.com/lentil-soup',
+      recipes: [pastedRecipe],
+    });
+    api.findExistingRecipe.mockResolvedValue({ id: 'r9', title: 'Old Lentil Soup' });
+    renderPage();
+    fireEvent.click(screen.getByRole('button', { name: 'Upload a PDF' }));
+    await choosePdf();
+    fireEvent.change(screen.getByLabelText('Source link (optional)'), {
+      target: { value: 'https://example.com/lentil-soup' },
+    });
+    await getRecipe();
+    expect(api.importText).toHaveBeenCalledWith(pdfText, 'https://example.com/lentil-soup');
+    expect(await screen.findByRole('link', { name: 'Open existing' })).toBeTruthy();
+    expect(api.findExistingRecipe).toHaveBeenCalledWith('h1', ['example.com/lentil-soup']);
+  });
+
+  test('a PDF with no readable text says so, offers Add by hand, and sends nothing', async () => {
+    pdfReader.readPdf.mockRejectedValue(new PdfError('no_text'));
+    renderPage();
+    fireEvent.click(screen.getByRole('button', { name: 'Upload a PDF' }));
+    await choosePdf();
+    const message = await screen.findByText('This PDF has no readable text. Try Add by hand.');
+    const box = message.closest('[role="status"]') as HTMLElement;
+    expect(within(box).getByRole('link', { name: 'Add by hand' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Get recipe' }).hasAttribute('disabled')).toBe(true);
+    expect(api.importText).not.toHaveBeenCalled();
+  });
+
+  test.each([
+    ['too_many_pages', 'That PDF has more than 30 pages.'],
+    ['password', 'That PDF is locked with a password.'],
+    ['damaged', 'That PDF could not be read. It may be damaged.'],
+  ] as const)(
+    'a PDF turned away as %s gives one line, and another PDF can be chosen',
+    async (code, line) => {
+      pdfReader.readPdf.mockRejectedValueOnce(new PdfError(code));
+      renderPage();
+      fireEvent.click(screen.getByRole('button', { name: 'Upload a PDF' }));
+      await choosePdf();
+      expect(await screen.findByText(line)).toBeTruthy();
+
+      await choosePdf(pdf('another.pdf'));
+      await waitFor(() => expect(screen.queryByText(line)).toBeNull());
+      await getRecipe();
+      expect(await screen.findByLabelText('Title')).toBeTruthy();
+    },
+  );
+
+  test('a file that is not a PDF, or over 20 MB, is turned away before the reader runs', async () => {
+    renderPage();
+    fireEvent.click(screen.getByRole('button', { name: 'Upload a PDF' }));
+    await choosePdf(pdf('card.jpg', 'image/jpeg'));
+    expect(await screen.findByText('That file is not a PDF.')).toBeTruthy();
+
+    const big = pdf();
+    Object.defineProperty(big, 'size', { value: 20 * 1024 * 1024 + 1 });
+    await choosePdf(big);
+    expect(await screen.findByText('That PDF is over 20 MB.')).toBeTruthy();
+    expect(pdfReader.readPdf).not.toHaveBeenCalled();
+  });
+
+  test('a PDF with no recipe in its text gets the paste message and Add by hand, and no form', async () => {
+    api.importText.mockResolvedValue({
+      url: null,
+      recipes: [{ ...pastedRecipe, confidence: 'none', source: 'none', ingredients: [] }],
+    });
+    renderPage();
+    fireEvent.click(screen.getByRole('button', { name: 'Upload a PDF' }));
+    await choosePdf();
+    await getRecipe();
+    const message = await screen.findByText(/No recipe was found in that text\./);
+    const box = message.closest('[role="status"]') as HTMLElement;
+    expect(within(box).getByRole('link', { name: 'Add by hand' })).toBeTruthy();
+    expect(screen.queryByLabelText('Title')).toBeNull();
+  });
+
+  test('back to a link from the PDF form drops the chosen PDF', async () => {
+    renderPage();
+    fireEvent.click(screen.getByRole('button', { name: 'Upload a PDF' }));
+    await choosePdf();
+    await screen.findByText('grandma_soup.pdf');
+    fireEvent.click(screen.getByRole('button', { name: 'Import from a link instead' }));
+    expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('From a link');
+    fireEvent.click(screen.getByRole('button', { name: 'Upload a PDF' }));
+    expect(screen.queryByText('grandma_soup.pdf')).toBeNull();
+    expect(screen.getByRole('button', { name: 'Choose a PDF' })).toBeTruthy();
   });
 });
 
