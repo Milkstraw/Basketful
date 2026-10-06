@@ -7,7 +7,7 @@
 | **Migration**  | none                                   |
 | **Depends on** | [#99](https://github.com/Milkstraw/Grocery-List/issues/99) (merged): the plain-text reading |
 | **Blocks**     | nothing                                |
-| **Status**     | In progress                            |
+| **Status**     | Done                                   |
 
 ## Context
 
@@ -103,22 +103,34 @@
 - **Title metadata:** used first, as the criterion says, with two guards. A
   site name after " - ", " | " or " – " is dropped when the part before it is a
   line of the PDF's text ("Lentil Soup - Example Site" → "Lentil Soup"). A
-  title that is a file name ("Microsoft Word - card.docx", "scan.pdf") or
-  "Untitled" counts as no title.
+  title that is a file name ("Microsoft Word - card.docx", "scan.pdf"), a web
+  address (a browser's title for a page with none) or "Untitled" counts as no
+  title.
 - **Header and footer lines:** a line in the top or bottom 8% of a page is
-  dropped when it repeats on another page with only its digits changed, or is
-  a print timestamp, a bare web address, or a page counter ("2/3", "Page 2 of
-  3"). Anything else there is kept.
-- **Reflow:** a line is joined to the one above when the one above runs to
-  the right edge of the text, the gap between them is no more than a normal
-  line's, they are the same size, and the line does not start a new list item
-  or step ("2.", "Step 3", "•"). A line ending in "-" before a lowercase word
-  joins without a space.
+  dropped when it is a print timestamp, a bare web address, or a page counter
+  ("2/3", "Page 2 of 3"), or when the same line is at the top or bottom of
+  another page. Only a line that names its page ("Recipes, page 2") may differ
+  in its numbers, so "Step 4" and "Step 7" heading two pages are both kept.
+- **Reflow:** a line is joined to the one above when the one above reaches at
+  least three quarters of the page and stops short of the column's right edge
+  by less than the next line's first word (so that word did not fit), they are
+  the same size, and the line does not start a new list item or step ("2.",
+  "Step 3", "•"). On one page the line must also sit a normal line's gap below;
+  across a page break it is the next page's first line, so a step that runs
+  onto page 2 stays one step. The column's right edge is the widest line, or as
+  far from the right as the text starts from the left. A line ending in "-"
+  before a lowercase word joins without a space.
+- **Rotated pages:** text is placed through pdf.js's viewport, so a page saved
+  on its side reads like any other.
 - **Not a PDF:** checked by type or `.pdf` name, then by the `%PDF-` header,
   then by pdf.js failing to open it ("damaged").
 - **duplicates/idempotency:** dedupe runs on the source link only, as #99.
-- **concurrency/race:** picking another PDF while one is being read discards
-  the first result. Switching mode clears it.
+- **concurrency/race:** picking another PDF while one is being read stops the
+  first (its pdf.js document is closed) and discards its result. Leaving PDF
+  mode does the same.
+- **errors reported:** "damaged" (with what pdf.js threw) and "reader did not
+  load" go to the error report; the person's own file problems (not a PDF,
+  locked, too big, too long, no text) do not.
 - **permissions/visibility:** the text goes through `import-recipe` with the
   same JWT check and the same 2 MB cap as a paste.
 
