@@ -64,7 +64,8 @@ export interface NewRecipe {
 }
 
 export interface ImportFields {
-  source_url: string;
+  /** Null for pasted text with no source link (#99): it saves like a hand-made recipe. */
+  source_url: string | null;
   source_url_normalized: string | null;
   source_domain: string | null;
   image_source_url: string | null;

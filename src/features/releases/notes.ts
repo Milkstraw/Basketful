@@ -10,6 +10,14 @@ import type { Release } from '@/lib/releases';
 
 export const RELEASE_NOTES: Release[] = [
   {
+    version: '1.2.0',
+    date: '2026-10-05',
+    new: [
+      'When a recipe site will not let the app read a link, you can paste the recipe text from the page instead.',
+    ],
+    fixed: [],
+  },
+  {
     version: '1.1.0',
     date: '2026-10-05',
     new: [
