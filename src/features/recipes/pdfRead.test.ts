@@ -79,8 +79,19 @@ describe('readPdfWith, real PDFs', () => {
   });
 });
 
-/** A pdf.js that opens a document of `numPages` empty pages, or fails as told. */
-function stubPdfJs(opts: { numPages?: number; fail?: string }): PdfJsLike & { destroyed: boolean } {
+const UPRIGHT = { width: 612, height: 792, transform: [1, 0, 0, -1, 0, 792] };
+
+/**
+ * A pdf.js that opens a document of `numPages` pages holding `items`, shown
+ * through `viewport`, or fails as told.
+ */
+function stubPdfJs(opts: {
+  numPages?: number;
+  fail?: string;
+  items?: unknown[];
+  viewport?: typeof UPRIGHT;
+  onTextContent?: () => void;
+}): PdfJsLike & { destroyed: boolean } {
   const stub = {
     destroyed: false,
     getDocument: () => ({
@@ -89,8 +100,11 @@ function stubPdfJs(opts: { numPages?: number; fail?: string }): PdfJsLike & { de
         : Promise.resolve({
             numPages: opts.numPages ?? 1,
             getPage: async () => ({
-              view: [0, 0, 612, 792],
-              getTextContent: async () => ({ items: [] }),
+              getViewport: () => opts.viewport ?? UPRIGHT,
+              getTextContent: async () => {
+                opts.onTextContent?.();
+                return { items: opts.items ?? [] };
+              },
             }),
             getMetadata: async () => ({ info: {} }),
           }),
@@ -99,6 +113,15 @@ function stubPdfJs(opts: { numPages?: number; fail?: string }): PdfJsLike & { de
   };
   return stub;
 }
+
+/** A text item as pdf.js gives it: position in the transform, in unrotated page space. */
+const item = (str: string, x: number, y: number) => ({
+  str,
+  transform: [10, 0, 0, 10, x, y],
+  width: str.length * 5,
+  height: 10,
+  hasEOL: true,
+});
 
 describe('readPdfWith, limits and locks', () => {
   const pdf = () => fixture('recipe.pdf');
@@ -120,10 +143,45 @@ describe('readPdfWith, limits and locks', () => {
     );
   });
 
-  test('calls any other failure to open it damaged', async () => {
-    expect(await code(readPdfWith(stubPdfJs({ fail: 'InvalidPDFException' }), pdf()))).toBe(
-      'damaged',
+  test('calls any other failure to open it damaged, keeping what pdf.js threw for the report', async () => {
+    const error = await readPdfWith(stubPdfJs({ fail: 'InvalidPDFException' }), pdf()).catch(
+      (e: unknown) => e,
     );
+    expect(error).toBeInstanceOf(PdfError);
+    expect((error as PdfError).code).toBe('damaged');
+    expect(((error as PdfError).cause as Error).name).toBe('InvalidPDFException');
+  });
+
+  test('reads a page turned on its side the right way up', async () => {
+    // A landscape page stored portrait and turned 90 degrees: pdf.js's viewport
+    // for /Rotate 90 at scale 1 maps (x, y) to (y, x).
+    const turned = { width: 792, height: 612, transform: [0, 1, 1, 0, 0, 0] };
+    const { text } = await readPdfWith(
+      stubPdfJs({
+        viewport: turned,
+        // Top to bottom as shown: larger x in page space is lower on the turned page.
+        items: [
+          item('Lentil Soup', 100, 50),
+          item('Ingredients', 130, 50),
+          item('1 onion', 160, 50),
+        ],
+      }),
+      pdf(),
+    );
+    expect(text).toBe('Lentil Soup\nIngredients\n1 onion');
+  });
+
+  test('stops reading, and closes the PDF, when another PDF is chosen', async () => {
+    const controller = new AbortController();
+    const lib = stubPdfJs({
+      numPages: 3,
+      items: [item('Salt', 50, 600)],
+      onTextContent: () => controller.abort(),
+    });
+    const error = await readPdfWith(lib, pdf(), controller.signal).catch((e: unknown) => e);
+    expect((error as Error).name).toBe('AbortError');
+    expect(error).not.toBeInstanceOf(PdfError);
+    expect(lib.destroyed).toBe(true);
   });
 
   test('turns away a file that is not a PDF before opening it', async () => {

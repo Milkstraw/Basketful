@@ -8,4 +8,4 @@ import { readPdfWith } from './pdfRead';
 
 pdfjs.GlobalWorkerOptions.workerSrc = workerSrc;
 
-export const readPdf = (file: File) => readPdfWith(pdfjs, file);
+export const readPdf = (file: File, signal?: AbortSignal) => readPdfWith(pdfjs, file, signal);

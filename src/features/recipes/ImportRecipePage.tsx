@@ -40,7 +40,7 @@ import {
   type ExistingRecipe,
   type ImportResult,
 } from './importApi';
-import { checkPdfFile, PdfError, pdfErrorMessage } from './pdfImport';
+import { checkPdfFile, isPdfReaderFault, PdfError, pdfErrorMessage } from './pdfImport';
 import { loadPdfReader } from './pdfLoader';
 import type { PdfText } from './pdfRead';
 import { Field, RecipeForm, type RecipeFormValues } from './RecipeForm';
@@ -153,17 +153,26 @@ type ImportRequest =
   | { kind: 'paste'; text: string; link: string | null }
   | { kind: 'pdf'; pdf: PdfText; fileName: string; link: string | null };
 
-/** Read a chosen PDF on the device. Every way it can fail is a PdfError. */
-async function readPdfFile(file: File): Promise<PdfText> {
+/**
+ * Read a chosen PDF on the device. Every way it can fail is a PdfError, but
+ * an abort: another PDF was chosen, or the person left PDF mode.
+ */
+async function readPdfFile({
+  file,
+  signal,
+}: {
+  file: File;
+  signal: AbortSignal;
+}): Promise<PdfText> {
   const problem = checkPdfFile(file);
   if (problem) throw new PdfError(problem);
   let reader: Awaited<ReturnType<typeof loadPdfReader>>;
   try {
     reader = await loadPdfReader();
-  } catch {
-    throw new PdfError('reader_unavailable');
+  } catch (error) {
+    throw new PdfError('reader_unavailable', error);
   }
-  return reader.readPdf(file);
+  return reader.readPdf(file, signal);
 }
 
 export function ImportRecipePage() {
@@ -179,6 +188,8 @@ export function ImportRecipePage() {
   const [sourceLink, setSourceLink] = useState('');
   const [pdfFile, setPdfFile] = useState<File | null>(null);
   const fileInput = useRef<HTMLInputElement>(null);
+  /** Stops the PDF being read when another is chosen or PDF mode is left. */
+  const pdfAbort = useRef<AbortController | null>(null);
   const [result, setResult] = useState<ImportResult | null>(null);
   /**
    * Where the result came from. Pasted text and a PDF fetch no image, and
@@ -195,7 +206,17 @@ export function ImportRecipePage() {
   const [saving, setSaving] = useState(false);
 
   // The latest choice wins: a PDF chosen while another is read replaces it.
-  const readPdf = useMutation({ mutationFn: readPdfFile });
+  const readPdf = useMutation({
+    mutationFn: readPdfFile,
+    onError: (error) => {
+      if (isPdfReaderFault(error)) reportError(error, { action: 'read pdf' });
+    },
+  });
+  const stopReadingPdf = () => {
+    pdfAbort.current?.abort();
+    pdfAbort.current = null;
+  };
+  useEffect(() => stopReadingPdf, []);
 
   const fetchRecipe = useMutation({
     mutationFn: async (request: ImportRequest) => {
@@ -241,6 +262,7 @@ export function ImportRecipePage() {
     setMode(next);
     if (next !== 'link') setSourceLink(link);
     if (next !== 'pdf') {
+      stopReadingPdf();
       setPdfFile(null);
       readPdf.reset();
     }
@@ -262,7 +284,10 @@ export function ImportRecipePage() {
     fetchRecipe.reset();
     setResult(null);
     setExisting(null);
-    readPdf.mutate(file);
+    stopReadingPdf();
+    const controller = new AbortController();
+    pdfAbort.current = controller;
+    readPdf.mutate({ file, signal: controller.signal });
   };
 
   const sourceLinkInvalid = !!sourceLink.trim() && !normalizeSourceUrl(sourceLink);

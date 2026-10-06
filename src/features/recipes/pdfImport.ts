@@ -14,11 +14,19 @@ export type PdfErrorCode =
   | 'reader_unavailable';
 
 export class PdfError extends Error {
-  constructor(readonly code: PdfErrorCode) {
-    super(`pdf ${code}`);
+  /** cause: what pdf.js threw, when the PDF could not be read, for the error report. */
+  constructor(
+    readonly code: PdfErrorCode,
+    cause?: unknown,
+  ) {
+    super(`pdf ${code}`, cause === undefined ? undefined : { cause });
     this.name = 'PdfError';
   }
 }
+
+/** Failures on our side rather than the person's file: worth an error report. */
+export const isPdfReaderFault = (error: unknown) =>
+  error instanceof PdfError && (error.code === 'damaged' || error.code === 'reader_unavailable');
 
 /** One line for the person: why this PDF cannot be read. */
 export function pdfErrorMessage(code: PdfErrorCode): string {

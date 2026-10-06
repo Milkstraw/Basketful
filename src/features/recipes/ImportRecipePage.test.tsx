@@ -613,6 +613,41 @@ describe('uploading a PDF (#102)', () => {
     },
   );
 
+  test('a PDF the reader fails on is reported; one with no text, the person’s own file, is not', async () => {
+    const reported = () =>
+      vi.mocked(console.error).mock.calls.filter((call) => String(call[0]).includes('read pdf'));
+    pdfReader.readPdf.mockRejectedValueOnce(new PdfError('no_text'));
+    renderPage();
+    fireEvent.click(screen.getByRole('button', { name: 'Upload a PDF' }));
+    await choosePdf();
+    await screen.findByText('This PDF has no readable text. Try Add by hand.');
+    expect(reported()).toHaveLength(0);
+
+    pdfReader.readPdf.mockRejectedValueOnce(new PdfError('damaged', new Error('bad xref')));
+    await choosePdf(pdf('another.pdf'));
+    await screen.findByText('That PDF could not be read. It may be damaged.');
+    expect(reported()).toHaveLength(1);
+  });
+
+  test('choosing another PDF stops reading the first', async () => {
+    const signals: AbortSignal[] = [];
+    pdfReader.readPdf.mockImplementation((_file: File, signal: AbortSignal) => {
+      signals.push(signal);
+      return new Promise(() => {});
+    });
+    renderPage();
+    fireEvent.click(screen.getByRole('button', { name: 'Upload a PDF' }));
+    await choosePdf();
+    await waitFor(() => expect(signals).toHaveLength(1));
+    await choosePdf(pdf('another.pdf'));
+    await waitFor(() => expect(signals).toHaveLength(2));
+    expect(signals[0]!.aborted).toBe(true);
+    expect(signals[1]!.aborted).toBe(false);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Import from a link instead' }));
+    expect(signals[1]!.aborted).toBe(true);
+  });
+
   test('a file that is not a PDF, or over 20 MB, is turned away before the reader runs', async () => {
     renderPage();
     fireEvent.click(screen.getByRole('button', { name: 'Upload a PDF' }));

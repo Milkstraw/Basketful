@@ -5,7 +5,8 @@ import { assemblePdfText, hasNoText, pdfMetadataTitle, type PdfPageText } from '
 import { checkPdfFile, MAX_PDF_PAGES, PdfError } from './pdfImport';
 
 interface PdfPageLike {
-  view: number[];
+  /** The page as shown: rotation applied, origin top left, y down. */
+  getViewport(params: { scale: number }): { width: number; height: number; transform: number[] };
   getTextContent(): Promise<{ items: unknown[] }>;
 }
 
@@ -30,12 +31,16 @@ export interface PdfText {
   title: string | null;
 }
 
-/** pdf.js text items with their position, measured up from the page's foot. */
+/**
+ * pdf.js text items placed on the page as it is shown, so a rotated page
+ * reads like any other, with y measured up from the page's foot.
+ */
 function pageText(page: PdfPageLike, items: unknown[]): PdfPageText {
-  const [left = 0, bottom = 0, right = 0, top = 0] = page.view;
+  const viewport = page.getViewport({ scale: 1 });
+  const [a = 1, b = 0, c = 0, d = 1, e = 0, f = 0] = viewport.transform;
   return {
-    width: right - left,
-    height: top - bottom,
+    width: viewport.width,
+    height: viewport.height,
     items: items.flatMap((raw) => {
       const item = raw as {
         str?: unknown;
@@ -45,11 +50,13 @@ function pageText(page: PdfPageLike, items: unknown[]): PdfPageText {
         hasEOL?: boolean;
       };
       if (typeof item.str !== 'string' || !item.transform) return [];
+      const x = item.transform[4] ?? 0;
+      const y = item.transform[5] ?? 0;
       return [
         {
           str: item.str,
-          x: (item.transform[4] ?? 0) - left,
-          y: (item.transform[5] ?? 0) - bottom,
+          x: a * x + c * y + e,
+          y: viewport.height - (b * x + d * y + f),
           width: item.width ?? 0,
           height: item.height ?? 0,
           hasEOL: !!item.hasEOL,
@@ -61,9 +68,14 @@ function pageText(page: PdfPageLike, items: unknown[]): PdfPageText {
 
 const errorName = (error: unknown) => (error as { name?: string } | null)?.name;
 
+/**
+ * The PDF's text and title. A signal that aborts, because another PDF was
+ * chosen, closes the document and stops the reading.
+ */
 export async function readPdfWith(
   pdfjs: PdfJsLike,
   file: Blob & { name: string },
+  signal?: AbortSignal,
 ): Promise<PdfText> {
   const problem = checkPdfFile(file);
   if (problem) throw new PdfError(problem);
@@ -73,32 +85,40 @@ export async function readPdfWith(
   if (!new TextDecoder('latin1').decode(data.subarray(0, 1024)).includes('%PDF-')) {
     throw new PdfError('not_pdf');
   }
+  signal?.throwIfAborted();
 
   const task = pdfjs.getDocument({ data, isEvalSupported: false, disableFontFace: true });
+  const stop = () => void task.destroy().catch(() => {});
+  signal?.addEventListener('abort', stop, { once: true });
   try {
     let doc: PdfDocumentLike;
     try {
       doc = await task.promise;
     } catch (error) {
-      throw new PdfError(errorName(error) === 'PasswordException' ? 'password' : 'damaged');
+      if (errorName(error) === 'PasswordException') throw new PdfError('password');
+      throw new PdfError('damaged', error);
     }
     if (doc.numPages > MAX_PDF_PAGES) throw new PdfError('too_many_pages');
 
-    const pages: PdfPageText[] = [];
-    for (let n = 1; n <= doc.numPages; n++) {
-      const page = await doc.getPage(n);
-      pages.push(pageText(page, (await page.getTextContent()).items));
-    }
+    const pages = await Promise.all(
+      Array.from({ length: doc.numPages }, async (_, i) => {
+        const page = await doc.getPage(i + 1);
+        return pageText(page, (await page.getTextContent()).items);
+      }),
+    );
     const text = assemblePdfText(pages);
     if (hasNoText(text)) throw new PdfError('no_text');
 
     const info = (await doc.getMetadata().catch(() => null))?.info as
       { Title?: unknown } | undefined;
     const title = typeof info?.Title === 'string' ? info.Title : null;
+    signal?.throwIfAborted();
     return { text, title: pdfMetadataTitle(title, text) };
   } catch (error) {
-    throw error instanceof PdfError ? error : new PdfError('damaged');
+    if (signal?.aborted) throw signal.reason;
+    throw error instanceof PdfError ? error : new PdfError('damaged', error);
   } finally {
+    signal?.removeEventListener('abort', stop);
     await task.destroy().catch(() => {});
   }
 }
