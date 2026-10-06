@@ -38,6 +38,13 @@
     module: page limit, password, text per page, title metadata.
   - `src/features/recipes/pdfReader.ts` (new, lazy chunk) — loads
     `pdfjs-dist`'s legacy build and its worker, then `pdfRead`.
+  - `netlify/functions/lib/extract/headings.ts` (new, pure) — the section
+    headings, moved out of `text.ts` so the app can use them without the
+    HTML extractors.
+  - `src/app/queryClient.ts` — a mutation's `meta.reportError` picks the
+    errors worth reporting.
+  - `vite.config.ts` — serves pdf.js's character maps and standard fonts at
+    `/pdfjs/`. `netlify.toml` — a missing `/assets/*` file is a 404.
   - `src/features/recipes/ImportRecipePage.tsx` — **Upload a PDF**, a PDF mode.
   - `src/features/releases/notes.ts`, `package.json` — release 1.3.0.
 - **Files read for reference:** `netlify/functions/import-recipe.mts`
@@ -75,8 +82,10 @@
   is read, then the person sees "This PDF has no readable text. Try Add by
   hand." with **Add by hand** offered. Nothing is saved.
 - [ ] Given a PDF whose text has no recognizable recipe, when it is read, then
-  the person gets the same "no recipe found" message as #99 and can still
-  choose **Add by hand**.
+  the person gets #99's "No recipe was found in that text.", with advice that
+  fits a file ("Add it by hand instead.") rather than #99's copying advice, and
+  can still choose **Add by hand**. (Wording settled in the owner's review of
+  #114.)
 - [ ] Given a file that is not a PDF, is password-protected, is over 20 MB, or
   has more than 30 pages, when it is chosen, then the person sees a one-line
   reason and the screen stays usable.
@@ -104,22 +113,36 @@
   site name after " - ", " | " or " – " is dropped when the part before it is a
   line of the PDF's text ("Lentil Soup - Example Site" → "Lentil Soup"). A
   title that is a file name ("Microsoft Word - card.docx", "scan.pdf"), a web
-  address (a browser's title for a page with none) or "Untitled" counts as no
-  title.
+  address (a browser's title for a page with none: a real scheme or `www.`, so
+  "Note:Soup" is a title) or "Untitled" counts as no title. The title order
+  applies to a PDF of one recipe; when its text holds several, each keeps the
+  title its text gives.
 - **Header and footer lines:** a line in the top or bottom 8% of a page is
-  dropped when it is a print timestamp, a bare web address, or a page counter
-  ("2/3", "Page 2 of 3"), or when the same line is at the top or bottom of
+  dropped when it is a print timestamp, a bare web address, or a labelled page
+  number ("Page 2 of 3"), or when the same line is at the top or bottom of
   another page. Only a line that names its page ("Recipes, page 2") may differ
-  in its numbers, so "Step 4" and "Step 7" heading two pages are both kept.
-- **Reflow:** a line is joined to the one above when the one above reaches at
-  least three quarters of the page and stops short of the column's right edge
-  by less than the next line's first word (so that word did not fit), they are
-  the same size, and the line does not start a new list item or step ("2.",
-  "Step 3", "•"). On one page the line must also sit a normal line's gap below;
-  across a page break it is the next page's first line, so a step that runs
-  onto page 2 stays one step. The column's right edge is the widest line, or as
-  far from the right as the text starts from the left. A line ending in "-"
-  before a lowercase word joins without a space.
+  in its numbers, so "Step 4" and "Step 7" heading two pages are both kept. A
+  bare "2" or "2/3" is a page number only when the same edge (top or foot) has
+  one on more than one page, so a "4" under "Serves" at the top of a page
+  stays.
+- **Reflow:** a line is joined to the one above only when all of these hold:
+  - the one above reaches at least three quarters of the page and stops short
+    of the column's right edge by less than the next line's first word (so that
+    word did not fit); the column's right edge is the widest line, or as far
+    from the right as the text starts from the left;
+  - they are the same size, the one above has not ended a sentence (".", "!",
+    "?") or a label (":"), and the line is not a section heading and does not
+    start a new list item or step ("2.", "Step 3", "•");
+  - in an ingredient list (after an "Ingredients" heading), where a short line
+    is an ingredient of its own, the one above was cut off mid-phrase (a
+    comma, "and", "with", "of" and the like) and the line does not start with
+    an amount;
+  - on one page, the line sits no more than a little over the page's usual
+    line gap below (its median, so a loosely spaced page still joins); across
+    a page break, the one above is at the foot of a page and the line at the
+    top of the next page, never across a blank page.
+
+  A line ending in "-" before a lowercase word joins without a space.
 - **Rotated pages:** text is placed through pdf.js's viewport, so a page saved
   on its side reads like any other.
 - **Not a PDF:** checked by type or `.pdf` name, then by the `%PDF-` header,
@@ -129,8 +152,18 @@
   first (its pdf.js document is closed) and discards its result. Leaving PDF
   mode does the same.
 - **errors reported:** "damaged" (with what pdf.js threw) and "reader did not
-  load" go to the error report; the person's own file problems (not a PDF,
-  locked, too big, too long, no text) do not.
+  load" go to the error report, once; the person's own file problems (not a
+  PDF, locked, too big, too long, no text) and a read stopped by choosing
+  another PDF do not. The app reports every failed mutation itself
+  (`src/app/queryClient.ts`); the read's `meta.reportError` says which errors
+  are worth it.
+- **offline:** the PDF is read on the device, so the read runs with the phone
+  offline (`networkMode: 'always'`); only **Get recipe** needs the network.
+- **after a new version goes live:** a page open from before it asks for the
+  reader chunk of its own build, which is gone. "The PDF reader did not load.
+  Reload the app and try again." with **Reload**. `netlify.toml` answers a
+  missing `/assets/*` file with a 404 rather than the app's page, which the
+  service worker would otherwise keep under the chunk's name.
 - **permissions/visibility:** the text goes through `import-recipe` with the
   same JWT check and the same 2 MB cap as a paste.
 
@@ -169,6 +202,11 @@
   the tap.
 - The worker is `pdfjs-dist/legacy/build/pdf.worker.min.mjs?url`, served from
   our own origin, so no outside site is contacted. `isEvalSupported: false`.
+- pdf.js needs its character maps for text in fonts with a predefined CMap
+  (some word processors, Japanese and Chinese sites), else it reads no text or
+  garbage. `pdfjs-dist`'s `cmaps/` and `standard_fonts/` are served from our
+  own origin at `/pdfjs/` (a plugin in `vite.config.ts`: from `node_modules`
+  in dev, copied into the build otherwise).
 - `pdfRead` takes the pdf.js module as an argument so the Node test can pass
   the real library without the browser worker.
 - The tap starts loading the library (`import()` in the click handler) so it
