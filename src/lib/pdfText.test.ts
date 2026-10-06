@@ -155,6 +155,52 @@ describe('assemblePdfText: reflow', () => {
     ).toHaveLength(3);
   });
 
+  test('joins a step that wrapped well short of the edge, because its next word was long', () => {
+    expect(
+      assemblePdfText([
+        page([
+          // A full line sets the column's edge at 593.
+          line(
+            'Toast the seeds in a dry pan over a medium heat until they smell nutty and golden.',
+            540,
+            {
+              x: 36,
+              width: 557,
+            },
+          ),
+          // Ends 55pt short of it: "tablespoons," needed about 65pt.
+          line('Whisk the dressing in a small bowl with the lemon juice, the honey and two', 500, {
+            x: 36,
+            width: 502,
+          }),
+          line('tablespoons, then pour it over.', 488, { x: 36 }),
+        ]),
+      ]),
+    ).toBe(
+      'Toast the seeds in a dry pan over a medium heat until they smell nutty and golden.\nWhisk the dressing in a small bowl with the lemon juice, the honey and two tablespoons, then pour it over.',
+    );
+  });
+
+  test('does not join a long line that ended with room to spare for the next word', () => {
+    expect(
+      assemblePdfText([
+        page([
+          line(
+            '1 (15-ounce) can fire-roasted diced tomatoes, drained and rinsed well before',
+            600,
+            {
+              width: 442,
+            },
+          ),
+          line('1 teaspoon ground cumin', 585),
+        ]),
+      ]).split('\n'),
+    ).toEqual([
+      '1 (15-ounce) can fire-roasted diced tomatoes, drained and rinsed well before',
+      '1 teaspoon ground cumin',
+    ]);
+  });
+
   test('joins a word hyphenated across lines without a space', () => {
     expect(
       assemblePdfText([
@@ -193,6 +239,48 @@ describe('assemblePdfText: pages, headers and footers', () => {
     );
   });
 
+  test('joins a step that wrapped across the page break', () => {
+    expect(
+      assemblePdfText([
+        page([
+          line(
+            '3. Stir in the spinach and keep the pot over a low heat, stirring, until the onion',
+            70,
+            {
+              x: 36,
+              width: 557,
+            },
+          ),
+          ...header(1, 2),
+        ]),
+        page([line('is soft.', 746), line('4. Serve.', 731, { x: 36 }), ...header(2, 2)]),
+      ]),
+    ).toBe(
+      '3. Stir in the spinach and keep the pot over a low heat, stirring, until the onion is soft.\n4. Serve.',
+    );
+  });
+
+  test('does not join across the page break onto a heading or a new step', () => {
+    const last = line(
+      'Soften the onion and carrots in a large pot over medium heat until clear and',
+      70,
+      {
+        x: 36,
+        width: 557,
+      },
+    );
+    expect(
+      assemblePdfText([page([last]), page([line('Instructions', 746, { height: 13 })])]).split(
+        '\n',
+      ),
+    ).toHaveLength(2);
+    expect(
+      assemblePdfText([page([last]), page([line('2. Add the lentils.', 746, { x: 36 })])]).split(
+        '\n',
+      ),
+    ).toHaveLength(2);
+  });
+
   test('drops a single page’s print timestamp, address and counter', () => {
     expect(assemblePdfText([page([line('Lentil Soup', 725), ...header(1, 1)])])).toBe(
       'Lentil Soup',
@@ -207,6 +295,16 @@ describe('assemblePdfText: pages, headers and footers', () => {
         page([running(2), line('Pepper', 600)]),
       ]),
     ).toBe('Salt\nPepper');
+  });
+
+  test('keeps lines at the top of each page that differ only in their numbers', () => {
+    expect(
+      assemblePdfText([
+        page([line('Salt', 600)]),
+        page([line('Step 4', 780), line('Stir.', 600)]),
+        page([line('Step 7', 780), line('Serve.', 600)]),
+      ]),
+    ).toBe('Salt\nStep 4\nStir.\nStep 7\nServe.');
   });
 
   test('keeps a line repeated in the middle of the page, and a one-off line at the edge', () => {
@@ -264,6 +362,12 @@ describe('pdfMetadataTitle', () => {
     expect(pdfMetadataTitle('scan0001.pdf', text)).toBeNull();
     expect(pdfMetadataTitle('Microsoft Word - card.docx', text)).toBeNull();
     expect(pdfMetadataTitle('Untitled', text)).toBeNull();
+  });
+
+  test('is null for a web address, which a browser uses for a page with no title', () => {
+    expect(pdfMetadataTitle('https://kitchen.example/recipes/123', text)).toBeNull();
+    expect(pdfMetadataTitle('about:blank', text)).toBeNull();
+    expect(pdfMetadataTitle('www.kitchen.example', text)).toBeNull();
   });
 });
 

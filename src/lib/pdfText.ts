@@ -28,8 +28,16 @@ export interface PdfPageText {
 interface Line {
   text: string;
   y: number;
+  left: number;
   right: number;
   height: number;
+}
+
+/** A line with the measure of the page it is on, for joining across pages. */
+interface PlacedLine extends Line {
+  /** Where the text column ends on this line's page. */
+  columnRight: number;
+  pageWidth: number;
 }
 
 /** The share of the page height, top and bottom, where a header or footer sits. */
@@ -48,6 +56,8 @@ const TIMESTAMP =
 const COUNTER = /^(?:page\s+)?\d+(?:\s*(?:\/|of)\s*\d+)?$/i;
 /** The page's address, as a footer prints it, with or without the counter after it. */
 const ADDRESS = /^(?:https?:\/\/|www\.|about:blank)\S*(?:\s+(?:page\s+)?\d+\s*(?:\/|of)\s*\d+)?$/i;
+/** A line that names its page: "Page 2", "2 of 3", "… 2/3". Only these repeat with their numbers changed. */
+const PAGE_REF = /\bpage\s*\d+\b|\b\d+\s*(?:\/|of)\s*\d+\s*$/i;
 
 /** The start of a new list item or step, which never continues the line above. */
 const NEW_ITEM = /^(?:\d{1,2}\s*[.)]\s|step\s*\d|[•▢☐□■◻◽●▪◦‣*–-]\s)/i;
@@ -70,12 +80,13 @@ function pageLines(page: PdfPageText): Line[] {
       const height: number = item.height || line?.height || 0;
       if (line && Math.abs(item.y - line.y) > 0.5 * Math.max(line.height, height)) end();
       if (!line) {
-        line = { text: item.str, y: item.y, right: item.x + item.width, height };
+        line = { text: item.str, y: item.y, left: item.x, right: item.x + item.width, height };
       } else {
         const gap = item.x - line.right;
         const spaced = /\s$/.test(line.text) || /^\s/.test(item.str);
         line.text +=
           !spaced && gap > SPACE_GAP * Math.max(line.height, height) ? ` ${item.str}` : item.str;
+        line.left = Math.min(line.left, item.x);
         line.right = Math.max(line.right, item.x + item.width);
         line.height = Math.max(line.height, height);
       }
@@ -86,8 +97,15 @@ function pageLines(page: PdfPageText): Line[] {
   return lines;
 }
 
-/** A line's text with its numbers blanked, so "1/3" and "2/3" read alike. */
-const shape = (text: string) => text.toLowerCase().replace(/\d+/g, '#');
+/**
+ * What a running header or footer keeps from page to page: its text, with the
+ * numbers blanked only on a line that names its page ("Recipes, page 2").
+ * "Step 4" and "Step 7" are different lines.
+ */
+function shape(text: string): string {
+  const t = text.toLowerCase();
+  return PAGE_REF.test(t) ? t.replace(/\d+/g, '#') : t;
+}
 
 const atEdge = (line: Line, page: PdfPageText) =>
   page.height > 0 && (line.y > page.height * (1 - EDGE) || line.y < page.height * EDGE);
@@ -113,45 +131,52 @@ function withoutHeaders(pages: PdfPageText[]): Line[][] {
 }
 
 /**
- * Join lines a long sentence wrapped onto: the line above runs to the right
- * edge of the text, which is most of the way across the page, the next sits a
- * normal line's gap below in the same size, and does not start a new item. A
- * page of short lines, an ingredient list, has no edge to run to.
+ * True when `line` carries on the sentence `prev` wrapped: `prev` runs most of
+ * the way across the page and stops short of the column's edge by less than
+ * the next line's first word, so that word did not fit; the two are the same
+ * size, and `line` does not start a new item. On one page, `line` also sits a
+ * normal line's gap below; across a page break, it is the next page's first.
  */
-function reflow(lines: Line[], pageWidth: number): string[] {
-  const right = Math.max(0, ...lines.map((l) => l.right));
-  const out: Line[] = [];
-  for (const line of lines) {
-    const prev = out.at(-1);
-    const size = Math.max(prev?.height ?? 0, line.height);
-    const joins =
-      prev &&
-      prev.right >= right - 2 * size &&
-      prev.right >= FULL * pageWidth &&
-      prev.y - line.y > 0 &&
-      prev.y - line.y <= 1.6 * size &&
-      Math.abs(prev.height - line.height) <= 0.15 * size &&
-      !/:$/.test(prev.text) &&
-      !NEW_ITEM.test(line.text);
-    if (!joins) {
-      out.push({ ...line });
-      continue;
-    }
-    const hyphenated = /[a-z]-$/i.test(prev.text) && /^[a-z]/.test(line.text);
-    prev.text += hyphenated ? line.text : ` ${line.text}`;
-    prev.y = line.y;
-    prev.right = line.right;
-  }
-  return out.map((l) => l.text);
+function continues(prev: PlacedLine, line: Line, samePage: boolean): boolean {
+  const size = Math.max(prev.height, line.height);
+  if (Math.abs(prev.height - line.height) > 0.15 * size) return false;
+  if (/:$/.test(prev.text) || NEW_ITEM.test(line.text)) return false;
+  if (prev.right < FULL * prev.pageWidth) return false;
+  if (samePage && !(prev.y - line.y > 0 && prev.y - line.y <= 1.6 * size)) return false;
+  const charWidth = (line.right - line.left) / Math.max(1, line.text.length);
+  const firstWord = line.text.split(' ')[0] ?? '';
+  // The word, a space before it, and half a letter of slack.
+  return prev.columnRight - prev.right < (firstWord.length + 1.5) * charWidth;
 }
 
 /** The text of every page, in page order, one line per line of the recipe. */
 export function assemblePdfText(pages: PdfPageText[]): string {
-  return withoutHeaders(pages)
-    .map((lines, p) => reflow(lines, pages[p]!.width))
-    .filter((lines) => lines.length)
-    .map((lines) => lines.join('\n'))
-    .join('\n');
+  const out: PlacedLine[] = [];
+  withoutHeaders(pages).forEach((lines, p) => {
+    if (!lines.length) return;
+    const pageWidth = pages[p]!.width;
+    // The column ends where the widest line does, or as far from the right
+    // as the text starts from the left: printed margins are even.
+    const left = Math.min(...lines.map((l) => l.left));
+    const columnRight = Math.max(pageWidth - left, ...lines.map((l) => l.right));
+    lines.forEach((line, i) => {
+      const prev = out.at(-1);
+      if (!prev || !continues(prev, line, i > 0)) {
+        out.push({ ...line, columnRight, pageWidth });
+        return;
+      }
+      const hyphenated = /[a-z]-$/i.test(prev.text) && /^[a-z]/.test(line.text);
+      prev.text += hyphenated ? line.text : ` ${line.text}`;
+      Object.assign(prev, {
+        y: line.y,
+        left: line.left,
+        right: line.right,
+        columnRight,
+        pageWidth,
+      });
+    });
+  });
+  return out.map((l) => l.text).join('\n');
 }
 
 /** True when the text holds no letters at all: a scan, or only page numbers. */
@@ -160,6 +185,8 @@ export function hasNoText(text: string): boolean {
 }
 
 const FILE_NAME = /\.(?:pdf|docx?|pages|rtf|odt|txt|html?|jpe?g|png|heic)$/i;
+/** A page's address, which a browser uses as the title of a page that has none. */
+const WEB_ADDRESS = /^(?:[a-z][a-z+.-]*:|www\.)\S*$/i;
 const UNTITLED = /^(?:untitled(?:\s+document)?|document\s*\d*)$/i;
 /** " - Example Site", " | Example Site", " – Example Site" at the end of a tab title. */
 const SITE_SUFFIX = /\s+[-|–—]\s+[^-|–—]+$/;
@@ -167,12 +194,12 @@ const SITE_SUFFIX = /\s+[-|–—]\s+[^-|–—]+$/;
 const comparable = (text: string) => text.toLowerCase().replace(/\s+/g, ' ').trim();
 
 /**
- * The PDF's own title, when it is one: not a file name or "Untitled", and
+ * The PDF's own title, when it is one: not a file name, a web address or "Untitled", and
  * without a site name after it when the part before is a line of the text.
  */
 export function pdfMetadataTitle(title: string | null | undefined, text: string): string | null {
   const t = title?.replace(/\s+/g, ' ').trim();
-  if (!t || FILE_NAME.test(t) || UNTITLED.test(t)) return null;
+  if (!t || FILE_NAME.test(t) || UNTITLED.test(t) || WEB_ADDRESS.test(t)) return null;
   const head = t.replace(SITE_SUFFIX, '');
   if (head !== t && head) {
     const lines = new Set(text.split('\n').map(comparable));
