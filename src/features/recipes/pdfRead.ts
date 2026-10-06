@@ -16,9 +16,22 @@ interface PdfDocumentLike {
   getMetadata(): Promise<{ info: unknown }>;
 }
 
+/** Where pdf.js finds the character maps and standard fonts some PDFs need to give up their text. */
+export interface PdfAssets {
+  cMapUrl: string;
+  cMapPacked: boolean;
+  standardFontDataUrl: string;
+}
+
 /** The part of pdf.js this needs. */
 export interface PdfJsLike {
-  getDocument(source: { data: Uint8Array; isEvalSupported?: boolean; disableFontFace?: boolean }): {
+  getDocument(
+    source: {
+      data: Uint8Array;
+      isEvalSupported?: boolean;
+      disableFontFace?: boolean;
+    } & Partial<PdfAssets>,
+  ): {
     promise: Promise<PdfDocumentLike>;
     destroy(): Promise<void>;
   };
@@ -76,10 +89,13 @@ export async function readPdfWith(
   pdfjs: PdfJsLike,
   file: Blob & { name: string },
   signal?: AbortSignal,
+  assets?: PdfAssets,
 ): Promise<PdfText> {
   const problem = checkPdfFile(file);
   if (problem) throw new PdfError(problem);
 
+  // Before the whole file is read into memory, which a replaced read need not do.
+  signal?.throwIfAborted();
   const data = new Uint8Array(await file.arrayBuffer());
   // Every PDF starts with this header, give or take some leading bytes.
   if (!new TextDecoder('latin1').decode(data.subarray(0, 1024)).includes('%PDF-')) {
@@ -87,7 +103,12 @@ export async function readPdfWith(
   }
   signal?.throwIfAborted();
 
-  const task = pdfjs.getDocument({ data, isEvalSupported: false, disableFontFace: true });
+  const task = pdfjs.getDocument({
+    data,
+    isEvalSupported: false,
+    disableFontFace: true,
+    ...assets,
+  });
   const stop = () => void task.destroy().catch(() => {});
   signal?.addEventListener('abort', stop, { once: true });
   try {
@@ -100,12 +121,17 @@ export async function readPdfWith(
     }
     if (doc.numPages > MAX_PDF_PAGES) throw new PdfError('too_many_pages');
 
-    const pages = await Promise.all(
+    // Every page is waited for, so none is left failing unwatched when one
+    // fails or the read is stopped; then the first failure, if any, is thrown.
+    const settled = await Promise.allSettled(
       Array.from({ length: doc.numPages }, async (_, i) => {
         const page = await doc.getPage(i + 1);
         return pageText(page, (await page.getTextContent()).items);
       }),
     );
+    const failed = settled.find((r) => r.status === 'rejected');
+    if (failed) throw failed.reason;
+    const pages = settled.map((r) => (r as PromiseFulfilledResult<PdfPageText>).value);
     const text = assemblePdfText(pages);
     if (hasNoText(text)) throw new PdfError('no_text');
 

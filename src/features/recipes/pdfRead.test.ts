@@ -91,25 +91,33 @@ function stubPdfJs(opts: {
   items?: unknown[];
   viewport?: typeof UPRIGHT;
   onTextContent?: () => void;
-}): PdfJsLike & { destroyed: boolean } {
+  /** Page numbers whose text cannot be read. */
+  failPages?: number[];
+}): PdfJsLike & { destroyed: boolean; source?: unknown } {
+  const open = () => ({
+    promise: opts.fail
+      ? Promise.reject(Object.assign(new Error(opts.fail), { name: opts.fail }))
+      : Promise.resolve({
+          numPages: opts.numPages ?? 1,
+          getPage: async (n: number) => ({
+            getViewport: () => opts.viewport ?? UPRIGHT,
+            getTextContent: async () => {
+              opts.onTextContent?.();
+              if (opts.failPages?.includes(n)) throw new Error(`page ${n} broken`);
+              return { items: opts.items ?? [] };
+            },
+          }),
+          getMetadata: async () => ({ info: {} }),
+        }),
+    destroy: async () => void (stub.destroyed = true),
+  });
   const stub = {
     destroyed: false,
-    getDocument: () => ({
-      promise: opts.fail
-        ? Promise.reject(Object.assign(new Error(opts.fail), { name: opts.fail }))
-        : Promise.resolve({
-            numPages: opts.numPages ?? 1,
-            getPage: async () => ({
-              getViewport: () => opts.viewport ?? UPRIGHT,
-              getTextContent: async () => {
-                opts.onTextContent?.();
-                return { items: opts.items ?? [] };
-              },
-            }),
-            getMetadata: async () => ({ info: {} }),
-          }),
-      destroy: async () => void (stub.destroyed = true),
-    }),
+    source: undefined as unknown,
+    getDocument: (source: unknown) => {
+      stub.source = source;
+      return open();
+    },
   };
   return stub;
 }
@@ -169,6 +177,46 @@ describe('readPdfWith, limits and locks', () => {
       pdf(),
     );
     expect(text).toBe('Lentil Soup\nIngredients\n1 onion');
+  });
+
+  test('a page that cannot be read makes the PDF damaged, and leaves no failure unwatched', async () => {
+    const unhandled = vi.fn();
+    process.on('unhandledRejection', unhandled);
+    try {
+      const error = await readPdfWith(
+        stubPdfJs({ numPages: 5, items: [item('Salt', 50, 600)], failPages: [2, 3, 4] }),
+        pdf(),
+      ).catch((e: unknown) => e);
+      expect((error as PdfError).code).toBe('damaged');
+      expect(((error as PdfError).cause as Error).message).toBe('page 2 broken');
+      await new Promise((r) => setTimeout(r, 0));
+      expect(unhandled).not.toHaveBeenCalled();
+    } finally {
+      process.off('unhandledRejection', unhandled);
+    }
+  });
+
+  test('hands pdf.js the character maps and standard fonts it is given', async () => {
+    const lib = stubPdfJs({ items: [item('Salt', 50, 600)] });
+    const assets = {
+      cMapUrl: '/pdfjs/cmaps/',
+      cMapPacked: true,
+      standardFontDataUrl: '/pdfjs/standard_fonts/',
+    };
+    await readPdfWith(lib, pdf(), undefined, assets);
+    expect(lib.source).toMatchObject({ ...assets, isEvalSupported: false });
+  });
+
+  test('a read already stopped does not load the file', async () => {
+    const file = pdf();
+    const arrayBuffer = vi.spyOn(file, 'arrayBuffer');
+    const controller = new AbortController();
+    controller.abort();
+    const error = await readPdfWith(stubPdfJs({}), file, controller.signal).catch(
+      (e: unknown) => e,
+    );
+    expect((error as Error).name).toBe('AbortError');
+    expect(arrayBuffer).not.toHaveBeenCalled();
   });
 
   test('stops reading, and closes the PDF, when another PDF is chosen', async () => {
