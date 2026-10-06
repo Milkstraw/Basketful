@@ -8,6 +8,14 @@ import { noteError } from './dbStatus';
 // the same seam used to spot a paused Supabase project, which no single
 // feature could recognise on its own. A function, not a constant, so a test can
 // build the app's own client.
+
+/**
+ * A mutation's `meta.reportError`, when it has one, picks the errors worth a
+ * report. The rest are the person's own, such as a locked PDF (#102): the
+ * screen says why, and there is nothing for anyone to fix.
+ */
+export type ReportErrorFilter = (error: unknown) => boolean;
+
 export function createQueryClient(): QueryClient {
   return new QueryClient({
     queryCache: new QueryCache({
@@ -19,6 +27,8 @@ export function createQueryClient(): QueryClient {
     mutationCache: new MutationCache({
       onError: (error, _variables, _context, mutation) => {
         noteError(error);
+        const worthReporting = mutation.meta?.reportError as ReportErrorFilter | undefined;
+        if (worthReporting && !worthReporting(error)) return;
         reportError(error, { scope: 'mutation', mutationKey: mutation.options.mutationKey });
       },
     }),

@@ -44,7 +44,7 @@ export function pdfErrorMessage(code: PdfErrorCode): string {
     case 'no_text':
       return 'This PDF has no readable text. Try Add by hand.';
     case 'reader_unavailable':
-      return 'The PDF reader did not load. Check your connection and try again.';
+      return 'The PDF reader did not load. Reload the app and try again.';
   }
 }
 

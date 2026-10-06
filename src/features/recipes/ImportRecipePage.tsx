@@ -166,12 +166,14 @@ async function readPdfFile({
 }): Promise<PdfText> {
   const problem = checkPdfFile(file);
   if (problem) throw new PdfError(problem);
+  signal.throwIfAborted();
   let reader: Awaited<ReturnType<typeof loadPdfReader>>;
   try {
     reader = await loadPdfReader();
   } catch (error) {
     throw new PdfError('reader_unavailable', error);
   }
+  signal.throwIfAborted();
   return reader.readPdf(file, signal);
 }
 
@@ -208,9 +210,11 @@ export function ImportRecipePage() {
   // The latest choice wins: a PDF chosen while another is read replaces it.
   const readPdf = useMutation({
     mutationFn: readPdfFile,
-    onError: (error) => {
-      if (isPdfReaderFault(error)) reportError(error, { action: 'read pdf' });
-    },
+    // Read on the device: offline is no reason to wait.
+    networkMode: 'always',
+    // The app's own error report (queryClient.ts) takes only our faults, not
+    // the person's file problems or a read stopped by choosing another PDF.
+    meta: { reportError: isPdfReaderFault },
   });
   const stopReadingPdf = () => {
     pdfAbort.current?.abort();
@@ -228,15 +232,16 @@ export function ImportRecipePage() {
               request.link,
             );
       if (request.kind === 'pdf') {
-        // The PDF's own title, else the first line of its text, else its file name.
+        // The PDF's own title, else the first line of its text, else its file
+        // name. Only for a PDF of one recipe: with several, each keeps its own.
         const { pdf, fileName } = request;
-        imported = {
-          ...imported,
-          recipes: imported.recipes.map((r) => ({
-            ...r,
-            title: pdf.title ?? r.title ?? fileNameTitle(fileName),
-          })),
-        };
+        const [only] = imported.recipes;
+        if (only && imported.recipes.length === 1) {
+          imported = {
+            ...imported,
+            recipes: [{ ...only, title: pdf.title ?? only.title ?? fileNameTitle(fileName) }],
+          };
+        }
       }
       const links = request.kind === 'link' ? [request.url, imported.url] : [imported.url];
       const keys = links.map((l) => l && normalizeSourceUrl(l)).filter((k): k is string => !!k);
@@ -561,7 +566,19 @@ export function ImportRecipePage() {
                 ? pdfErrorMessage(readPdf.error.code)
                 : 'That PDF could not be read.'}
             </p>
-            {addByHand}
+            {readPdf.error instanceof PdfError && readPdf.error.code === 'reader_unavailable' ? (
+              // After a deploy the reader this page was built with is gone:
+              // only a reload, onto the new build, brings it back.
+              <Button
+                variant="surface"
+                className={noticeButton}
+                onClick={() => window.location.reload()}
+              >
+                Reload
+              </Button>
+            ) : (
+              addByHand
+            )}
           </Notice>
         )}
 

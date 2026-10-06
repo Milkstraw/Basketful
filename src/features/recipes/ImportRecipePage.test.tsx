@@ -1,7 +1,8 @@
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { onlineManager, QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { MemoryRouter, Route, Routes } from 'react-router';
 import { beforeEach, describe, expect, test, vi } from 'vitest';
+import { createQueryClient } from '@/app/queryClient';
 import { ImportRecipePage } from './ImportRecipePage';
 import { FunctionError, type ImportResult } from './importApi';
 import { PdfError } from './pdfImport';
@@ -119,9 +120,9 @@ beforeEach(() => {
   vi.spyOn(console, 'error').mockImplementation(() => {});
 });
 
-function renderPage() {
+function renderPage(client = new QueryClient()) {
   render(
-    <QueryClientProvider client={new QueryClient()}>
+    <QueryClientProvider client={client}>
       <MemoryRouter initialEntries={['/recipes/import']}>
         <Routes>
           <Route path="/recipes/import" element={<ImportRecipePage />} />
@@ -613,20 +614,85 @@ describe('uploading a PDF (#102)', () => {
     },
   );
 
-  test('a PDF the reader fails on is reported; one with no text, the person’s own file, is not', async () => {
-    const reported = () =>
-      vi.mocked(console.error).mock.calls.filter((call) => String(call[0]).includes('read pdf'));
-    pdfReader.readPdf.mockRejectedValueOnce(new PdfError('no_text'));
-    renderPage();
+  test('with the app’s own client, only the reader’s faults are reported, once', async () => {
+    // The app reports every failed mutation (queryClient.ts) unless it says otherwise.
+    const reports = (what: string) =>
+      vi.mocked(console.error).mock.calls.filter((call) => String(call[0]).includes(what));
+    renderPage(createQueryClient());
     fireEvent.click(screen.getByRole('button', { name: 'Upload a PDF' }));
+
+    // The person's own file: said on screen, not reported.
+    pdfReader.readPdf.mockRejectedValueOnce(new PdfError('no_text'));
     await choosePdf();
     await screen.findByText('This PDF has no readable text. Try Add by hand.');
-    expect(reported()).toHaveLength(0);
+    pdfReader.readPdf.mockRejectedValueOnce(new PdfError('password'));
+    await choosePdf(pdf('locked.pdf'));
+    await screen.findByText('That PDF is locked with a password.');
+    expect(reports('pdf no_text')).toHaveLength(0);
+    expect(reports('pdf password')).toHaveLength(0);
 
+    // A read stopped by choosing another PDF: not reported.
+    pdfReader.readPdf.mockImplementationOnce(
+      (_file: File, signal: AbortSignal) =>
+        new Promise((_, reject) => signal.addEventListener('abort', () => reject(signal.reason))),
+    );
+    await choosePdf(pdf('slow.pdf'));
+    await waitFor(() => expect(pdfReader.readPdf).toHaveBeenCalledTimes(3));
+    // Ours: reported, once.
     pdfReader.readPdf.mockRejectedValueOnce(new PdfError('damaged', new Error('bad xref')));
     await choosePdf(pdf('another.pdf'));
     await screen.findByText('That PDF could not be read. It may be damaged.');
-    expect(reported()).toHaveLength(1);
+    expect(reports('pdf damaged')).toHaveLength(1);
+    expect(reports('AbortError')).toHaveLength(0);
+  });
+
+  test('a PDF is read with the phone offline: nothing waits for the network', async () => {
+    onlineManager.setOnline(false);
+    try {
+      renderPage();
+      fireEvent.click(screen.getByRole('button', { name: 'Upload a PDF' }));
+      await choosePdf();
+      const button = screen.getByRole('button', { name: 'Get recipe' });
+      await waitFor(() => expect(button.hasAttribute('disabled')).toBe(false));
+      expect(screen.queryByText(/Reading the PDF/)).toBeNull();
+    } finally {
+      onlineManager.setOnline(true);
+    }
+  });
+
+  test('a reader that did not load, as after a new version went live, offers Reload', async () => {
+    pdfReader.readPdf.mockRejectedValueOnce(new PdfError('reader_unavailable'));
+    const reload = vi.fn();
+    const location = vi
+      .spyOn(window, 'location', 'get')
+      .mockReturnValue({ ...window.location, reload });
+    renderPage();
+    fireEvent.click(screen.getByRole('button', { name: 'Upload a PDF' }));
+    await choosePdf();
+    const message = await screen.findByText(
+      'The PDF reader did not load. Reload the app and try again.',
+    );
+    const box = message.closest('[role="status"]') as HTMLElement;
+    fireEvent.click(within(box).getByRole('button', { name: 'Reload' }));
+    expect(reload).toHaveBeenCalled();
+    location.mockRestore();
+  });
+
+  test('a PDF that holds several recipes keeps each one’s own title', async () => {
+    api.importText.mockResolvedValue({
+      url: null,
+      recipes: [
+        { ...pastedRecipe, title: 'Lentil Soup' },
+        { ...pastedRecipe, title: 'Bean Soup' },
+      ],
+    });
+    renderPage();
+    fireEvent.click(screen.getByRole('button', { name: 'Upload a PDF' }));
+    await choosePdf();
+    await getRecipe();
+    expect(await screen.findByRole('button', { name: 'Lentil Soup' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Bean Soup' })).toBeTruthy();
+    expect((screen.getByLabelText('Title') as HTMLInputElement).value).toBe('Lentil Soup');
   });
 
   test('choosing another PDF stops reading the first', async () => {
