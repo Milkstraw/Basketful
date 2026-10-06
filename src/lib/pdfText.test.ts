@@ -201,6 +201,104 @@ describe('assemblePdfText: reflow', () => {
     ]);
   });
 
+  test('joins wrapped lines on a loosely spaced page (line height 1.75)', () => {
+    const full = { x: 36, width: 540 };
+    expect(
+      assemblePdfText([
+        page([
+          line(
+            '1. Heat the oil in a wide pan over a medium heat and add the onion, stirring until it is',
+            600,
+            full,
+          ),
+          line('soft and golden, about eight minutes.', 582.5),
+          line(
+            '2. Add the garlic and cook for one more minute, stirring all the time so that it does',
+            565,
+            full,
+          ),
+          line('not catch on the bottom of the pan.', 547.5),
+        ]),
+      ]).split('\n'),
+    ).toEqual([
+      '1. Heat the oil in a wide pan over a medium heat and add the onion, stirring until it is soft and golden, about eight minutes.',
+      '2. Add the garlic and cook for one more minute, stirring all the time so that it does not catch on the bottom of the pan.',
+    ]);
+  });
+
+  test('in an ingredient list, a full line that is a whole ingredient keeps the next one apart', () => {
+    expect(
+      assemblePdfText([
+        page([
+          line('Ingredients', 640, { height: 13 }),
+          line(
+            '1 can (14 oz) diced fire-roasted tomatoes with green chiles, undrained and stirred',
+            620,
+            {
+              x: 36,
+              width: 540,
+            },
+          ),
+          line('salt', 605, { x: 36 }),
+        ]),
+      ]).split('\n'),
+    ).toEqual([
+      'Ingredients',
+      '1 can (14 oz) diced fire-roasted tomatoes with green chiles, undrained and stirred',
+      'salt',
+    ]);
+  });
+
+  test('in an ingredient list, joins a line cut off mid-phrase, but never onto an amount', () => {
+    const full = { x: 36, width: 540 };
+    expect(
+      assemblePdfText([
+        page([
+          line('Ingredients', 640, { height: 13 }),
+          line(
+            '2 cups fresh spinach, stems removed and the leaves roughly torn into pieces, or',
+            620,
+            full,
+          ),
+          line('kale', 605, { x: 36 }),
+          line(
+            '1 bunch spring onions, trimmed and sliced into thin rounds, white and green parts and',
+            590,
+            full,
+          ),
+          line('2 cloves garlic', 575, { x: 36 }),
+        ]),
+      ]).split('\n'),
+    ).toEqual([
+      'Ingredients',
+      '2 cups fresh spinach, stems removed and the leaves roughly torn into pieces, or kale',
+      '1 bunch spring onions, trimmed and sliced into thin rounds, white and green parts and',
+      '2 cloves garlic',
+    ]);
+  });
+
+  test('never joins after a sentence ends, or onto a heading of the same size', () => {
+    const full = { x: 36, width: 540 };
+    expect(
+      assemblePdfText([
+        page([
+          line(
+            'We make this every autumn for the whole street, and it freezes well for months.',
+            620,
+            full,
+          ),
+          line('Serve with bread.', 605, { x: 36 }),
+          line(
+            'Everything here can be bought at one shop on the way home from work, which helps',
+            590,
+            full,
+          ),
+          line('Instructions', 575, { x: 36 }),
+        ]),
+      ]).split('\n'),
+    ).toHaveLength(4);
+  });
+
   test('joins a word hyphenated across lines without a space', () => {
     expect(
       assemblePdfText([
@@ -279,6 +377,41 @@ describe('assemblePdfText: pages, headers and footers', () => {
         '\n',
       ),
     ).toHaveLength(2);
+  });
+
+  test('does not join across a blank page, or from mid-page onto the next page', () => {
+    const last = line(
+      '3. Stir in the spinach and keep the pot over a low heat, stirring, until the onion',
+      70,
+      {
+        x: 36,
+        width: 557,
+      },
+    );
+    expect(
+      assemblePdfText([page([last]), page(header(2, 3)), page([line('is soft.', 746)])]).split(
+        '\n',
+      ),
+    ).toHaveLength(2);
+    const midPage = { ...last, y: 400 };
+    expect(
+      assemblePdfText([page([midPage]), page([line('is soft.', 746)])]).split('\n'),
+    ).toHaveLength(2);
+  });
+
+  test('keeps a bare number at the edge of one page: a serving count, not a page number', () => {
+    expect(
+      assemblePdfText([page([line('Serves', 770), line('4', 755), line('Ingredients', 700)])]),
+    ).toBe('Serves\n4\nIngredients');
+  });
+
+  test('drops bare page numbers at the foot of every page', () => {
+    expect(
+      assemblePdfText([
+        page([line('Serves', 770), line('4', 755), line('Salt', 600), line('1', 20)]),
+        page([line('Pepper', 700), line('2', 20)]),
+      ]),
+    ).toBe('Serves\n4\nSalt\nPepper');
   });
 
   test('drops a single page’s print timestamp, address and counter', () => {
@@ -368,6 +501,11 @@ describe('pdfMetadataTitle', () => {
     expect(pdfMetadataTitle('https://kitchen.example/recipes/123', text)).toBeNull();
     expect(pdfMetadataTitle('about:blank', text)).toBeNull();
     expect(pdfMetadataTitle('www.kitchen.example', text)).toBeNull();
+  });
+
+  test('keeps a title with a colon in it', () => {
+    expect(pdfMetadataTitle('Note:Soup', text)).toBe('Note:Soup');
+    expect(pdfMetadataTitle('Recipe: Pho', text)).toBe('Recipe: Pho');
   });
 });
 

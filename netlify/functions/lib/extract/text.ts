@@ -3,6 +3,7 @@
 // same tiers as a link import; plain copied text goes through a line reader
 // that finds the ingredients and method blocks by their headings. Never
 // empty, like extractRecipes.
+import { heading, INGREDIENTS, METHOD, NOTES, OTHER } from './headings';
 import { emptyRecipe, extractRecipes, jsonLdAsHtml } from './index';
 import type { ExtractedRecipe, Step } from './types';
 import { parseYield } from './values';
@@ -12,14 +13,6 @@ export const SNAPSHOT_TEXT_LIMIT = 200_000;
 
 // A base for resolving relative image links in pasted HTML when no link was given.
 const NO_PAGE = 'https://paste.invalid/';
-
-const INGREDIENTS = /^ingredients?(?:\s+list)?$/i;
-const METHOD =
-  /^(?:instructions?|directions?|method|preparation|steps|how to make(?: it| this)?|cooking instructions)$/i;
-// Blocks that end the method; notes are kept, the rest is dropped.
-const NOTES = /^(?:(?:recipe\s+)?notes?|tips(?: and tricks)?|cook'?s notes?)$/i;
-const OTHER =
-  /^(?:nutrition(?:\s+(?:facts|information|info))?|equipment|video|storage|did you make this recipe\??|course|cuisine|keyword|author|calories|reviews?|comments?|related recipes?)$/i;
 
 // Buttons, toggles and checkboxes a recipe card puts between the lines.
 const NOISE = [
@@ -33,13 +26,6 @@ const NOISE = [
 
 const META =
   /^(prep|cook|cooking|total|inactive|active)?\s*(time|servings?|serves|yield|makes)\b\s*:?\s*(.*)$/i;
-
-function heading(line: string): string {
-  return line
-    .replace(/^#+\s*/, '')
-    .replace(/:\s*$/, '')
-    .trim();
-}
 
 /** A line as written, without list markers, checkboxes or stray spacing. */
 function tidy(line: string): string {
