@@ -17,6 +17,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router';
 import { toast } from 'sonner';
 import { TopBar } from '@/app/AppShell';
+import { ErrorCode } from '@/components/ErrorCode';
 import { Textarea } from '@/components/Textarea';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -171,7 +172,7 @@ async function readPdfFile({
   try {
     reader = await loadPdfReader();
   } catch (error) {
-    throw new PdfError('reader_unavailable', error);
+    throw new PdfError('reader_unavailable', { cause: error });
   }
   signal.throwIfAborted();
   return reader.readPdf(file, signal);
@@ -352,6 +353,12 @@ export function ImportRecipePage() {
 
   const nothingPasted = pasted && recipe?.confidence === 'none';
   const pdfReady = mode === 'pdf' && readPdf.isSuccess && !!pdfFile;
+  /** Why the chosen PDF cannot be read, with its code (#115); anything unforeseen is E1499. */
+  const pdfFailure = readPdf.isError
+    ? readPdf.error instanceof PdfError
+      ? readPdf.error
+      : new PdfError('damaged')
+    : null;
   const showForm = recipe && (!existing || reimport) && !nothingPasted;
   const busy = fetchRecipe.isPending || !household.data;
 
@@ -559,14 +566,11 @@ export function ImportRecipePage() {
           </form>
         )}
 
-        {mode === 'pdf' && readPdf.isError && (
+        {mode === 'pdf' && pdfFailure && (
           <Notice>
-            <p>
-              {readPdf.error instanceof PdfError
-                ? pdfErrorMessage(readPdf.error.code)
-                : 'That PDF could not be read.'}
-            </p>
-            {readPdf.error instanceof PdfError && readPdf.error.code === 'reader_unavailable' ? (
+            <p>{pdfErrorMessage(pdfFailure.code)}</p>
+            <ErrorCode key={readPdf.submittedAt} code={pdfFailure.errorCode} />
+            {pdfFailure.code === 'reader_unavailable' ? (
               // After a deploy the reader this page was built with is gone:
               // only a reload, onto the new build, brings it back.
               <Button

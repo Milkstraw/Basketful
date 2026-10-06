@@ -2,6 +2,7 @@
 // is passed in, so the browser hands over the lazily loaded library and its
 // worker (pdfReader.ts) and the Node test hands over the library alone.
 import { assemblePdfText, hasNoText, pdfMetadataTitle, type PdfPageText } from '@/lib/pdfText';
+import type { ErrorCode } from '@/lib/errorCodes';
 import { checkPdfFile, MAX_PDF_PAGES, PdfError } from './pdfImport';
 
 interface PdfPageLike {
@@ -82,6 +83,18 @@ function pageText(page: PdfPageLike, items: unknown[]): PdfPageText {
 const errorName = (error: unknown) => (error as { name?: string } | null)?.name;
 
 /**
+ * Run one step of the reading; a failure there is "damaged" with the step's
+ * code (#115), so the code on screen says where it broke.
+ */
+async function step<T>(errorCode: ErrorCode, run: () => T | Promise<T>): Promise<T> {
+  try {
+    return await run();
+  } catch (cause) {
+    throw cause instanceof PdfError ? cause : new PdfError('damaged', { errorCode, cause });
+  }
+}
+
+/**
  * The PDF's text and title. A signal that aborts, because another PDF was
  * chosen, closes the document and stops the reading.
  */
@@ -115,9 +128,10 @@ export async function readPdfWith(
     let doc: PdfDocumentLike;
     try {
       doc = await task.promise;
-    } catch (error) {
-      if (errorName(error) === 'PasswordException') throw new PdfError('password');
-      throw new PdfError('damaged', error);
+    } catch (cause) {
+      if (errorName(cause) === 'PasswordException') throw new PdfError('password');
+      const errorCode = errorName(cause) === 'InvalidPDFException' ? 'E1410' : 'E1411';
+      throw new PdfError('damaged', { errorCode, cause });
     }
     if (doc.numPages > MAX_PDF_PAGES) throw new PdfError('too_many_pages');
 
@@ -125,14 +139,15 @@ export async function readPdfWith(
     // fails or the read is stopped; then the first failure, if any, is thrown.
     const settled = await Promise.allSettled(
       Array.from({ length: doc.numPages }, async (_, i) => {
-        const page = await doc.getPage(i + 1);
-        return pageText(page, (await page.getTextContent()).items);
+        const page = await step('E1412', () => doc.getPage(i + 1));
+        const { items } = await step('E1413', () => page.getTextContent());
+        return step('E1414', () => pageText(page, items));
       }),
     );
     const failed = settled.find((r) => r.status === 'rejected');
     if (failed) throw failed.reason;
     const pages = settled.map((r) => (r as PromiseFulfilledResult<PdfPageText>).value);
-    const text = assemblePdfText(pages);
+    const text = await step('E1414', () => assemblePdfText(pages));
     if (hasNoText(text)) throw new PdfError('no_text');
 
     const info = (await doc.getMetadata().catch(() => null))?.info as
@@ -142,7 +157,7 @@ export async function readPdfWith(
     return { text, title: pdfMetadataTitle(title, text) };
   } catch (error) {
     if (signal?.aborted) throw signal.reason;
-    throw error instanceof PdfError ? error : new PdfError('damaged', error);
+    throw error instanceof PdfError ? error : new PdfError('damaged', { cause: error });
   } finally {
     signal?.removeEventListener('abort', stop);
     await task.destroy().catch(() => {});

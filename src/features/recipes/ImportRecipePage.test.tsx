@@ -5,6 +5,7 @@ import { beforeEach, describe, expect, test, vi } from 'vitest';
 import { createQueryClient } from '@/app/queryClient';
 import { ImportRecipePage } from './ImportRecipePage';
 import { FunctionError, type ImportResult } from './importApi';
+import { APP_VERSION } from '@/features/releases/version';
 import { PdfError } from './pdfImport';
 
 const tables: Record<string, unknown[]> = {
@@ -639,7 +640,9 @@ describe('uploading a PDF (#102)', () => {
     await choosePdf(pdf('slow.pdf'));
     await waitFor(() => expect(pdfReader.readPdf).toHaveBeenCalledTimes(3));
     // Ours: reported, once.
-    pdfReader.readPdf.mockRejectedValueOnce(new PdfError('damaged', new Error('bad xref')));
+    pdfReader.readPdf.mockRejectedValueOnce(
+      new PdfError('damaged', { errorCode: 'E1413', cause: new Error('bad xref') }),
+    );
     await choosePdf(pdf('another.pdf'));
     await screen.findByText('That PDF could not be read. It may be damaged.');
     expect(reports('pdf damaged')).toHaveLength(1);
@@ -712,6 +715,45 @@ describe('uploading a PDF (#102)', () => {
 
     fireEvent.click(screen.getByRole('button', { name: 'Import from a link instead' }));
     expect(signals[1]!.aborted).toBe(true);
+  });
+
+  test('a PDF that cannot be read shows its error code, and a tap copies it with the version (#115)', async () => {
+    const writeText = vi.fn().mockResolvedValue(undefined);
+    Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true });
+    pdfReader.readPdf.mockRejectedValueOnce(
+      new PdfError('damaged', { errorCode: 'E1413', cause: new Error('bad font') }),
+    );
+    renderPage();
+    fireEvent.click(screen.getByRole('button', { name: 'Upload a PDF' }));
+    await choosePdf();
+    const message = await screen.findByText('That PDF could not be read. It may be damaged.');
+    const box = message.closest('[role="status"]') as HTMLElement;
+    const code = within(box).getByRole('button', { name: /Error code E1413/ });
+    expect(code.className).toContain('min-h-12');
+
+    fireEvent.click(code);
+    await within(box).findByText('· Copied');
+    expect(writeText).toHaveBeenCalledWith(`E1413 · ${APP_VERSION}`);
+    expect(APP_VERSION).toMatch(/^\d+\.\d+\.\d+$/);
+  });
+
+  test('every PDF error shows a code; a refused copy says so and leaves the code on screen', async () => {
+    Object.defineProperty(navigator, 'clipboard', {
+      value: { writeText: vi.fn().mockRejectedValue(new Error('not allowed')) },
+      configurable: true,
+    });
+    pdfReader.readPdf.mockRejectedValueOnce(new PdfError('no_text'));
+    renderPage();
+    fireEvent.click(screen.getByRole('button', { name: 'Upload a PDF' }));
+    await choosePdf();
+    const code = await screen.findByRole('button', { name: /Error code E1405/ });
+    fireEvent.click(code);
+    expect(await screen.findByText('· Copy failed')).toBeTruthy();
+    expect(screen.getByText('E1405')).toBeTruthy();
+
+    // Not a PDF at all: turned away before the reader, still with a code.
+    await choosePdf(pdf('card.jpg', 'image/jpeg'));
+    expect(await screen.findByRole('button', { name: /Error code E1401/ })).toBeTruthy();
   });
 
   test('a file that is not a PDF, or over 20 MB, is turned away before the reader runs', async () => {

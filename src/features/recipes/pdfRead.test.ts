@@ -93,20 +93,25 @@ function stubPdfJs(opts: {
   onTextContent?: () => void;
   /** Page numbers whose text cannot be read. */
   failPages?: number[];
+  /** Page numbers that cannot be opened. */
+  failOpenPages?: number[];
 }): PdfJsLike & { destroyed: boolean; source?: unknown } {
   const open = () => ({
     promise: opts.fail
       ? Promise.reject(Object.assign(new Error(opts.fail), { name: opts.fail }))
       : Promise.resolve({
           numPages: opts.numPages ?? 1,
-          getPage: async (n: number) => ({
-            getViewport: () => opts.viewport ?? UPRIGHT,
-            getTextContent: async () => {
-              opts.onTextContent?.();
-              if (opts.failPages?.includes(n)) throw new Error(`page ${n} broken`);
-              return { items: opts.items ?? [] };
-            },
-          }),
+          getPage: async (n: number) => {
+            if (opts.failOpenPages?.includes(n)) throw new Error(`page ${n} will not open`);
+            return {
+              getViewport: () => opts.viewport ?? UPRIGHT,
+              getTextContent: async () => {
+                opts.onTextContent?.();
+                if (opts.failPages?.includes(n)) throw new Error(`page ${n} broken`);
+                return { items: opts.items ?? [] };
+              },
+            };
+          },
           getMetadata: async () => ({ info: {} }),
         }),
     destroy: async () => void (stub.destroyed = true),
@@ -159,6 +164,63 @@ describe('readPdfWith, limits and locks', () => {
     expect((error as PdfError).code).toBe('damaged');
     expect(((error as PdfError).cause as Error).name).toBe('InvalidPDFException');
   });
+});
+
+/** The code a read fails with. */
+const errorCode = (promise: Promise<unknown>) =>
+  promise.then(
+    () => 'read',
+    (error: unknown) => (error instanceof PdfError ? error.errorCode : String(error)),
+  );
+
+describe('readPdfWith: the error code says which step failed (#115)', () => {
+  const pdf = () => fixture('recipe.pdf');
+  const items = [item('Salt', 50, 600)];
+
+  test('opening: not a valid PDF E1410, anything else E1411', async () => {
+    expect(await errorCode(readPdfWith(stubPdfJs({ fail: 'InvalidPDFException' }), pdf()))).toBe(
+      'E1410',
+    );
+    expect(await errorCode(readPdfWith(stubPdfJs({ fail: 'UnknownErrorException' }), pdf()))).toBe(
+      'E1411',
+    );
+  });
+
+  test('a page that will not open E1412; a page whose text will not read E1413', async () => {
+    expect(
+      await errorCode(readPdfWith(stubPdfJs({ numPages: 2, items, failOpenPages: [2] }), pdf())),
+    ).toBe('E1412');
+    expect(
+      await errorCode(readPdfWith(stubPdfJs({ numPages: 2, items, failPages: [2] }), pdf())),
+    ).toBe('E1413');
+  });
+
+  test('our own placing of the text failing E1414', async () => {
+    const broken = { width: 612, height: 792, transform: null as unknown as number[] };
+    expect(await errorCode(readPdfWith(stubPdfJs({ items, viewport: broken }), pdf()))).toBe(
+      'E1414',
+    );
+  });
+
+  test('the person’s own file problems keep their own codes', async () => {
+    expect(await errorCode(readPdfWith(stubPdfJs({ fail: 'PasswordException' }), pdf()))).toBe(
+      'E1402',
+    );
+    expect(await errorCode(readPdfWith(stubPdfJs({ numPages: 31 }), pdf()))).toBe('E1404');
+    expect(await errorCode(readPdfWith(stubPdfJs({ items: [] }), pdf()))).toBe('E1405');
+    expect(await errorCode(readPdfWith(pdfjs, fixture('scan.pdf')))).toBe('E1405');
+  });
+
+  test('the code is in the error’s message, so the report can be searched for it', async () => {
+    const error = await readPdfWith(stubPdfJs({ numPages: 2, items, failPages: [2] }), pdf()).catch(
+      (e: unknown) => e,
+    );
+    expect((error as Error).message).toBe('pdf damaged E1413');
+  });
+});
+
+describe('readPdfWith: pages, rotation, stopping', () => {
+  const pdf = () => fixture('recipe.pdf');
 
   test('reads a page turned on its side the right way up', async () => {
     // A landscape page stored portrait and turned 90 degrees: pdf.js's viewport

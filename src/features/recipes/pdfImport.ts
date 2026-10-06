@@ -1,5 +1,6 @@
 // #102: what can go wrong with a chosen PDF, and the checks that need no PDF
 // library, so a wrong file is turned away before the reader loads.
+import type { ErrorCode } from '@/lib/errorCodes';
 
 export const MAX_PDF_BYTES = 20 * 1024 * 1024;
 export const MAX_PDF_PAGES = 30;
@@ -13,14 +14,34 @@ export type PdfErrorCode =
   | 'no_text'
   | 'reader_unavailable';
 
+/** The code each reason shows when the failing step does not give a closer one (#115). */
+const REASON_CODES: Record<PdfErrorCode, ErrorCode> = {
+  not_pdf: 'E1401',
+  password: 'E1402',
+  too_large: 'E1403',
+  too_many_pages: 'E1404',
+  no_text: 'E1405',
+  reader_unavailable: 'E1406',
+  damaged: 'E1499',
+};
+
 export class PdfError extends Error {
-  /** cause: what pdf.js threw, when the PDF could not be read, for the error report. */
+  /** The code shown with the message, and carried in the error report. */
+  readonly errorCode: ErrorCode;
+
   constructor(
     readonly code: PdfErrorCode,
-    cause?: unknown,
+    /**
+     * errorCode: the step that failed, where it is known (E1410…E1414).
+     * cause: what pdf.js threw, for the error report.
+     */
+    { errorCode, cause }: { errorCode?: ErrorCode; cause?: unknown } = {},
   ) {
-    super(`pdf ${code}`, cause === undefined ? undefined : { cause });
+    const shown = errorCode ?? REASON_CODES[code];
+    // The code in the message puts it in the console line and in Sentry.
+    super(`pdf ${code} ${shown}`, cause === undefined ? undefined : { cause });
     this.name = 'PdfError';
+    this.errorCode = shown;
   }
 }
 
