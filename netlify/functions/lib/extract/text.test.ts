@@ -34,6 +34,29 @@ Nutrition
 Calories: 210kcal
 `;
 
+test('#102: drops the cost a recipe card prints after each ingredient', () => {
+  const recipe = extractPlainText(
+    [
+      'Greek Chicken Soup',
+      'Ingredients',
+      '1 Tbsp olive oil $0.17',
+      '1 yellow onion diced, $1.02',
+      '1 lb. chicken breasts boneless & skinless, $2.57*',
+      '6 cups chicken broth $0.76**',
+      '1 can tomatoes (save $1 with store brand)',
+      'Instructions',
+      '1. Simmer.',
+    ].join('\n'),
+  );
+  expect(recipe.ingredients).toEqual([
+    '1 Tbsp olive oil',
+    '1 yellow onion diced',
+    '1 lb. chicken breasts boneless & skinless',
+    '6 cups chicken broth',
+    '1 can tomatoes (save $1 with store brand)',
+  ]);
+});
+
 describe('extractPlainText', () => {
   test('reads a copied recipe card: title, meta, ingredients with sections, numbered steps, notes', () => {
     const r = extractPlainText(WPRM_COPY);

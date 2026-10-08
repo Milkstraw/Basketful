@@ -24,6 +24,9 @@ const NOISE = [
   /^[-–—_=*•·]+$/,
 ];
 
+/** A cost a recipe card prints after an ingredient (Budget Bytes): ", $0.17", " $2.57*". */
+const PRICE = /,?\s*\$\d+(?:\.\d{1,2})?\**$/;
+
 const META =
   /^(prep|cook|cooking|total|inactive|active)?\s*(time|servings?|serves|yield|makes)\b\s*:?\s*(.*)$/i;
 
@@ -178,7 +181,7 @@ export function extractPlainText(text: string): ExtractedRecipe {
     undoLast = () => {};
     if (block === 'ingredients') {
       const label = sectionLabel(line, true);
-      ingredients.push(label ? `${label}:` : line);
+      ingredients.push(label ? `${label}:` : line.replace(PRICE, ''));
       undoLast = () => void ingredients.pop();
     } else if (block === 'method') {
       const label = sectionLabel(line, false);
