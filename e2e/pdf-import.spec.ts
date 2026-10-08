@@ -70,10 +70,9 @@ test('upload a PDF: read on the phone, preview it, and save it', async ({ page }
   expect(outside).toEqual([]);
 });
 
-// #102: a page with over 100 text items, like a real printed recipe page.
-// pdf.js streams a page's text from its worker in chunks of 100, so only such
-// a page takes that path; an iPhone failed on one (E1413) while short pages
-// read. If the read fails, the browser's own error is printed.
+// #102: a page with over 100 text items, like a real printed recipe page;
+// pdf.js streams a page's text from its worker in chunks of 100. If the read
+// fails, the browser's own error is printed.
 const LONG_PDF = fileURLToPath(new URL('../src/test/pdf/recipe-long.pdf', import.meta.url));
 
 test('upload a PDF whose page has over 100 text items', async ({ page }) => {

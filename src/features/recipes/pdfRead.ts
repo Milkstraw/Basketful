@@ -8,7 +8,7 @@ import { checkPdfFile, MAX_PDF_PAGES, PdfError } from './pdfImport';
 interface PdfPageLike {
   /** The page as shown: rotation applied, origin top left, y down. */
   getViewport(params: { scale: number }): { width: number; height: number; transform: number[] };
-  getTextContent(): Promise<{ items: unknown[] }>;
+  streamTextContent(): ReadableStream<{ items: unknown[] }>;
 }
 
 interface PdfDocumentLike {
@@ -83,6 +83,21 @@ function pageText(page: PdfPageLike, items: unknown[]): PdfPageText {
 const errorName = (error: unknown) => (error as { name?: string } | null)?.name;
 
 /**
+ * A page's text items. Not page.getTextContent(): that reads pdf.js's stream
+ * with `for await`, and iPhone Safari's ReadableStream cannot be iterated so
+ * ("undefined is not a function", E1413), while the WebKit in CI can.
+ */
+async function textItems(page: PdfPageLike): Promise<unknown[]> {
+  const reader = page.streamTextContent().getReader();
+  const items: unknown[] = [];
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) return items;
+    items.push(...value.items);
+  }
+}
+
+/**
  * Run one step of the reading; a failure there is "damaged" with the step's
  * code (#115), so the code on screen says where it broke.
  */
@@ -140,7 +155,7 @@ export async function readPdfWith(
     const settled = await Promise.allSettled(
       Array.from({ length: doc.numPages }, async (_, i) => {
         const page = await step('E1412', () => doc.getPage(i + 1));
-        const { items } = await step('E1413', () => page.getTextContent());
+        const items = await step('E1413', () => textItems(page));
         return step('E1414', () => pageText(page, items));
       }),
     );

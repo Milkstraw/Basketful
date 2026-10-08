@@ -57,6 +57,26 @@ describe('readPdfWith, real PDFs', () => {
     expect(recipe.instructions).toHaveLength(2);
   });
 
+  test('reads where ReadableStream cannot be iterated with for await, as on an iPhone', async () => {
+    // iPhone Safari: pdf.js's own getTextContent() fails there with
+    // "TypeError: undefined is not a function (near '...e of t...')", E1413.
+    const proto = ReadableStream.prototype as unknown as Record<symbol, unknown>;
+    const iterate = Object.getOwnPropertyDescriptor(proto, Symbol.asyncIterator);
+    delete proto[Symbol.asyncIterator];
+    try {
+      const page = await (
+        await pdfjs.getDocument({
+          data: new Uint8Array(readFileSync(new URL('../../test/pdf/recipe.pdf', import.meta.url))),
+        }).promise
+      ).getPage(1);
+      await expect(page.getTextContent()).rejects.toThrow(TypeError);
+      const { title } = await readPdfWith(pdfjs, fixture('recipe-two-pages.pdf'));
+      expect(title).toBe('Big Batch Chili');
+    } finally {
+      if (iterate) Object.defineProperty(proto, Symbol.asyncIterator, iterate);
+    }
+  });
+
   test('reads a page of over 100 text items, which pdf.js streams in chunks', async () => {
     const { text, title } = await readPdfWith(pdfjs, fixture('recipe-long.pdf'));
     expect(title).toBe('Pantry Minestrone');
@@ -114,11 +134,18 @@ function stubPdfJs(opts: {
             if (opts.failOpenPages?.includes(n)) throw new Error(`page ${n} will not open`);
             return {
               getViewport: () => opts.viewport ?? UPRIGHT,
-              getTextContent: async () => {
-                opts.onTextContent?.();
-                if (opts.failPages?.includes(n)) throw new Error(`page ${n} broken`);
-                return { items: opts.items ?? [] };
-              },
+              streamTextContent: () =>
+                new ReadableStream({
+                  start(controller) {
+                    opts.onTextContent?.();
+                    if (opts.failPages?.includes(n)) {
+                      controller.error(new Error(`page ${n} broken`));
+                      return;
+                    }
+                    controller.enqueue({ items: opts.items ?? [] });
+                    controller.close();
+                  },
+                }),
             };
           },
           getMetadata: async () => ({ info: {} }),

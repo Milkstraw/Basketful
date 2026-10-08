@@ -214,6 +214,12 @@
   in dev, copied into the build otherwise).
 - `pdfRead` takes the pdf.js module as an argument so the Node test can pass
   the real library without the browser worker.
+- A page's text is read from `page.streamTextContent()` with `getReader()`,
+  not `page.getTextContent()`: that one reads the stream with `for await`,
+  which iPhone Safari's `ReadableStream` does not support, so every PDF failed
+  there with E1413 ("TypeError: undefined is not a function"). The WebKit in
+  CI and every other engine tried support it, so only a test that removes it
+  (`pdfRead.test.ts`) guards this.
 - The tap starts loading the library (`import()` in the click handler) so it
   is usually ready by the time a file is chosen.
 
