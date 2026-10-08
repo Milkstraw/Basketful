@@ -72,7 +72,10 @@
   reading a page, reading its text, assembling the text).
 - [ ] Given a code on screen, when the person taps it, then `CODE · version` is
   copied to the clipboard and "Copied" is confirmed. The tap target is at
-  least 48 px.
+  least 48 px. For an unforeseen failure (our fault, not the person's), the
+  copy also carries what the error said, one line, at most 300 characters:
+  `E1413 · 1.3.0 · FormatError: …`. The screen shows the code only. (Owner,
+  2026-10-08: an iPhone showed E1413, and nothing else could say why.)
 - [ ] Given an error that is reported (`reportError`), then the report carries
   the same code, so a code sent over can be found in the console line and in
   Sentry.
@@ -120,7 +123,9 @@ copies with the version, and a reported PDF error carries its code.
   | E1499 | Something else went wrong while reading the PDF. |
 
 - **UI:** "Error code E1413" in small text under the message, a button at
-  least 48 px tall; a tap copies `E1413 · 1.3.0` and shows "Copied".
+  least 48 px tall; a tap copies `E1413 · 1.3.0` and shows "Copied". For a
+  reader fault (E1406, E1410–E1499) the copy adds the error's name and
+  message: `E1413 · 1.3.0 · FormatError: …`.
 - **Report:** a reported error's message carries its code (`pdf damaged
   E1413`), so the console line and Sentry can be searched for it.
 - **Test checklist:** `src/lib/errorCodes.test.ts` (format, areas, meanings,

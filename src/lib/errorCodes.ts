@@ -41,5 +41,17 @@ export const ERROR_CODE_FORMAT = /^E\d{4}$/;
 /** The area a code belongs to: E1402 → 14. */
 export const errorArea = (code: string) => Number(code.slice(1, 3));
 
-/** What a tap on the code copies: the code and the app version, "E1402 · 1.3.0". */
-export const errorCodeCopy = (code: ErrorCode, version: string) => `${code} · ${version}`;
+/**
+ * What a tap on the code copies: the code and the app version, "E1402 · 1.3.0",
+ * then, for an unforeseen failure, what the error itself said, so a report
+ * from a phone with no console still says what broke.
+ */
+export function errorCodeCopy(code: ErrorCode, version: string, cause?: unknown): string {
+  const copied = `${code} · ${version}`;
+  if (cause === undefined || cause === null) return copied;
+  const { name, message } = cause as { name?: unknown; message?: unknown };
+  const detail = [name, message].filter((part) => typeof part === 'string' && part).join(': ');
+  // ponytail: one line, cut at 300 characters; a stack trace if that proves too little.
+  const line = (detail || String(cause)).replace(/\s+/g, ' ').trim().slice(0, 300);
+  return line ? `${copied} · ${line}` : copied;
+}

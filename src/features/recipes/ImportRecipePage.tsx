@@ -357,7 +357,7 @@ export function ImportRecipePage() {
   const pdfFailure = readPdf.isError
     ? readPdf.error instanceof PdfError
       ? readPdf.error
-      : new PdfError('damaged')
+      : new PdfError('damaged', { cause: readPdf.error })
     : null;
   const showForm = recipe && (!existing || reimport) && !nothingPasted;
   const busy = fetchRecipe.isPending || !household.data;
@@ -569,7 +569,12 @@ export function ImportRecipePage() {
         {mode === 'pdf' && pdfFailure && (
           <Notice>
             <p>{pdfErrorMessage(pdfFailure.code)}</p>
-            <ErrorCode key={readPdf.submittedAt} code={pdfFailure.errorCode} />
+            <ErrorCode
+              key={readPdf.submittedAt}
+              code={pdfFailure.errorCode}
+              // Our faults only: the person's own file problems need no detail.
+              cause={isPdfReaderFault(pdfFailure) ? pdfFailure.cause : undefined}
+            />
             {pdfFailure.code === 'reader_unavailable' ? (
               // After a deploy the reader this page was built with is gone:
               // only a reload, onto the new build, brings it back.

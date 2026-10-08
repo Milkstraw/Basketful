@@ -4,7 +4,8 @@ import { Copy } from 'lucide-react';
 import { useState } from 'react';
 import { errorCodeCopy, type ErrorCode as Code } from '@/lib/errorCodes';
 
-export function ErrorCode({ code }: { code: Code }) {
+/** cause: what an unforeseen failure threw, added to the copied text (never shown). */
+export function ErrorCode({ code, cause }: { code: Code; cause?: unknown }) {
   const [copy, setCopy] = useState<'idle' | 'copied' | 'failed'>('idle');
   return (
     <button
@@ -14,7 +15,7 @@ export function ErrorCode({ code }: { code: Code }) {
       onClick={async () => {
         try {
           await navigator.clipboard.writeText(
-            errorCodeCopy(code, import.meta.env.VITE_APP_VERSION),
+            errorCodeCopy(code, import.meta.env.VITE_APP_VERSION, cause),
           );
           setCopy('copied');
         } catch {

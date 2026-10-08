@@ -733,7 +733,9 @@ describe('uploading a PDF (#102)', () => {
 
     fireEvent.click(code);
     await within(box).findByText('· Copied');
-    expect(writeText).toHaveBeenCalledWith(`E1413 · ${APP_VERSION}`);
+    // Our fault, so what pdf.js threw comes along in the copy, never on screen.
+    expect(writeText).toHaveBeenCalledWith(`E1413 · ${APP_VERSION} · Error: bad font`);
+    expect(screen.queryByText(/bad font/)).toBeNull();
     expect(APP_VERSION).toMatch(/^\d+\.\d+\.\d+$/);
   });
 
@@ -749,6 +751,8 @@ describe('uploading a PDF (#102)', () => {
     const code = await screen.findByRole('button', { name: /Error code E1405/ });
     fireEvent.click(code);
     expect(await screen.findByText('· Copy failed')).toBeTruthy();
+    // The person's own file: the code and version only.
+    expect(vi.mocked(navigator.clipboard.writeText)).toHaveBeenCalledWith(`E1405 · ${APP_VERSION}`);
     expect(screen.getByText('E1405')).toBeTruthy();
 
     // Not a PDF at all: turned away before the reader, still with a code.
