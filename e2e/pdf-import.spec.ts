@@ -69,3 +69,53 @@ test('upload a PDF: read on the phone, preview it, and save it', async ({ page }
   await expect(page.getByRole('heading', { name: title })).toBeVisible();
   expect(outside).toEqual([]);
 });
+
+// #102: a page with over 100 text items, like a real printed recipe page.
+// pdf.js streams a page's text from its worker in chunks of 100, so only such
+// a page takes that path; an iPhone failed on one (E1413) while short pages
+// read. If the read fails, the browser's own error is printed.
+const LONG_PDF = fileURLToPath(new URL('../src/test/pdf/recipe-long.pdf', import.meta.url));
+
+test('upload a PDF whose page has over 100 text items', async ({ page }) => {
+  await page.route('**/.netlify/functions/import-recipe', async (route) => {
+    const body = route.request().postDataJSON() as { url?: string; text: string };
+    await route.fulfill({
+      json: { url: body.url ?? null, recipes: extractFromText(body.text, body.url ?? null) },
+    });
+  });
+  const consoleErrors: string[] = [];
+  page.on('console', (message) => {
+    if (message.type() === 'error') consoleErrors.push(message.text());
+  });
+
+  await page.goto('/recipes');
+  const signIn = page.getByRole('button', { name: 'Sign in as local test user' });
+  await signIn.click();
+  await expect(signIn).toBeHidden();
+  await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
+
+  await page.goto('/recipes/import');
+  const [chooser] = await Promise.all([
+    page.waitForEvent('filechooser'),
+    page.getByRole('button', { name: 'Upload a PDF' }).click(),
+  ]);
+  await chooser.setFiles(LONG_PDF);
+
+  const getRecipe = page.getByRole('button', { name: 'Get recipe' });
+  const failed = page.getByText(/could not be read|no readable text|did not load/);
+  await expect
+    .poll(async () =>
+      (await failed.isVisible()) ? 'failed' : (await getRecipe.isEnabled()) ? 'read' : 'reading',
+    )
+    .not.toBe('reading');
+  if (await failed.isVisible()) {
+    const code = await page.getByRole('button', { name: /Error code/ }).textContent();
+    throw new Error(`The PDF was not read (${code}). Browser errors:\n${consoleErrors.join('\n')}`);
+  }
+
+  await getRecipe.click();
+  await expect(page.getByLabel('Title')).toHaveValue('Pantry Minestrone');
+  await expect(page.getByRole('textbox', { name: 'Ingredients' })).toHaveValue(
+    /^1 cups vegetable number 1\n[\s\S]*\n60 cups vegetable number 60$/,
+  );
+});

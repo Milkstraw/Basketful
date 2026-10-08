@@ -57,6 +57,15 @@ describe('readPdfWith, real PDFs', () => {
     expect(recipe.instructions).toHaveLength(2);
   });
 
+  test('reads a page of over 100 text items, which pdf.js streams in chunks', async () => {
+    const { text, title } = await readPdfWith(pdfjs, fixture('recipe-long.pdf'));
+    expect(title).toBe('Pantry Minestrone');
+    const recipe = extractPlainText(text);
+    expect(recipe.ingredients).toHaveLength(60);
+    expect(recipe.ingredients.at(-1)).toBe('60 cups vegetable number 60');
+    expect(recipe.instructions).toHaveLength(30);
+  });
+
   test('turns away a scan: no text layer, only the print header and footer', async () => {
     expect(await code(readPdfWith(pdfjs, fixture('scan.pdf')))).toBe('no_text');
   });

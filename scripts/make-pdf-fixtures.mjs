@@ -6,6 +6,8 @@
 //   recipe.pdf           one page, a step that wraps onto a second line
 //   recipe-two-pages.pdf the ingredient list runs across the page break
 //   scan.pdf             a recipe drawn as a picture: no text layer
+//   recipe-long.pdf      a page of over 100 text items: pdf.js streams its text
+//                        from the worker in chunks of 100
 import { mkdirSync } from 'node:fs';
 import { chromium } from '@playwright/test';
 
@@ -41,6 +43,18 @@ const pages = {
       <li>1 tablespoon ground cumin</li><li>2 teaspoons salt</li></ul>
       <h2>Instructions</h2>
       <ol><li>Brown the beef with the onions and garlic.</li><li>Add everything else and simmer for an hour.</li></ol>`,
+  },
+  'recipe-long.pdf': {
+    title: 'Pantry Minestrone - Example Kitchen',
+    path: '/pantry-minestrone/',
+    // Small type, and a bold amount on each line (two items per line), so the
+    // first page holds well over 100 text items.
+    body: `<div style="font-size: 8px; line-height: 1.15">
+      <h1>Pantry Minestrone</h1><p>Servings 8</p>
+      <h2>Ingredients</h2>
+      <ul style="margin: 0">${Array.from({ length: 60 }, (_, i) => `<li style="margin: 0"><b>${i + 1} cups</b> vegetable number ${i + 1}</li>`).join('')}</ul>
+      <h2>Instructions</h2>
+      <ol style="margin: 0">${Array.from({ length: 30 }, (_, i) => `<li style="margin: 0">Stir the pot, step ${i + 1}.</li>`).join('')}</ol></div>`,
   },
   'scan.pdf': {
     title: 'Scanned card',
