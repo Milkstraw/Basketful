@@ -3,7 +3,7 @@
 // Pure: text items in, one string out.
 //
 // What a printed PDF looks like to pdf.js: one item per visual line (or per
-// word, from some producers), in the order the page drew them; a step too
+// word, from some producers), in whatever order the page drew them; a step too
 // long for the line wraps onto a second line; the print header and footer
 // (date, page title, address, "1/3") sit at the top and bottom of every page,
 // and on a two-page PDF would land in the middle of an ingredient list.
@@ -16,7 +16,6 @@ export interface PdfTextItem {
   y: number;
   width: number;
   height: number;
-  hasEOL: boolean;
 }
 
 export interface PdfPageText {
@@ -82,39 +81,41 @@ const AMOUNT = /^[\d¼½¾⅓⅔⅛⅜⅝⅞]/;
 /** The usual gap between lines, as a share of the text size, when a page has too few to measure. */
 const LINE_GAP = 1.5;
 
-/** Rebuild the page's lines from its items, in the order the page drew them. */
+/**
+ * Rebuild the page's lines from its items, in reading order: top to bottom,
+ * then left to right. Not the order the page drew them, which a producer may
+ * choose freely: iPhone printing draws a page font by font, so every bold
+ * heading ("Ingredients", "Instructions") came after all the text under it.
+ */
 function pageLines(page: PdfPageText): Line[] {
-  const lines: Line[] = [];
-  // Not narrowed to null: end() below sets it from a closure.
-  let line = null as Line | null;
-  const end = () => {
-    if (line) {
-      const text = line.text.replace(/\s+/g, ' ').trim();
-      if (text) lines.push({ ...line, text });
-    }
-    line = null;
-  };
-
-  for (const item of page.items) {
-    if (item.str) {
-      const height: number = item.height || line?.height || 0;
-      if (line && Math.abs(item.y - line.y) > 0.5 * Math.max(line.height, height)) end();
-      if (!line) {
-        line = { text: item.str, y: item.y, left: item.x, right: item.x + item.width, height };
-      } else {
-        const gap = item.x - line.right;
-        const spaced = /\s$/.test(line.text) || /^\s/.test(item.str);
-        line.text +=
-          !spaced && gap > SPACE_GAP * Math.max(line.height, height) ? ` ${item.str}` : item.str;
-        line.left = Math.min(line.left, item.x);
-        line.right = Math.max(line.right, item.x + item.width);
-        line.height = Math.max(line.height, height);
-      }
-    }
-    if (item.hasEOL) end();
+  // ponytail: one column. A page set in two columns side by side reads across
+  // both; split lines at a wide gap if a recipe like that turns up.
+  const items = page.items.filter((item) => item.str.trim()).sort((a, b) => b.y - a.y || a.x - b.x);
+  const rows: PdfTextItem[][] = [];
+  for (const item of items) {
+    const row = rows.at(-1);
+    const first = row?.[0];
+    if (first && first.y - item.y <= 0.5 * Math.max(first.height, item.height)) row.push(item);
+    else rows.push([item]);
   }
-  end();
-  return lines;
+  return rows.map((row) => {
+    row.sort((a, b) => a.x - b.x);
+    const height = Math.max(...row.map((item) => item.height));
+    let text = '';
+    let right = -Infinity;
+    for (const item of row) {
+      const spaced = /\s$/.test(text) || /^\s/.test(item.str);
+      text += text && !spaced && item.x - right > SPACE_GAP * height ? ` ${item.str}` : item.str;
+      right = Math.max(right, item.x + item.width);
+    }
+    return {
+      text: text.replace(/\s+/g, ' ').trim(),
+      y: row[0]!.y,
+      left: row[0]!.x,
+      right,
+      height,
+    };
+  });
 }
 
 /**

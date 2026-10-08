@@ -15,7 +15,6 @@ const line = (str: string, y: number, opts: Partial<PdfTextItem> = {}): PdfTextI
   y,
   width: str.length * 5,
   height: 10,
-  hasEOL: true,
   ...opts,
 });
 
@@ -43,22 +42,42 @@ describe('assemblePdfText: lines', () => {
     expect(
       assemblePdfText([
         page([
-          line('1', 600, { x: 48, width: 5, hasEOL: false }),
-          line('cup', 600, { x: 56, width: 15, hasEOL: false }),
-          line('lent', 600, { x: 74, width: 20, hasEOL: false }),
-          line('ils', 600, { x: 94, width: 12, hasEOL: false }),
+          line('1', 600, { x: 48, width: 5 }),
+          line('cup', 600, { x: 56, width: 15 }),
+          line('lent', 600, { x: 74, width: 20 }),
+          line('ils', 600, { x: 94, width: 12 }),
           line('1 onion', 585),
         ]),
       ]),
     ).toBe('1 cup lentils\n1 onion');
   });
 
-  test('starts a new line when the next item sits lower, even without an end-of-line mark', () => {
+  test('puts an item that sits lower on a line of its own', () => {
+    expect(assemblePdfText([page([line('Salt', 600), line('Pepper', 585)])])).toBe('Salt\nPepper');
+  });
+
+  test('reads top to bottom, left to right, whatever order the page drew them in', () => {
+    // iPhone printing draws a page font by font: the text, then the bold headings.
     expect(
       assemblePdfText([
-        page([line('Salt', 600, { hasEOL: false }), line('Pepper', 585, { hasEOL: false })]),
-      ]),
-    ).toBe('Salt\nPepper');
+        page([
+          line('Greek Chicken Soup', 740, { height: 19 }),
+          line('1 Tbsp olive oil', 600, { x: 48 }),
+          line('$0.17', 600, { x: 200, width: 25 }),
+          line('1 yellow onion', 585, { x: 48 }),
+          line('1. Gather all ingredients.', 540, { x: 36 }),
+          line('Ingredients', 620, { height: 13 }),
+          line('Instructions', 560, { height: 13 }),
+        ]),
+      ]).split('\n'),
+    ).toEqual([
+      'Greek Chicken Soup',
+      'Ingredients',
+      '1 Tbsp olive oil $0.17',
+      '1 yellow onion',
+      'Instructions',
+      '1. Gather all ingredients.',
+    ]);
   });
 
   test('drops empty items and collapses spacing', () => {

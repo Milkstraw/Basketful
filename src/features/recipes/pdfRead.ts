@@ -61,7 +61,6 @@ function pageText(page: PdfPageLike, items: unknown[]): PdfPageText {
         transform?: number[];
         width?: number;
         height?: number;
-        hasEOL?: boolean;
       };
       if (typeof item.str !== 'string' || !item.transform) return [];
       const x = item.transform[4] ?? 0;
@@ -73,7 +72,6 @@ function pageText(page: PdfPageLike, items: unknown[]): PdfPageText {
           y: viewport.height - (b * x + d * y + f),
           width: item.width ?? 0,
           height: item.height ?? 0,
-          hasEOL: !!item.hasEOL,
         },
       ];
     }),
