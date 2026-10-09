@@ -425,6 +425,27 @@ export type Database = {
         };
         Relationships: [];
       };
+      profiles: {
+        Row: {
+          created_at: string;
+          display_name: string;
+          updated_at: string;
+          user_id: string;
+        };
+        Insert: {
+          created_at?: string;
+          display_name: string;
+          updated_at?: string;
+          user_id: string;
+        };
+        Update: {
+          created_at?: string;
+          display_name?: string;
+          updated_at?: string;
+          user_id?: string;
+        };
+        Relationships: [];
+      };
       recipe_ingredients: {
         Row: {
           created_at: string;
@@ -968,6 +989,7 @@ export type Database = {
       is_common_liquid: { Args: { p_name: string }; Returns: boolean };
       is_household_member: { Args: { household_id: string }; Returns: boolean };
       is_platform_admin: { Args: never; Returns: boolean };
+      mark_common_liquids: { Args: never; Returns: number };
       merge_size_variant_catalog_entries: { Args: never; Returns: number };
       move_plan_recipe: {
         Args: {
@@ -1030,6 +1052,7 @@ export type Database = {
         Returns: string;
       };
       set_week_start_dow: { Args: { p_dow: number }; Returns: number };
+      shares_household_with: { Args: { p_user_id: string }; Returns: boolean };
       storage_path_household: { Args: { name: string }; Returns: string };
       swap_plan_recipes: {
         Args: { p_a: string; p_b: string };
