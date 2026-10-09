@@ -7,7 +7,7 @@
 | **Depends on** | nothing                                                                |
 | **Blocks**     | [#71](https://github.com/Milkstraw/Grocery-List/issues/71), `71-list-push-notifications.md` (the name goes in the message) |
 | **Migration**  | `0036` (moved from `0028`: the recorder exists from `0032`)            |
-| **Status**     | In progress                                                            |
+| **Status**     | Done                                                                   |
 
 ## Context
 
