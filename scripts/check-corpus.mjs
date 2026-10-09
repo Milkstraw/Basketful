@@ -30,10 +30,10 @@ for (let i = 0; i < argv.length; i++) {
     if (!argv[i + 1]) fail(`${argv[i]} needs a value.\n\n${USAGE}`);
     args[argv[i].slice(2)] = argv[++i];
   } else if (argv[i] === '--baseline') args.baseline = true;
-  else
-    fail(
-      argv[i] === '--help' || argv[i] === '-h' ? USAGE : `Unknown option ${argv[i]}.\n\n${USAGE}`,
-    );
+  else if (argv[i] === '--help' || argv[i] === '-h') {
+    console.log(USAGE);
+    process.exit(0);
+  } else fail(`Unknown option ${argv[i]}.\n\n${USAGE}`);
 }
 if (args.compare && !existsSync(args.compare)) fail(`No such report: ${args.compare}`);
 const previous = args.compare ? readFileSync(args.compare, 'utf8') : null;

@@ -19,13 +19,24 @@ const line = (input: string, name: string, qty = 0, unit = ''): CorpusLine => ({
 });
 
 describe('#117: checking the parser against labelled lines', () => {
-  test('a prep word after the name is a problem; one in front of it is not', () => {
+  test('a name ending in a prep word is a problem; one starting with it is not', () => {
     const lines = [
-      line('Salt and fresh parsley', 'parsley'),
+      line('1 or 2 sprigs parsley to yield 2 tablespoons chopped', 'parsley'),
       line('1 cup chopped fresh parsley', 'parsley', 1, 'cup'),
+      line('1 pound lean ground beef', 'beef', 1, 'pound'),
       line('2 carrots, sliced', 'carrots', 2),
     ];
-    expect(checkCorpus(lines, ['chopped', 'fresh', 'sliced']).problems.prep).toEqual([0]);
+    expect(checkCorpus(lines).problems.prep).toEqual([0]);
+  });
+
+  test('the shares count only lines that parse, and names only where NYT gives one', () => {
+    const result = checkCorpus([
+      line('For the sauce:', ''),
+      line('2 cups flour', 'flour', 2, 'cup'),
+    ]);
+    expect([result.amountAgrees, result.amountOf, result.nameAgrees, result.nameOf]).toEqual([
+      1, 1, 1, 1,
+    ]);
   });
 
   test('a name ending in "or" or "and" is a problem', () => {

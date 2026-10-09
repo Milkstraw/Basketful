@@ -14,7 +14,7 @@ export const RELEASE_NOTES: Release[] = [
     date: '2026-10-09',
     new: [],
     fixed: [
-      'Imported ingredients written like "carrots sliced into halfmoons" or "salt or to taste" now keep the prep as a note, so the name is just "carrots" or "salt" and they add up on the shopping list.',
+      'In recipes you import or type in, ingredients written like "carrots sliced into halfmoons" or "salt or to taste" now keep the prep as a note, so the name is just "carrots" or "salt" and adds up on the shopping list.',
     ],
   },
   {

@@ -148,26 +148,39 @@ const PREP = new Set(PREP_AFTER_NAME);
 // What may follow a prep word in a note: more prep, "and", a size or a number.
 const NOTE_WORD = new Set(['and', '&', 'or', 'then', 'very', 'thin', 'thick', 'fine', 'small']);
 const NOTE_SIZE = /^(?:medium|large|lengthwise|crosswise|diagonally|inch(?:es)?|[\d¼½¾⅓⅔⅛]\S*)$/;
-// A preposition ends the check: "sliced into halfmoons", "packed in oil".
-const NOTE_PREPOSITION = new Set(['into', 'in', 'to', 'for', 'from', 'with', 'on', 'at', 'until']);
+const JOINS = new Set(['and', '&', 'or', 'then']);
+// A preposition ends the check: "sliced into halfmoons", "cooked according to ...".
+const NOTE_PREPOSITION = new Set([
+  ...['into', 'in', 'to', 'for', 'from', 'with', 'on', 'at', 'until', 'according', 'as', 'if'],
+]);
 
 /**
  * #116: prep written after the name with no comma: "carrots sliced into
  * halfmoons", "black pepper freshly cracked". The note starts at the first prep
  * word after the name's own leading ones ("chopped fresh parsley" stays whole),
- * and only where the rest reads as prep. "frozen chopped spinach" has a noun
- * after "chopped", so it is a name.
+ * and only where the rest reads as prep: prep words, "and", a size, a number, any
+ * "-ed" word after an "and" ("peeled and deveined"), or a preposition and then
+ * anything. "frozen chopped spinach" has a noun after "chopped", so it is a name.
  */
 function trailingPrep(phrase: string): { name: string; prep: string } | null {
   const words = phrase.split(/\s+/);
   const bare = words.map((w) => w.toLowerCase().replace(/[.;:]+$/, ''));
+  const noteWord = (w: string, i: number) =>
+    PREP.has(w) ||
+    NOTE_WORD.has(w) ||
+    NOTE_SIZE.test(w) ||
+    (w.endsWith('ed') && JOINS.has(bare[i - 1]!));
   let k = 0;
   while (k < bare.length && PREP.has(bare[k]!)) k++;
   for (k++; k < bare.length; k++) {
+    // A clause has begun ("parsley to yield 2 tablespoons chopped"): no cut inside it.
+    if (NOTE_PREPOSITION.has(bare[k]!)) return null;
     if (!PREP.has(bare[k]!)) continue;
-    const rest = bare.slice(k);
-    const end = rest.findIndex((w) => !PREP.has(w) && !NOTE_WORD.has(w) && !NOTE_SIZE.test(w));
-    if (end === -1 || NOTE_PREPOSITION.has(rest[end]!)) {
+    // "tuna packed in water" and "tomatoes packed in oil" are what to buy.
+    if (bare[k] === 'packed' && bare[k + 1] === 'in') return null;
+    let end = k;
+    while (end < bare.length && noteWord(bare[end]!, end)) end++;
+    if (end === bare.length || NOTE_PREPOSITION.has(bare[end]!)) {
       return { name: words.slice(0, k).join(' '), prep: words.slice(k).join(' ') };
     }
   }
@@ -313,8 +326,8 @@ export function parseIngredientLine(line: string, system: UnitSystem = 'us'): Pa
   }
 
   // "to taste" or "or to taste" at the end of the description is prep, not name.
-  const toTaste = /[,\s]+((?:or\s+)?to taste)$/i.exec(description);
-  if (toTaste) description = `${description.slice(0, toTaste.index)}, ${toTaste[1]}`;
+  const toTaste = /(?:^|[,\s]+)((?:or\s+)?to taste)$/i.exec(description);
+  if (toTaste?.index) description = `${description.slice(0, toTaste.index)}, ${toTaste[1]}`;
 
   const split = splitDescription(description);
   if (partOf) notes.unshift(partOf);

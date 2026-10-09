@@ -417,7 +417,9 @@ describe('#116: prep after the name, with no comma', () => {
 
   test.each([
     ['1/2 cup water chestnuts drained and chopped', 'water chestnuts', 'drained and chopped'],
-    ['3 sun-dried tomatoes packed in oil', 'sun-dried tomatoes', 'packed in oil'],
+    ['1 lb shrimp peeled and deveined', 'shrimp', 'peeled and deveined'],
+    ['2 tbsp butter melted and cooled', 'butter', 'melted and cooled'],
+    ['1 cup rice cooked according to the package', 'rice', 'cooked according to the package'],
     ['1 onion thinly sliced on the diagonal', 'onion', 'thinly sliced on the diagonal'],
     ['1 lb carrots sliced 1/4 inch thick', 'carrots', 'sliced 1/4 inch thick'],
     ['1 cup cilantro loosely packed', 'cilantro', 'loosely packed'],
@@ -465,6 +467,22 @@ describe('#116: prep after the name, with no comma', () => {
   test('the name is never cut to nothing', () => {
     expect(split('1 cup chopped')).toEqual(['chopped', null]);
     expect(split('2 diced')).toEqual(['diced', null]);
+    expect(split('or to taste')).toEqual(['or to taste', null]);
+  });
+
+  test('no cut inside a clause the name already holds', () => {
+    expect(split('1 or 2 sprigs parsley to yield 2 tablespoons chopped')).toEqual([
+      'parsley to yield 2 tablespoons chopped',
+      null,
+    ]);
+  });
+
+  test('"packed in oil" and "packed in water" stay in the name: they are what to buy', () => {
+    expect(split('3 sun-dried tomatoes packed in oil')).toEqual([
+      'sun-dried tomatoes packed in oil',
+      null,
+    ]);
+    expect(split('1 can tuna packed in water')).toEqual(['tuna packed in water', null]);
   });
 
   test('carrots sliced into halfmoons go on the list as carrots', () => {

@@ -18,7 +18,7 @@ export interface CorpusLine {
 /** What counts as the parser getting a line wrong, whatever NYT's conventions. */
 export const PROBLEMS = {
   nothing: 'Parsed to nothing',
-  prep: 'A prep word after the name',
+  prep: 'Name ends in a prep word',
   dangling: 'Name ends in "or" or "and"',
 } as const;
 export type Problem = keyof typeof PROBLEMS;
@@ -27,10 +27,12 @@ export interface CorpusResult {
   total: number;
   /** The sample's indices of the lines with each problem. */
   problems: Record<Problem, number[]>;
-  /** Lines whose quantity and unit match NYT's labels. */
+  /** Of the lines that parse to something, those whose quantity and unit match NYT's labels. */
   amountAgrees: number;
-  /** Lines whose name matches NYT's once both are put in shopping-list form. */
+  amountOf: number;
+  /** Of those NYT also names, the ones whose name matches once both are in shopping-list form. */
   nameAgrees: number;
+  nameOf: number;
   parsed: ParsedLine[][];
 }
 
@@ -45,11 +47,13 @@ function words(name: string): string[] {
     .filter(Boolean);
 }
 
-/** "fresh parsley chopped": a prep word after the leading ones. "chopped fresh parsley" is fine. */
+/**
+ * "fresh parsley chopped": the name ends in a prep word, after a word that isn't
+ * one. "chopped fresh parsley" and "lean ground beef" are fine.
+ */
 function hasTrailingPrep(name: string, prep: ReadonlySet<string>): boolean {
-  const rest = words(name);
-  while (rest.length && prep.has(rest[0]!)) rest.shift();
-  return rest.slice(1).some((w) => prep.has(w));
+  const all = words(name);
+  return all.length > 1 && prep.has(all.at(-1)!) && all.some((w) => !prep.has(w));
 }
 
 function nytUnit(unit: string): string {
@@ -66,7 +70,9 @@ export function checkCorpus(
   const prep = new Set(prepWords);
   const problems: Record<Problem, number[]> = { nothing: [], prep: [], dangling: [] };
   let amountAgrees = 0;
+  let amountOf = 0;
   let nameAgrees = 0;
+  let nameOf = 0;
   const parsed = lines.map((line, i) => {
     const rows = parseIngredientLine(line.input);
     if (!rows.length) {
@@ -77,15 +83,19 @@ export function checkCorpus(
     if (rows.some((r) => hasTrailingPrep(r.name, prep))) problems.prep.push(i);
     if (rows.some((r) => /\b(?:or|and)$/i.test(r.name.trim()))) problems.dangling.push(i);
     const first = rows[0]!;
+    amountOf++;
     if (
       Math.abs((first.quantity ?? 0) - line.qty) < 0.01 &&
       (first.unit ?? '') === nytUnit(line.unit)
     )
       amountAgrees++;
-    if (line.name && rows.some((r) => listName(r.name) === listName(line.name))) nameAgrees++;
+    if (line.name) {
+      nameOf++;
+      if (rows.some((r) => listName(r.name) === listName(line.name))) nameAgrees++;
+    }
     return rows;
   });
-  return { total: lines.length, problems, amountAgrees, nameAgrees, parsed };
+  return { total: lines.length, problems, amountAgrees, amountOf, nameAgrees, nameOf, parsed };
 }
 
 const share = (n: number, total: number) =>
@@ -110,8 +120,8 @@ export function buildCorpusReport(lines: CorpusLine[], result = checkCorpus(line
     ...(Object.keys(PROBLEMS) as Problem[]).map(
       (p) => `- ${PROBLEMS[p]}: ${result.problems[p].length}`,
     ),
-    `- Quantity and unit agree with NYT: ${share(result.amountAgrees, result.total)}`,
-    `- Name agrees with NYT's, in list form (a guide only): ${share(result.nameAgrees, result.total)}`,
+    `- Quantity and unit agree with NYT: ${share(result.amountAgrees, result.amountOf)}`,
+    `- Name agrees with NYT's, in list form (a guide only): ${share(result.nameAgrees, result.nameOf)}`,
     '',
   ];
   for (const p of Object.keys(PROBLEMS) as Problem[]) {
