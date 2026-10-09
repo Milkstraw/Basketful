@@ -10,6 +10,14 @@ import type { Release } from '@/lib/releases';
 
 export const RELEASE_NOTES: Release[] = [
   {
+    version: '1.2.1',
+    date: '2026-10-09',
+    new: [],
+    fixed: [
+      'Imported ingredients written like "carrots sliced into halfmoons" or "salt or to taste" now keep the prep as a note, so the name is just "carrots" or "salt" and they add up on the shopping list.',
+    ],
+  },
+  {
     version: '1.2.0',
     date: '2026-10-05',
     new: [

@@ -21,7 +21,7 @@ const line = (input: string, name: string, qty = 0, unit = ''): CorpusLine => ({
 describe('#117: checking the parser against labelled lines', () => {
   test('a prep word after the name is a problem; one in front of it is not', () => {
     const lines = [
-      line('2 Tbsp fresh parsley chopped', 'parsley', 2, 'tablespoon'),
+      line('Salt and fresh parsley', 'parsley'),
       line('1 cup chopped fresh parsley', 'parsley', 1, 'cup'),
       line('2 carrots, sliced', 'carrots', 2),
     ];

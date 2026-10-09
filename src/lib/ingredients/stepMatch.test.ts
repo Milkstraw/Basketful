@@ -7,6 +7,7 @@ import {
   type MatchCatalogRow,
   type MatchIngredient,
 } from './stepMatch';
+import { parseIngredients } from './parse';
 
 const ing = (name: string, raw: string | null = name): MatchIngredient => ({
   name,
@@ -591,5 +592,28 @@ describe('#85 synonyms and spellings', () => {
     const rows = [ing('bell pepper'), ing('sweet pepper')];
     expect(one('Dice the sweet pepper.', rows)).toEqual(['sweet pepper']);
     expect(one('Dice the bell pepper.', rows)).toEqual(['bell pepper']);
+  });
+});
+
+// #116: with the prep parsed off the name, "into" no longer stands for the carrots.
+describe('#116: prep after the name is not part of what a step matches', () => {
+  test('the carrots are not in "Shred it into bite-sized pieces"', () => {
+    const rows = parseIngredients(
+      [
+        '2 carrots sliced into halfmoons',
+        '1 lb. chicken breasts boneless & skinless',
+        '2 large eggs',
+      ].join('\n'),
+    ).map((r) => ({ name: r.name, raw_text: r.raw_text }));
+    expect(
+      lists(
+        [
+          'Transfer the chicken to a cutting board. Shred it into bite-sized pieces using two forks.',
+          'Slowly ladle 1 cup of the hot broth into the egg mixture while whisking constantly.',
+          'Add the carrots.',
+        ],
+        rows,
+      ).map((labels) => labels.some((l) => l.includes('carrot'))),
+    ).toEqual([false, false, true]);
   });
 });

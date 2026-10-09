@@ -3,8 +3,8 @@
 // ingredient-phrase-tagger). Pure: the lines in, counts and a Markdown report
 // out. `npm run check:corpus` prints the report; corpusReport.test.ts holds the
 // problem counts to the committed baseline, so they can only go down.
-import { buildAliasIndex, normalizeListName, PREP_WORD_LIST, singularize } from './normalize';
-import { parseIngredientLine, SHORT_UNIT, type ParsedLine } from './parse';
+import { buildAliasIndex, normalizeListName, singularize } from './normalize';
+import { parseIngredientLine, PREP_AFTER_NAME, SHORT_UNIT, type ParsedLine } from './parse';
 
 /** One labelled line. `qty` is 0 and `unit` empty where the line has none. */
 export interface CorpusLine {
@@ -61,7 +61,7 @@ const listName = (name: string) => normalizeListName(name, NO_ALIASES).name;
 
 export function checkCorpus(
   lines: CorpusLine[],
-  prepWords: readonly string[] = PREP_WORD_LIST,
+  prepWords: readonly string[] = PREP_AFTER_NAME,
 ): CorpusResult {
   const prep = new Set(prepWords);
   const problems: Record<Problem, number[]> = { nothing: [], prep: [], dangling: [] };

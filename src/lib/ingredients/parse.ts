@@ -2,6 +2,7 @@
 // like recipe_ingredients so the save RPC can take them as-is.
 import { parseIngredient, type Ingredient } from 'parse-ingredient';
 import { convert, isMeasured, sameKind, systemOf, type UnitSystem } from '@/lib/units';
+import { PREP_WORD_LIST } from './normalize';
 
 export interface ParsedLine {
   raw_text: string;
@@ -134,10 +135,51 @@ function unitOf(ing: Ingredient): string | null {
   return SHORT_UNIT[id] ?? id;
 }
 
+// #116: words that say how an ingredient is prepared. The list's PREP_WORD_LIST,
+// plus words that only mean prep after the name: "boneless chicken thighs" and
+// "cooked rice" are things to buy, "chicken breasts boneless & skinless" is not.
+export const PREP_AFTER_NAME: readonly string[] = [
+  ...PREP_WORD_LIST,
+  ...['boneless', 'skinless', 'uncooked', 'cooked', 'cracked', 'juiced', 'zested'],
+  ...['trimmed', 'rinsed', 'drained', 'divided', 'sifted', 'beaten', 'room-temperature'],
+  ...['cut', 'shredded', 'ground', 'toasted', 'loosely', 'firmly'],
+];
+const PREP = new Set(PREP_AFTER_NAME);
+// What may follow a prep word in a note: more prep, "and", a size or a number.
+const NOTE_WORD = new Set(['and', '&', 'or', 'then', 'very', 'thin', 'thick', 'fine', 'small']);
+const NOTE_SIZE = /^(?:medium|large|lengthwise|crosswise|diagonally|inch(?:es)?|[\d¼½¾⅓⅔⅛]\S*)$/;
+// A preposition ends the check: "sliced into halfmoons", "packed in oil".
+const NOTE_PREPOSITION = new Set(['into', 'in', 'to', 'for', 'from', 'with', 'on', 'at', 'until']);
+
+/**
+ * #116: prep written after the name with no comma: "carrots sliced into
+ * halfmoons", "black pepper freshly cracked". The note starts at the first prep
+ * word after the name's own leading ones ("chopped fresh parsley" stays whole),
+ * and only where the rest reads as prep. "frozen chopped spinach" has a noun
+ * after "chopped", so it is a name.
+ */
+function trailingPrep(phrase: string): { name: string; prep: string } | null {
+  const words = phrase.split(/\s+/);
+  const bare = words.map((w) => w.toLowerCase().replace(/[.;:]+$/, ''));
+  let k = 0;
+  while (k < bare.length && PREP.has(bare[k]!)) k++;
+  for (k++; k < bare.length; k++) {
+    if (!PREP.has(bare[k]!)) continue;
+    const rest = bare.slice(k);
+    const end = rest.findIndex((w) => !PREP.has(w) && !NOTE_WORD.has(w) && !NOTE_SIZE.test(w));
+    if (end === -1 || NOTE_PREPOSITION.has(rest[end]!)) {
+      return { name: words.slice(0, k).join(' '), prep: words.slice(k).join(' ') };
+    }
+  }
+  return null;
+}
+
 // Splits "name, prep, more prep" and pulls an "optional" note out of the prep.
 function splitDescription(description: string) {
-  const [name = '', ...rest] = description.split(',').map((s) => s.trim());
-  const notes = rest.filter(Boolean);
+  const [first = '', ...rest] = description.split(',').map((s) => s.trim());
+  const trailing = trailingPrep(first);
+  const name = trailing?.name ?? first;
+  const notes = [trailing?.prep ?? '', ...rest].filter(Boolean);
   const optional = notes.some((n) => /^optional$/i.test(n));
   const prep = notes.filter((n) => !/^optional$/i.test(n)).join(', ');
   return { name, prep: prep || null, optional };
@@ -270,9 +312,9 @@ export function parseIngredientLine(line: string, system: UnitSystem = 'us'): Pa
     if (names.length) return names.map((name) => ({ ...shared, name }));
   }
 
-  // "to taste" at the end of the description is prep, not name.
-  const toTaste = /[,\s]+to taste$/i.exec(description);
-  if (toTaste) description = `${description.slice(0, toTaste.index)}, to taste`;
+  // "to taste" or "or to taste" at the end of the description is prep, not name.
+  const toTaste = /[,\s]+((?:or\s+)?to taste)$/i.exec(description);
+  if (toTaste) description = `${description.slice(0, toTaste.index)}, ${toTaste[1]}`;
 
   const split = splitDescription(description);
   if (partOf) notes.unshift(partOf);
