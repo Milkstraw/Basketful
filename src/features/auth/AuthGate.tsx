@@ -69,6 +69,9 @@ function NameStep() {
         Your household sees this name. You can change it any time in Settings.
       </p>
       <NameForm />
+      <Button variant="surface" size="sm" className="self-start" onClick={() => void signOut()}>
+        Sign out
+      </Button>
     </main>
   );
 }
@@ -122,9 +125,10 @@ export function AuthGate() {
   if (!household.data) return <NoHouseholdPage />;
   // #70: a member with no name yet (the owners, from before names existed) is
   // asked once. Only a successful read with no row asks: a failed read lets
-  // the app through, so an offline open is never locked out, and the step
-  // shows on the next load that succeeds.
+  // the app through, so an offline open is never locked out. Once it has, a
+  // refetch on focus must not swap the open screen for the step, so it waits
+  // for the next load of the app.
   if (profile.isPending) return null;
-  if (profile.isSuccess && !profile.data) return <NameStep />;
+  if (profile.isSuccess && !profile.data && profile.errorUpdateCount === 0) return <NameStep />;
   return <Outlet />;
 }

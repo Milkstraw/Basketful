@@ -6,16 +6,17 @@ import { useProfile } from '@/features/auth/profileApi';
 
 export function DisplayNameSection() {
   const profile = useProfile();
-  const current = profile.data?.display_name ?? '';
   return (
     <section className="flex flex-col gap-3 rounded-card bg-surface p-5">
       <h2 className="text-card-title">Your name</h2>
-      {/* Keyed so the input picks up the saved name once it loads. */}
-      <NameForm
-        key={current}
-        initial={current}
-        onSaveError={() => toast.error('Could not save your name. Try again.')}
-      />
+      {/* Mounted once the name has loaded, so the input starts from it. */}
+      {!profile.isPending && (
+        <NameForm
+          initial={profile.data?.display_name ?? ''}
+          onSaved={() => toast.success('Name saved')}
+          onSaveError={() => toast.error('Could not save your name. Try again.')}
+        />
+      )}
     </section>
   );
 }

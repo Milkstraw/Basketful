@@ -1,6 +1,5 @@
 // #70: the caller's display name. Spec: docs/specs/70-household-display-names.md.
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { reportError } from '@/lib/report';
 import { supabase } from '@/lib/supabase';
 import { useSession } from './AuthProvider';
 
@@ -11,6 +10,9 @@ export function useProfile() {
     queryKey: ['profile', userId],
     enabled: !!userId,
     staleTime: Infinity,
+    // No retries: AuthGate waits on this before rendering, and a failed read
+    // lets the app through, so retrying would only hold a blank screen.
+    retry: false,
     queryFn: async () => {
       const { data, error } = await supabase
         .from('profiles')
@@ -34,8 +36,11 @@ export function useSaveProfile() {
         .from('profiles')
         .upsert({ user_id: userId, display_name: displayName }, { onConflict: 'user_id' });
       if (error) throw error;
+      return displayName;
     },
-    onError: (error) => reportError(error, { scope: 'auth.saveProfile' }),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['profile', userId] }),
+    // The saved value is known, so no second request to read it back.
+    // Failures reach reportError through the app's MutationCache.
+    onSuccess: (displayName) =>
+      queryClient.setQueryData(['profile', userId], { display_name: displayName }),
   });
 }

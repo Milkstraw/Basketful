@@ -9,9 +9,11 @@ import { useSaveProfile } from './profileApi';
 
 export function NameForm({
   initial = '',
+  onSaved,
   onSaveError,
 }: {
   initial?: string;
+  onSaved?: () => void;
   /** Settings toasts instead; elsewhere the failure shows under the button. */
   onSaveError?: () => void;
 }) {
@@ -30,7 +32,7 @@ export function NameForm({
         if (!result.ok) return setProblem(DISPLAY_NAME_ERRORS[result.reason]);
         setProblem(undefined);
         setName(result.value);
-        save.mutate(result.value, { onError: onSaveError });
+        save.mutate(result.value, { onSuccess: onSaved, onError: onSaveError });
       }}
     >
       <Field label="Your name" error={problem}>

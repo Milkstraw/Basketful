@@ -24,6 +24,7 @@ describe('normalizeDisplayName', () => {
   test('refuses a newline or a tab inside the name', () => {
     expect(normalizeDisplayName('Will\nSmith')).toEqual({ ok: false, reason: 'control' });
     expect(normalizeDisplayName('Will\tSmith')).toEqual({ ok: false, reason: 'control' });
+    expect(normalizeDisplayName('Will\u2028Smith')).toEqual({ ok: false, reason: 'control' });
   });
 
   test('accepts non-ASCII names', () => {

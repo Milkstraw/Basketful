@@ -41,7 +41,6 @@ test('a pending account with no profile is asked for a name, and saving creates 
   mount();
   const input = await screen.findByLabelText('Your name');
   fireEvent.change(input, { target: { value: '  Pat  ' } });
-  db.maybeSingle.mockResolvedValueOnce({ data: { display_name: 'Pat' }, error: null });
   fireEvent.click(screen.getByRole('button', { name: 'Save name' }));
   await waitFor(() =>
     expect(db.upsert).toHaveBeenCalledWith(

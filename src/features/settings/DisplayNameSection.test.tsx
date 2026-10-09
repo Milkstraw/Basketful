@@ -4,7 +4,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 
 const db = vi.hoisted(() => ({ maybeSingle: vi.fn(), upsert: vi.fn() }));
-const toast = vi.hoisted(() => ({ error: vi.fn() }));
+const toast = vi.hoisted(() => ({ error: vi.fn(), success: vi.fn() }));
 vi.mock('@/lib/supabase', () => ({
   supabase: {
     from: () => ({
@@ -40,7 +40,6 @@ test('shows the current name and saves a new one', async () => {
   db.upsert.mockResolvedValue({ error: null });
   mount();
   await waitFor(() => expect(input().value).toBe('Will'));
-  db.maybeSingle.mockResolvedValue({ data: { display_name: 'William' }, error: null });
   fireEvent.change(input(), { target: { value: 'William' } });
   fireEvent.click(screen.getByRole('button', { name: 'Save name' }));
   await waitFor(() =>
@@ -49,7 +48,8 @@ test('shows the current name and saves a new one', async () => {
       { onConflict: 'user_id' },
     ),
   );
-  await waitFor(() => expect(input().value).toBe('William'));
+  await waitFor(() => expect(toast.success).toHaveBeenCalledWith('Name saved'));
+  expect(input().value).toBe('William');
   expect(toast.error).not.toHaveBeenCalled();
 });
 

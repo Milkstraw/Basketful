@@ -1,7 +1,7 @@
 // P6-02: which of the three screens the gate owes you when the session cannot
 // be verified. Supabase is mocked; nothing here talks to a network.
 import { act, cleanup, render, screen, waitFor } from '@testing-library/react';
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { focusManager, QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { MemoryRouter, Navigate, Route, Routes, useLocation } from 'react-router';
 import type { AuthChangeEvent, Session } from '@supabase/supabase-js';
 import { beforeEach, expect, test, vi } from 'vitest';
@@ -333,4 +333,19 @@ test('a profile read that fails lets the member through', async () => {
   mount();
   await waitFor(() => expect(screen.getByText('the app')).toBeTruthy());
   expect(nameStep()).toBeNull();
+});
+
+test('after a failed profile read lets a member in, a refetch on focus does not swap in the step', async () => {
+  profile.maybeSingle.mockResolvedValueOnce({ data: null, error: { message: 'Failed to fetch' } });
+  profile.maybeSingle.mockResolvedValue({ data: null, error: null });
+  mount();
+  await waitFor(() => expect(screen.getByText('the app')).toBeTruthy());
+  act(() => {
+    focusManager.setFocused(false);
+    focusManager.setFocused(true);
+  });
+  await waitFor(() => expect(profile.maybeSingle).toHaveBeenCalledTimes(2));
+  expect(screen.getByText('the app')).toBeTruthy();
+  expect(nameStep()).toBeNull();
+  focusManager.setFocused(undefined);
 });
