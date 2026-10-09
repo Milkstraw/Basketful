@@ -15,10 +15,14 @@ const auth = vi.hoisted(() => ({
   refreshSession: vi.fn(),
 }));
 const household = vi.hoisted(() => ({ maybeSingle: vi.fn() }));
+const profile = vi.hoisted(() => ({ maybeSingle: vi.fn() }));
 vi.mock('@/lib/supabase', () => ({
   supabase: {
     auth,
-    from: () => ({ select: () => ({ limit: () => ({ maybeSingle: household.maybeSingle }) }) }),
+    from: (table: string) =>
+      table === 'profiles'
+        ? { select: () => ({ eq: () => ({ maybeSingle: profile.maybeSingle }) }) }
+        : { select: () => ({ limit: () => ({ maybeSingle: household.maybeSingle }) }) },
   },
 }));
 vi.mock('@/lib/report', async (importOriginal) => ({
@@ -56,6 +60,7 @@ beforeEach(() => {
     data: { household_id: 'h1', role: 'owner' },
     error: null,
   });
+  profile.maybeSingle.mockResolvedValue({ data: { display_name: 'Will' }, error: null });
 });
 
 /** Says where the router ended up, so a restore can be asserted on. */
@@ -304,4 +309,28 @@ test('the reconnecting state does not consume the route it may still need', asyn
   mount('/');
   await waitFor(() => expect(reconnecting()).toBeTruthy());
   expect(sessionStorage.getItem(ATTEMPTED)).toBe(DEEP);
+});
+
+// #70: a member with no name is asked once, before any screen.
+const nameStep = () => screen.queryByRole('heading', { name: 'What should we call you?' });
+
+test('a member with no profile gets the name step instead of the app', async () => {
+  profile.maybeSingle.mockResolvedValue({ data: null, error: null });
+  mount();
+  await waitFor(() => expect(nameStep()).toBeTruthy());
+  expect(screen.queryByText('the app')).toBeNull();
+  expect(screen.getByLabelText('Your name')).toBeTruthy();
+});
+
+test('a member with a profile gets the app', async () => {
+  mount();
+  await waitFor(() => expect(screen.getByText('the app')).toBeTruthy());
+  expect(nameStep()).toBeNull();
+});
+
+test('a profile read that fails lets the member through', async () => {
+  profile.maybeSingle.mockResolvedValue({ data: null, error: { message: 'Failed to fetch' } });
+  mount();
+  await waitFor(() => expect(screen.getByText('the app')).toBeTruthy());
+  expect(nameStep()).toBeNull();
 });

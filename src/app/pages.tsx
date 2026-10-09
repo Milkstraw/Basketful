@@ -5,6 +5,7 @@ import { Button } from '@/components/ui/button';
 import { AdminSection } from '@/features/admin/AdminSection';
 import { signOut } from '@/features/auth/AuthProvider';
 import { CatalogSection } from '@/features/settings/CatalogSection';
+import { DisplayNameSection } from '@/features/settings/DisplayNameSection';
 import { DefaultServingsSection } from '@/features/settings/DefaultServingsSection';
 import { ExportSection } from '@/features/settings/ExportSection';
 import { InstallSection } from '@/features/settings/InstallSection';
@@ -43,6 +44,7 @@ export function SettingsPage() {
         <b className="font-bold">Settings</b>
       </Heading>
       <div className="flex flex-col gap-5" data-motion-group>
+        <DisplayNameSection />
         <WeekStartSection />
         <UnitsSection />
         <DefaultServingsSection />

@@ -10,6 +10,14 @@ import type { Release } from '@/lib/releases';
 
 export const RELEASE_NOTES: Release[] = [
   {
+    version: '1.3.0',
+    date: '2026-10-09',
+    new: [
+      'You can now give yourself a name, under Your name at the top of Settings; the app asks for it once if you have not picked one.',
+    ],
+    fixed: [],
+  },
+  {
     version: '1.2.0',
     date: '2026-10-05',
     new: [
