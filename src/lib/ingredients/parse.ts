@@ -20,7 +20,7 @@ export interface ParsedIngredient extends ParsedLine {
 
 // parse-ingredient's unit ids mapped to the short units lib/units.ts converts.
 // Countable units (clove, can, dozen, ...) keep their id.
-const SHORT_UNIT: Record<string, string> = {
+export const SHORT_UNIT: Record<string, string> = {
   teaspoon: 'tsp',
   tablespoon: 'tbsp',
   'fluid ounce': 'fl oz',

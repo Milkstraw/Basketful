@@ -143,6 +143,11 @@ and `.gitignore` covers `*.zip` and `basketful-export*`. It is household data: n
 commit it or a report built from it, and never post either on GitHub. Share the
 report with the owner in chat.
 
+`npm test` also holds the ingredient parser to a sample of 2,000 labelled lines
+(#117, `corpusReport.test.ts`): a line that newly goes wrong fails by name. When a
+change fixes some, `npm run check:corpus -- --baseline` rewrites the allowed lines;
+commit it with the fix. `npm run check:corpus` prints the totals and examples.
+
 CI runs the whole Playwright suite (`npm run test:e2e`, an iPhone 13 in
 WebKit) on every PR and on `main`, in the `e2e` job; a failure uploads the HTML
 report and traces as the `playwright-report` artifact. **Whenever a phone flow

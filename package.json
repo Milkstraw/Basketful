@@ -21,6 +21,7 @@
     "shots": "playwright test -c playwright.shots.config.ts",
     "test:db": "supabase test db",
     "check:export": "node scripts/check-export.mjs",
+    "check:corpus": "node scripts/check-corpus.mjs",
     "db:types": "supabase gen types typescript --local > src/types/database.ts && prettier --write src/types/database.ts"
   },
   "dependencies": {
