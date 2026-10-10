@@ -55,13 +55,14 @@ migration that has been applied anywhere.
 | 0034   | #83   | merge size variant catalog       | merged  |
 | 0035   | #76   | liquid fl oz                     | merged  |
 | 0036   | #70   | profiles                         | merged  |
+| 0037   | #71   | list notifications               | claimed |
 
 Notes:
 
 - `0028` has a seed test (`supabase/tests/0028_demo_household.test.sql`) and no
   migration. #70 claimed it, then moved to `0036` when its build started.
-- #71 (list push notifications) has no row yet. Its spec says `0029`, which is
-  taken: it claims the next free number when its build starts.
+- #71 (list push notifications) first claimed `0029`, which #61 took; it moved
+  to `0037` when its build started.
 - The recorder `record_schema_version` exists from `0032` (#87), so a migration
   numbered below that fails on a fresh reset. `0030` (#72) is unbuilt: when its
   build starts, move its row to the next free number.
