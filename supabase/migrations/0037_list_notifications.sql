@@ -20,13 +20,16 @@ create index plan_items_pending_notify_idx on public.plan_items (created_at)
 -- notified_at something a client could set to silence a notification.
 -- Security invoker on purpose: current_user is then the PostgREST role. As
 -- security definer it would be the owner for every caller and let all through.
+-- Only the client roles are checked. The service role marks rows notified;
+-- owner-run code (security definer functions, the auth.users foreign key
+-- nulling added_by when a user is deleted) never takes these from a client.
 create or replace function public.guard_plan_item_notify_columns()
 returns trigger
 language plpgsql
 set search_path = ''
 as $$
 begin
-  if current_user = 'service_role' then
+  if current_user not in ('authenticated', 'anon') then
     return new;
   end if;
   if tg_op = 'INSERT' then

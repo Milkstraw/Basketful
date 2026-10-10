@@ -54,7 +54,9 @@ export function planNotifications(
   const groups = new Map<string, PendingItem[]>();
   for (const item of input.items) {
     const key = `${item.plan_id}|${item.store_id ?? ''}|${item.added_by}`;
-    groups.set(key, [...(groups.get(key) ?? []), item]);
+    const group = groups.get(key);
+    if (group) group.push(item);
+    else groups.set(key, [item]);
   }
 
   const plan: Plan = { send: [], markOnly: { expired: [], noRecipients: [] } };

@@ -7,7 +7,7 @@
 | **Depends on** | [#70](https://github.com/Milkstraw/Grocery-List/issues/70), `70-household-display-names.md` (the name in the message) |
 | **Blocks**     | nothing                                                                |
 | **Migration**  | `0037` (the spec first claimed `0029`, since taken by #61)             |
-| **Status**     | In progress                                                            |
+| **Status**     | Done                                                                   |
 
 ## Context
 

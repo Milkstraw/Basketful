@@ -4,7 +4,7 @@
 -- Spec: docs/specs/71-list-push-notifications.md.
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(24);
+select plan(25);
 
 insert into auth.users (id, email) values
   ('00000000-0000-0000-0000-0000000000a1', 'a1@example.com'),
@@ -159,6 +159,14 @@ select is(
   (select jsonb_array_length(public.list_pending_list_additions() -> 'subscriptions')),
   2,
   'with the household''s devices'
+);
+
+-- Deleting a user who authored rows nulls added_by through the foreign key,
+-- which the guard must let through (admin_reject_account, the dashboard).
+reset role;
+select lives_ok(
+  $$ delete from auth.users where id = '00000000-0000-0000-0000-0000000000a1' $$,
+  'a user who quick-added items can still be deleted'
 );
 
 select * from finish();

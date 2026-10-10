@@ -91,8 +91,10 @@ export default async () => {
     const toMark = [...plan.markOnly.expired, ...plan.markOnly.noRecipients];
     const gone: string[] = [];
     let failed = 0;
-    for (const group of plan.send) {
-      const result = await sendGroup(group);
+    // In parallel, groups and prunes alike: each send has an 8 s timeout and
+    // the function 30 s, so a slow push service must not starve the mark.
+    const results = await Promise.all(plan.send.map(sendGroup));
+    results.forEach((result, i) => {
       stats.sent += result.sent;
       failed += result.failed;
       gone.push(...result.gone);
@@ -100,20 +102,22 @@ export default async () => {
       // reselecting: an item added meanwhile starts the next group. Two
       // overlapping runs can both send a group; a duplicate beats a
       // notification lost between a mark and a failed send.
-      if (result.delivered) toMark.push(...group.itemIds);
-    }
+      if (result.delivered) toMark.push(...plan.send[i]!.itemIds);
+    });
 
-    for (const endpoint of gone) {
-      const del = await fetch(
-        `${url}/rest/v1/push_subscriptions?endpoint=eq.${encodeURIComponent(endpoint)}`,
-        { method: 'DELETE', headers, signal: AbortSignal.timeout(8000) },
-      );
-      if (del.ok) stats.pruned++;
-      else
-        reportError(new Error(`prune push subscription: ${del.status}`), {
-          event: 'notify_list_additions',
-        });
-    }
+    await Promise.all(
+      gone.map(async (endpoint) => {
+        const del = await fetch(
+          `${url}/rest/v1/push_subscriptions?endpoint=eq.${encodeURIComponent(endpoint)}`,
+          { method: 'DELETE', headers, signal: AbortSignal.timeout(8000) },
+        );
+        if (del.ok) stats.pruned++;
+        else
+          reportError(new Error(`prune push subscription: ${del.status}`), {
+            event: 'notify_list_additions',
+          });
+      }),
+    );
 
     if (toMark.length > 0) {
       const mark = await fetch(`${url}/rest/v1/plan_items?id=in.(${toMark.join(',')})`, {

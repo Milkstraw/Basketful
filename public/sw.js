@@ -92,8 +92,18 @@ self.addEventListener('fetch', (event) => {
 // #71: list notifications. Every push must show a notification: iOS revokes
 // permission from an app that receives pushes without showing them. The
 // payload is { title, url } from netlify/functions/notify-list-additions.mts.
+function readPush(data) {
+  try {
+    const { title, url } = data ? data.json() : {};
+    if (typeof title === 'string' && typeof url === 'string') return { title, url };
+  } catch {
+    // A payload that is not ours still has to show something.
+  }
+  return { title: 'Basketful', url: '/' };
+}
+
 self.addEventListener('push', (event) => {
-  const { title, url } = event.data ? event.data.json() : { title: 'Basketful', url: '/' };
+  const { title, url } = readPush(event.data);
   event.waitUntil(
     self.registration.showNotification(title, { icon: '/icons/icon-192.png', data: { url } }),
   );
