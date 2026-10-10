@@ -88,3 +88,25 @@ self.addEventListener('fetch', (event) => {
     }),
   );
 });
+
+// #71: list notifications. Every push must show a notification: iOS revokes
+// permission from an app that receives pushes without showing them. The
+// payload is { title, url } from netlify/functions/notify-list-additions.mts.
+self.addEventListener('push', (event) => {
+  const { title, url } = event.data ? event.data.json() : { title: 'Basketful', url: '/' };
+  event.waitUntil(
+    self.registration.showNotification(title, { icon: '/icons/icon-192.png', data: { url } }),
+  );
+});
+
+// Focus an open window and take it to the list, or open one there.
+self.addEventListener('notificationclick', (event) => {
+  event.notification.close();
+  const url = event.notification.data?.url ?? '/';
+  event.waitUntil(
+    self.clients.matchAll({ type: 'window' }).then((windows) => {
+      const open = windows.find((w) => 'focus' in w);
+      return open ? open.focus().then((w) => w.navigate(url)) : self.clients.openWindow(url);
+    }),
+  );
+});

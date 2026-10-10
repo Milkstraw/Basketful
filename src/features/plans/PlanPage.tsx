@@ -31,6 +31,7 @@ import { Link, Navigate, useNavigate, useParams } from 'react-router';
 import { toast } from 'sonner';
 import { TopBar } from '@/app/AppShell';
 import { ServingsStepper } from '@/components/ServingsStepper';
+import { Switch } from '@/components/Switch';
 import { Button } from '@/components/ui/button';
 import {
   Dialog,
@@ -131,45 +132,6 @@ function PlanSkeleton() {
         ))}
       </div>
     </>
-  );
-}
-
-function DayToggle({
-  on,
-  label,
-  disabled,
-  onChange,
-}: {
-  on: boolean;
-  label: string;
-  disabled?: boolean;
-  onChange: (on: boolean) => void;
-}) {
-  // Spec 12: 40 x 24 switch, olive on, sand off, inside a 48 px tap target.
-  return (
-    <button
-      type="button"
-      role="switch"
-      aria-checked={on}
-      aria-label={label}
-      disabled={disabled}
-      onClick={() => onChange(!on)}
-      className="grid size-12 shrink-0 place-items-center disabled:opacity-50"
-    >
-      <span
-        className={cn(
-          'relative h-6 w-10 rounded-full transition-colors',
-          on ? 'bg-olive' : 'bg-sand',
-        )}
-      >
-        <span
-          className={cn(
-            'absolute top-[3px] size-[18px] rounded-full bg-surface transition-[left]',
-            on ? 'left-[19px]' : 'left-[3px]',
-          )}
-        />
-      </span>
-    </button>
   );
 }
 
@@ -806,7 +768,7 @@ export function PlanPage() {
                     {d.note || 'No meal · add a note'}
                   </button>
                 )}
-                <DayToggle
+                <Switch
                   on={d.has_meal}
                   label={`${label} has a meal`}
                   disabled={setDay.isPending}
