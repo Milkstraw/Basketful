@@ -10,6 +10,14 @@ import type { Release } from '@/lib/releases';
 
 export const RELEASE_NOTES: Release[] = [
   {
+    version: '1.2.1',
+    date: '2026-10-10',
+    new: [],
+    fixed: [
+      'The amount box under each ingredient now takes fractions and decimals like 1/2 or 1.5, and shows them as ½ or 1 ½.',
+    ],
+  },
+  {
     version: '1.2.0',
     date: '2026-10-05',
     new: [

@@ -77,6 +77,22 @@ const FRACTIONS: [number, string][] = [
 ];
 
 /**
+ * #121: an amount typed by hand: "1.5", "1,5", "1/2", "1 1/2", "½", "1½", "1 ½".
+ * null when the text is empty; undefined when it is not an amount ("abc",
+ * "1/0", a half-typed "1/").
+ */
+export function parseAmount(text: string): number | null | undefined {
+  const t = text.trim();
+  if (!t) return null;
+  const m = /^(?:(\d+(?:[.,]\d+)?)\s*)?(?:(\d+)\s*\/\s*(\d+)|([⅛¼⅓⅜½⅝⅔¾⅞]))?$/.exec(t);
+  if (!m || (!m[1] && !m[2] && !m[4])) return undefined;
+  if (m[3] !== undefined && +m[3] === 0) return undefined;
+  const whole = m[1] ? Number(m[1].replace(',', '.')) : 0;
+  const part = m[2] ? +m[2] / +m[3]! : m[4] ? FRACTIONS.find(([, f]) => f === m[4])![0] : 0;
+  return whole + part;
+}
+
+/**
  * Mixed-number text for a quantity: "1 ½", never "1.5". Snaps to the nearest
  * eighth or third so 3 x 0.3333 reads "1".
  */

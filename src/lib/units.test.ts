@@ -4,6 +4,7 @@ import {
   formatAmount,
   formatLiquid,
   formatNumber,
+  parseAmount,
   formatQuantity,
   isMeasured,
   sameKind,
@@ -160,5 +161,42 @@ describe('formatAmount', () => {
     [null, null, null, 1, ''],
   ])('%s–%s %s x%s -> %s', (q, max, unit, m, expected) => {
     expect(formatAmount(q, max, unit, m)).toBe(expected);
+  });
+});
+
+// #121: an amount typed into an ingredient row's box by hand.
+describe('parseAmount', () => {
+  test.each([
+    ['2', 2],
+    ['1.5', 1.5],
+    ['1,5', 1.5],
+    ['1/2', 0.5],
+    ['1 1/2', 1.5],
+    [' 3 / 4 ', 0.75],
+    ['½', 0.5],
+    ['1½', 1.5],
+    ['1 ½', 1.5],
+    ['⅓', 1 / 3],
+    ['0', 0],
+  ])('%s is %s', (text, amount) => {
+    expect(parseAmount(text)).toBeCloseTo(amount);
+  });
+
+  test('an empty box is no amount at all', () => {
+    expect(parseAmount('')).toBeNull();
+    expect(parseAmount('  ')).toBeNull();
+  });
+
+  test.each(['abc', '1/', '1.', '/2', '1/0', '1-2', '½½', '2 cups'])(
+    '%s is not an amount',
+    (text) => {
+      expect(parseAmount(text)).toBeUndefined();
+    },
+  );
+
+  test('what the app writes reads back as the same amount', () => {
+    for (const amount of [0.25, 0.5, 1.5, 2 + 2 / 3, 12]) {
+      expect(parseAmount(formatNumber(amount))).toBeCloseTo(amount);
+    }
   });
 });
