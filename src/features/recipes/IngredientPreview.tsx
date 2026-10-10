@@ -3,7 +3,7 @@
 import { useState } from 'react';
 import { Badge } from '@/components/ui/badge';
 import { Input } from '@/components/ui/input';
-import { formatNumber, parseAmount } from '@/lib/units';
+import { amountText, parseAmount } from '@/lib/units';
 import type { IngredientRow } from './api';
 import { FORM_TEXT } from '@/components/formText';
 
@@ -64,7 +64,7 @@ export function IngredientPreview({
             {(row.quantity_max !== null || row.is_optional) && (
               <div className="col-span-3 flex gap-2 px-1">
                 {row.quantity_max !== null && (
-                  <span className="text-meta text-muted">up to {row.quantity_max}</span>
+                  <span className="text-meta text-muted">up to {amountText(row.quantity_max)}</span>
                 )}
                 {row.is_optional && <Badge variant="optional">optional</Badge>}
               </div>
@@ -78,8 +78,8 @@ export function IngredientPreview({
 
 /**
  * #121: the amount as typed while the box has focus, so "1/" and "1." survive
- * until the amount is whole; written as the app writes amounts ("1 ½") once it
- * is left. Text that is no amount leaves the last one in place. The standard
+ * until the amount is whole; written "1 ½" (or "1.2", when no eighth or third
+ * is it) once it is left, and edited from that same exact text. Text that is no amount leaves the last one in place. The standard
  * keyboard, not the decimal pad, which has no "/".
  */
 function AmountInput({
@@ -91,7 +91,7 @@ function AmountInput({
   quantity: number | null;
   onChange: (quantity: number | null) => void;
 }) {
-  const shown = quantity === null ? '' : formatNumber(quantity);
+  const shown = quantity === null ? '' : amountText(quantity);
   const [typed, setTyped] = useState<string | null>(null);
   return (
     <Input
