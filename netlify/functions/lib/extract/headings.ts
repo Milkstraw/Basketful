@@ -2,13 +2,14 @@
 // the paste reader (text.ts, #99) and the PDF reader in the app (#102), so
 // it imports nothing: the app bundle must not pull in the HTML extractors.
 
-export const INGREDIENTS = /^ingredients?(?:\s+list)?$/i;
+// "Grab ingredients" and "Cook & enjoy" head a meal-kit card (Mealime).
+export const INGREDIENTS = /^(?:(?:grab|gather)\s+(?:the\s+|your\s+)?)?ingredients?(?:\s+list)?$/i;
 export const METHOD =
-  /^(?:instructions?|directions?|method|preparation|steps|how to make(?: it| this)?|cooking instructions)$/i;
+  /^(?:instructions?|directions?|method|preparation|steps|how to make(?: it| this)?|cooking instructions|cook (?:&|and) enjoy)$/i;
 // Blocks that end the method; notes are kept, the rest is dropped.
 export const NOTES = /^(?:(?:recipe\s+)?notes?|tips(?: and tricks)?|cook'?s notes?)$/i;
 export const OTHER =
-  /^(?:nutrition(?:\s+(?:facts|information|info))?|equipment|video|storage|did you make this recipe\??|course|cuisine|keyword|author|calories|reviews?|comments?|related recipes?)$/i;
+  /^(?:nutrition(?:\s+(?:facts|information|info))?|equipment|(?:find\s+)?cookware|video|storage|did you make this recipe\??|course|cuisine|keyword|author|calories|reviews?|comments?|related recipes?)$/i;
 
 /** A heading line as written, without a Markdown "#" or a trailing colon. */
 export function heading(line: string): string {

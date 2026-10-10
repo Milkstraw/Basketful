@@ -142,7 +142,30 @@
     a page break, the one above is at the foot of a page and the line at the
     top of the next page, never across a blank page.
 
-  A line ending in "-" before a lowercase word joins without a space.
+  A line ending in "-" before a lowercase word joins without a space. Above
+  the first heading, a line cut off mid-phrase ("… Zucchini &") joins the next
+  however short it is, so a title set on two lines comes through whole.
+- **Meal-kit cards (Mealime):** owner's PDF, 2026-10-10, "No recipe was found".
+  - **Two columns side by side.** A row of two headings, larger than the
+    page's usual text and more than three heading-heights apart ("Find
+    cookware" and "Grab ingredients"), starts two columns. They are read the
+    left one first, then the right, until a row that crosses the gap or holds
+    a heading of its own ("Cook & enjoy"). A wide gap between cells of the
+    usual size is a table row ("1 ½ lb" … "chicken breasts") and stays one
+    line.
+  - **Headings.** "Grab ingredients" opens the ingredients, "Cook & enjoy" the
+    method, and "Find cookware" is left out like "Equipment".
+  - **Step numbers in the margin.** A lone number set larger than the text
+    beside it is written "1." so it reads as a step, not an amount.
+  - **Numbered steps.** Once a method numbers its steps, a line without a
+    number goes on with the step above. The exception is a line under a step
+    that repeats that step's ingredients ("1 tsp salt"): an amount, no full
+    stop, and every word from the ingredient list or a unit. It is left out,
+    since the list has it. A bare "Step 4" line still starts its own step.
+  - **"35 minutes | 4 servings":** the servings count is read after its
+    number.
+  - Mealime lists some ingredients with no amount ("salt", "butter") and gives
+    the amounts in the steps. Those amounts are not added up; that is #75.
 - **Rotated pages:** text is placed through pdf.js's viewport, so a page saved
   on its side reads like any other.
 - **Not a PDF:** checked by type or `.pdf` name, then by the `%PDF-` header,

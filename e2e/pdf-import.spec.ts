@@ -118,3 +118,45 @@ test('upload a PDF whose page has over 100 text items', async ({ page }) => {
     /^1 cups vegetable number 1\n[\s\S]*\n60 cups vegetable number 60$/,
   );
 });
+
+// #102: a meal-kit card (Mealime prints like this): cookware and ingredients
+// side by side, each step's number in the margin and its ingredients under it.
+// Read straight across, it found no recipe.
+const CARD_PDF = fileURLToPath(new URL('../src/test/pdf/recipe-card.pdf', import.meta.url));
+
+test('upload a meal-kit card PDF: the ingredients and steps come through', async ({ page }) => {
+  await page.route('**/.netlify/functions/import-recipe', async (route) => {
+    const body = route.request().postDataJSON() as { url?: string; text: string };
+    await route.fulfill({
+      json: { url: body.url ?? null, recipes: extractFromText(body.text, body.url ?? null) },
+    });
+  });
+
+  await page.goto('/recipes');
+  const signIn = page.getByRole('button', { name: 'Sign in as local test user' });
+  await signIn.click();
+  await expect(signIn).toBeHidden();
+  await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
+
+  await page.goto('/recipes/import');
+  const [chooser] = await Promise.all([
+    page.waitForEvent('filechooser'),
+    page.getByRole('button', { name: 'Upload a PDF' }).click(),
+  ]);
+  await chooser.setFiles(CARD_PDF);
+  const getRecipe = page.getByRole('button', { name: 'Get recipe' });
+  await expect(getRecipe).toBeEnabled();
+  await getRecipe.click();
+
+  await expect(page.getByLabel('Title')).toHaveValue('Lemon Herb Chicken Rice');
+  await expect(page.getByRole('textbox', { name: 'Ingredients' })).toHaveValue(
+    [
+      '1 lb chicken thighs, boneless skinless',
+      '1 cup long grain white rice',
+      '2 lemons',
+      'olive oil',
+      'salt',
+    ].join('\n'),
+  );
+  await expect(page.getByLabel('Servings')).toHaveValue('2');
+});

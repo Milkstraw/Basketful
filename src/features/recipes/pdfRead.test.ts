@@ -57,6 +57,25 @@ describe('readPdfWith, real PDFs', () => {
     expect(recipe.instructions).toHaveLength(2);
   });
 
+  test('reads a meal-kit card: cookware and ingredients side by side, each step with its own list', async () => {
+    const { text } = await readPdfWith(pdfjs, fixture('recipe-card.pdf'));
+    const recipe = extractPlainText(text);
+    expect(recipe.title).toBe('Lemon Herb Chicken Rice');
+    expect(recipe.servings).toBe(2);
+    expect(recipe.ingredients).toEqual([
+      '1 lb chicken thighs, boneless skinless',
+      '1 cup long grain white rice',
+      '2 lemons',
+      'olive oil',
+      'salt',
+    ]);
+    expect(recipe.instructions.map((s) => s.text)).toEqual([
+      'Rinse the rice, then simmer it in salted water until tender and all the water has gone, about eighteen minutes in all.',
+      'Brown the chicken in the oil.',
+      'Squeeze the lemons over everything and serve.',
+    ]);
+  });
+
   test('reads where ReadableStream cannot be iterated with for await, as on an iPhone', async () => {
     // iPhone Safari: pdf.js's own getTextContent() fails there with
     // "TypeError: undefined is not a function (near '...e of t...')", E1413.

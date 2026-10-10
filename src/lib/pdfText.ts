@@ -81,15 +81,66 @@ const AMOUNT = /^[\d¼½¾⅓⅔⅛⅜⅝⅞]/;
 /** The usual gap between lines, as a share of the text size, when a page has too few to measure. */
 const LINE_GAP = 1.5;
 
+/** A gap this many times a heading's height between two headings on one row parts two columns. */
+const GUTTER = 3;
+/** Text this much taller than the page's usual text is a heading, or a step's number. */
+const LARGER = 1.2;
+
+const median = (values: number[]) => [...values].sort((a, b) => a - b)[values.length >> 1] ?? 0;
+
+/**
+ * Where the right column starts when `row` is two headings side by side
+ * ("Find cookware" and "Grab ingredients" on a meal-kit card), else null.
+ */
+function gutter(row: PdfTextItem[], body: number): number | null {
+  for (let i = 1; i < row.length; i++) {
+    const [a, b] = [row[i - 1]!, row[i]!];
+    const tall = a.height > LARGER * body && b.height > LARGER * body;
+    if (tall && b.x - (a.x + a.width) >= GUTTER * Math.max(a.height, b.height)) return b.x;
+  }
+  return null;
+}
+
+/**
+ * The rows with each side-by-side block read a column at a time: the left
+ * column, then the right. A block runs from a row of two headings to the first
+ * row that crosses the gutter or holds a heading of its own ("Cook & enjoy").
+ */
+function inColumns(rows: PdfTextItem[][], body: number): PdfTextItem[][] {
+  const out: PdfTextItem[][] = [];
+  for (let i = 0; i < rows.length; i++) {
+    const split = gutter(rows[i]!, body);
+    if (split === null) {
+      out.push(rows[i]!);
+      continue;
+    }
+    const left: PdfTextItem[][] = [];
+    const right: PdfTextItem[][] = [];
+    let j = i;
+    for (; j < rows.length; j++) {
+      const row = rows[j]!;
+      const crosses = row.some((it) => it.x < split && it.x + it.width > split);
+      const heading = row.some((it) => it.height > LARGER * body);
+      if (j > i && (crosses || heading)) break;
+      const l = row.filter((it) => it.x < split);
+      const r = row.filter((it) => it.x >= split);
+      if (l.length) left.push(l);
+      if (r.length) right.push(r);
+    }
+    out.push(...left, ...right);
+    i = j - 1;
+  }
+  return out;
+}
+
 /**
  * Rebuild the page's lines from its items, in reading order: top to bottom,
- * then left to right. Not the order the page drew them, which a producer may
- * choose freely: iPhone printing draws a page font by font, so every bold
- * heading ("Ingredients", "Instructions") came after all the text under it.
+ * then left to right, and two columns side by side one after the other. Not
+ * the order the page drew them, which a producer may choose freely: iPhone
+ * printing draws a page font by font, so every bold heading ("Ingredients",
+ * "Instructions") came after all the text under it.
  */
 function pageLines(page: PdfPageText): Line[] {
-  // ponytail: one column. A page set in two columns side by side reads across
-  // both; split lines at a wide gap if a recipe like that turns up.
   const items = page.items.filter((item) => item.str.trim()).sort((a, b) => b.y - a.y || a.x - b.x);
   const rows: PdfTextItem[][] = [];
   for (const item of items) {
@@ -98,8 +149,9 @@ function pageLines(page: PdfPageText): Line[] {
     if (first && first.y - item.y <= 0.5 * Math.max(first.height, item.height)) row.push(item);
     else rows.push([item]);
   }
-  return rows.map((row) => {
-    row.sort((a, b) => a.x - b.x);
+  for (const row of rows) row.sort((a, b) => a.x - b.x);
+  const body = median(items.map((item) => item.height));
+  return inColumns(rows, body).map((row) => {
     const height = Math.max(...row.map((item) => item.height));
     let text = '';
     let right = -Infinity;
@@ -107,6 +159,13 @@ function pageLines(page: PdfPageText): Line[] {
       const spaced = /\s$/.test(text) || /^\s/.test(item.str);
       text += text && !spaced && item.x - right > SPACE_GAP * height ? ` ${item.str}` : item.str;
       right = Math.max(right, item.x + item.width);
+    }
+    // A step's number set large in the margin ("1  Fill a large pot") is
+    // written "1." so it reads as a numbered step, not as an amount.
+    const [first, ...rest] = row;
+    if (rest.length && /^\d{1,2}$/.test(first!.str.trim())) {
+      const textHeight = Math.max(...rest.map((item) => item.height));
+      if (first!.height > LARGER * textHeight) text = text.replace(/^(\d{1,2})/, '$1.');
     }
     return {
       text: text.replace(/\s+/g, ' ').trim(),
@@ -188,7 +247,7 @@ function usualLineGap(lines: Line[]): number {
  * True when `line` carries on the sentence `prev` wrapped:
  * - `prev` runs most of the way across the page and stops short of the
  *   column's edge by less than the next line's first word, so that word did
- *   not fit;
+ *   not fit; or, above the first heading, `prev` stops mid-phrase;
  * - they are the same size; `prev` has not ended a sentence; `line` is not a
  *   heading and does not start a new item;
  * - in an ingredient list, where a short line is an ingredient of its own,
@@ -204,13 +263,17 @@ function continues(prev: PlacedLine, line: Line, page: number, block: HeadingKin
   if (block === 'ingredients' && (!UNFINISHED.test(prev.text) || AMOUNT.test(line.text))) {
     return false;
   }
-  if (prev.right < FULL * prev.pageWidth) return false;
+  // Above the first heading, a title cut off mid-phrase ("… Zucchini &") goes on
+  // however short its line.
+  const title = block === null && UNFINISHED.test(prev.text);
+  if (!title && prev.right < FULL * prev.pageWidth) return false;
   if (page === prev.page) {
     const gap = prev.y - line.y;
     if (!(gap > 0 && gap <= Math.max(1.6, 1.2 * prev.lineGap) * size)) return false;
   } else if (page !== prev.page + 1 || prev.y > 0.3 * prev.pageHeight) {
     return false;
   }
+  if (title) return true;
   const charWidth = (line.right - line.left) / Math.max(1, line.text.length);
   const firstWord = line.text.split(' ')[0] ?? '';
   // The word, a space before it, and half a letter of slack.

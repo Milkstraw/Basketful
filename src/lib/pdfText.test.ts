@@ -333,6 +333,95 @@ describe('assemblePdfText: reflow', () => {
   });
 });
 
+describe('assemblePdfText: a meal-kit card (#102)', () => {
+  // Two 14pt headings side by side over 9pt text: cookware on the left, and on
+  // the right an ingredient table with the amount and the name in their own cells.
+  const at = (str: string, x: number, y: number, height = 9) => line(str, y, { x, height });
+  const card = [
+    at('Find cookware', 63, 639, 14),
+    at('Grab ingredients', 306, 639, 14),
+    at("chef's knife", 63, 616),
+    at('1 ½ lb', 306, 616),
+    at('chicken breasts, boneless skinless', 389, 616),
+    at('cutting board', 63, 604),
+    at('12 fl oz', 306, 604),
+    at('chicken broth', 389, 604),
+    at('4', 306, 592),
+    at('tomatoes', 389, 592),
+    at('salt', 389, 580),
+    at('Cook & enjoy', 63, 540, 14),
+  ];
+
+  test('reads two columns side by side one after the other, each table row whole', () => {
+    expect(assemblePdfText([page(card)])).toBe(
+      [
+        'Find cookware',
+        "chef's knife",
+        'cutting board',
+        'Grab ingredients',
+        '1 ½ lb chicken breasts, boneless skinless',
+        '12 fl oz chicken broth',
+        '4 tomatoes',
+        'salt',
+        'Cook & enjoy',
+      ].join('\n'),
+    );
+  });
+
+  test('the columns end at a line that crosses the gap between them', () => {
+    const text = assemblePdfText([
+      page([
+        ...card.slice(0, 5),
+        at(
+          'Fill a large pot with water and bring it to a boil over a high heat, covered.',
+          63,
+          604,
+        ),
+        at('cutting board', 63, 592),
+      ]),
+    ]);
+    expect(text.split('\n').slice(-2)).toEqual([
+      'Fill a large pot with water and bring it to a boil over a high heat, covered.',
+      'cutting board',
+    ]);
+  });
+
+  test('a wide gap between cells of the same size is a table, not two columns', () => {
+    expect(assemblePdfText([page([at('1 ½ lb', 63, 616), at('chicken breasts', 300, 616)])])).toBe(
+      '1 ½ lb chicken breasts',
+    );
+  });
+
+  test("a step's number set large in the margin reads as a numbered step; an amount does not", () => {
+    expect(
+      assemblePdfText([
+        page([
+          at('1', 63, 400, 13.5),
+          at('Fill a large pot about halfway with hot water.', 85, 402),
+          at('4', 85, 380),
+          at('tomatoes', 120, 380),
+        ]),
+      ]),
+    ).toBe('1. Fill a large pot about halfway with hot water.\n4 tomatoes');
+  });
+
+  test('a title cut off mid-phrase goes on to the next line, however short', () => {
+    expect(
+      assemblePdfText([
+        page([
+          at('Chicken-Orzo Pasta Skillet with Tomato, Zucchini &', 63, 710, 15.7),
+          at('Parmesan', 63, 691, 15.7),
+          at('Ingredients', 63, 650, 14),
+          at('2 lemons and', 63, 630),
+          at('limes', 63, 618),
+        ]),
+      ]),
+    ).toBe(
+      'Chicken-Orzo Pasta Skillet with Tomato, Zucchini & Parmesan\nIngredients\n2 lemons and\nlimes',
+    );
+  });
+});
+
 describe('assemblePdfText: pages, headers and footers', () => {
   test('keeps every page in order, so a list that runs onto page 2 comes through whole', () => {
     expect(
