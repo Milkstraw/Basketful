@@ -55,7 +55,7 @@ migration that has been applied anywhere.
 | 0034   | #83   | merge size variant catalog       | merged  |
 | 0035   | #76   | liquid fl oz                     | merged  |
 | 0036   | #70   | profiles                         | merged  |
-| 0037   | #71   | list notifications               | claimed |
+| 0037   | #71   | list notifications               | merged  |
 
 Notes:
 
