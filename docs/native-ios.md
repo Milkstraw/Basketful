@@ -40,8 +40,9 @@ Basketful in the iOS share sheet from Safari or Instagram and land straight
 on the import review screen. This is the only capability gap that touches
 the app's core loop.
 
-Secondary, both weak: push notifications (nothing currently needs them) and
-an App Store listing (irrelevant for two people).
+Secondary, and weak: an App Store listing (irrelevant for two people). Push
+notifications are no longer a reason at all: the installed PWA has had Web
+Push since #71, which tells the household when someone adds to a list.
 
 ## What a wrap would cost in code
 

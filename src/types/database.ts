@@ -232,6 +232,7 @@ export type Database = {
       };
       plan_items: {
         Row: {
+          added_by: string | null;
           category: string;
           created_at: string;
           id: string;
@@ -242,6 +243,7 @@ export type Database = {
           is_skipped: boolean;
           is_staple: boolean;
           name: string;
+          notified_at: string | null;
           plan_id: string;
           position: number;
           purchase_display: string | null;
@@ -253,6 +255,7 @@ export type Database = {
           updated_at: string;
         };
         Insert: {
+          added_by?: string | null;
           category?: string;
           created_at?: string;
           id?: string;
@@ -263,6 +266,7 @@ export type Database = {
           is_skipped?: boolean;
           is_staple?: boolean;
           name: string;
+          notified_at?: string | null;
           plan_id: string;
           position?: number;
           purchase_display?: string | null;
@@ -274,6 +278,7 @@ export type Database = {
           updated_at?: string;
         };
         Update: {
+          added_by?: string | null;
           category?: string;
           created_at?: string;
           id?: string;
@@ -284,6 +289,7 @@ export type Database = {
           is_skipped?: boolean;
           is_staple?: boolean;
           name?: string;
+          notified_at?: string | null;
           plan_id?: string;
           position?: number;
           purchase_display?: string | null;
@@ -421,6 +427,57 @@ export type Database = {
         };
         Update: {
           created_at?: string;
+          user_id?: string;
+        };
+        Relationships: [];
+      };
+      profiles: {
+        Row: {
+          created_at: string;
+          display_name: string;
+          updated_at: string;
+          user_id: string;
+        };
+        Insert: {
+          created_at?: string;
+          display_name: string;
+          updated_at?: string;
+          user_id: string;
+        };
+        Update: {
+          created_at?: string;
+          display_name?: string;
+          updated_at?: string;
+          user_id?: string;
+        };
+        Relationships: [];
+      };
+      push_subscriptions: {
+        Row: {
+          auth: string;
+          created_at: string;
+          endpoint: string;
+          id: string;
+          last_seen_at: string;
+          p256dh: string;
+          user_id: string;
+        };
+        Insert: {
+          auth: string;
+          created_at?: string;
+          endpoint: string;
+          id?: string;
+          last_seen_at?: string;
+          p256dh: string;
+          user_id: string;
+        };
+        Update: {
+          auth?: string;
+          created_at?: string;
+          endpoint?: string;
+          id?: string;
+          last_seen_at?: string;
+          p256dh?: string;
           user_id?: string;
         };
         Relationships: [];
@@ -968,6 +1025,8 @@ export type Database = {
       is_common_liquid: { Args: { p_name: string }; Returns: boolean };
       is_household_member: { Args: { household_id: string }; Returns: boolean };
       is_platform_admin: { Args: never; Returns: boolean };
+      list_pending_list_additions: { Args: never; Returns: Json };
+      mark_common_liquids: { Args: never; Returns: number };
       merge_size_variant_catalog_entries: { Args: never; Returns: number };
       move_plan_recipe: {
         Args: {
@@ -1030,6 +1089,7 @@ export type Database = {
         Returns: string;
       };
       set_week_start_dow: { Args: { p_dow: number }; Returns: number };
+      shares_household_with: { Args: { p_user_id: string }; Returns: boolean };
       storage_path_household: { Args: { name: string }; Returns: string };
       swap_plan_recipes: {
         Args: { p_a: string; p_b: string };

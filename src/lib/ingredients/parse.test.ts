@@ -1,5 +1,6 @@
 import { describe, expect, test } from 'vitest';
-import { parseIngredientLine, parseIngredients } from './parse';
+import { buildAliasIndex, normalizeListName } from './normalize';
+import { parseIngredientLine, parseIngredients, PREP_AFTER_NAME } from './parse';
 
 // Spec section 10, lib/ingredients/parse.ts, plus the section 6 quirks.
 describe('spec section 10', () => {
@@ -389,5 +390,105 @@ describe('compound amounts', () => {
 
   test('amounts of different kinds are not added', () => {
     expect(amount('1 cup + 2 oz cheese')).toEqual([1, 'cup', '+ 2 oz cheese']);
+  });
+});
+
+// #116: prep written after the name with no comma, as Budget Bytes writes it.
+describe('#116: prep after the name, with no comma', () => {
+  const split = (line: string) => {
+    const [row] = parseIngredientLine(line);
+    return [row!.name, row!.prep_note];
+  };
+
+  test.each([
+    ['1 yellow onion diced', 'yellow onion', 'diced'],
+    ['2 carrots sliced into halfmoons', 'carrots', 'sliced into halfmoons'],
+    ['2 ribs celery diced', 'ribs celery', 'diced'],
+    ['2 garlic cloves minced', 'garlic cloves', 'minced'],
+    ['1 lb. chicken breasts boneless & skinless', 'chicken breasts', 'boneless & skinless'],
+    ['½ cup long grain white rice uncooked', 'long grain white rice', 'uncooked'],
+    ['1 large lemon juiced, (¼ cup lemon juice)', 'large lemon', 'juiced, ¼ cup lemon juice'],
+    ['½ tsp salt or to taste', 'salt', 'or to taste'],
+    ['¼ tsp black pepper freshly cracked', 'black pepper', 'freshly cracked'],
+    ['2 Tbsp fresh parsley chopped', 'fresh parsley', 'chopped'],
+  ])('%s', (line, name, prep) => {
+    expect(split(line)).toEqual([name, prep]);
+  });
+
+  test.each([
+    ['1/2 cup water chestnuts drained and chopped', 'water chestnuts', 'drained and chopped'],
+    ['1 lb shrimp peeled and deveined', 'shrimp', 'peeled and deveined'],
+    ['2 tbsp butter melted and cooled', 'butter', 'melted and cooled'],
+    ['1 cup rice cooked according to the package', 'rice', 'cooked according to the package'],
+    ['1 onion thinly sliced on the diagonal', 'onion', 'thinly sliced on the diagonal'],
+    ['1 lb carrots sliced 1/4 inch thick', 'carrots', 'sliced 1/4 inch thick'],
+    ['1 cup cilantro loosely packed', 'cilantro', 'loosely packed'],
+    ['1 cup flour divided', 'flour', 'divided'],
+  ])('more prep, a size or a preposition can follow: %s', (line, name, prep) => {
+    expect(split(line)).toEqual([name, prep]);
+  });
+
+  test('every added word ends a name', () => {
+    const added = PREP_AFTER_NAME.filter((w) => !['fresh', 'freshly'].includes(w));
+    for (const word of added) expect(split(`1 cup rice ${word}`), word).toEqual(['rice', word]);
+  });
+
+  test('"or to taste" is one note, with or without a comma', () => {
+    expect(split('½ tsp salt, or to taste')).toEqual(['salt', 'or to taste']);
+    expect(split('Kosher salt to taste')).toEqual(['Kosher salt', 'to taste']);
+  });
+
+  test('a prep word in front of the name stays in it', () => {
+    for (const line of [
+      '1 can crushed tomatoes',
+      '1/2 cup sliced almonds',
+      '1/2 cup chopped walnuts',
+      '1 cup chopped fresh parsley',
+      '2 tbsp loosely packed fresh basil',
+      '2 boneless skinless chicken thighs',
+      '1 cup cooked rice',
+      '1 lb ground beef',
+    ])
+      expect(split(line), line).toEqual([
+        line.replace(/^[\d/.]+ (?:cup|can|tbsp|lb) |^\d+ /, ''),
+        null,
+      ]);
+  });
+
+  test('a prep word with a noun after it is part of the name', () => {
+    expect(split('10 oz frozen chopped spinach')).toEqual(['frozen chopped spinach', null]);
+    expect(split('1 can fire-roasted diced tomatoes')).toEqual([
+      'fire-roasted diced tomatoes',
+      null,
+    ]);
+    expect(split('2 cups fine fresh bread crumbs')).toEqual(['fine fresh bread crumbs', null]);
+  });
+
+  test('the name is never cut to nothing', () => {
+    expect(split('1 cup chopped')).toEqual(['chopped', null]);
+    expect(split('2 diced')).toEqual(['diced', null]);
+    expect(split('or to taste')).toEqual(['or to taste', null]);
+  });
+
+  test('no cut inside a clause the name already holds', () => {
+    expect(split('1 or 2 sprigs parsley to yield 2 tablespoons chopped')).toEqual([
+      'parsley to yield 2 tablespoons chopped',
+      null,
+    ]);
+  });
+
+  test('"packed in oil" and "packed in water" stay in the name: they are what to buy', () => {
+    expect(split('3 sun-dried tomatoes packed in oil')).toEqual([
+      'sun-dried tomatoes packed in oil',
+      null,
+    ]);
+    expect(split('1 can tuna packed in water')).toEqual(['tuna packed in water', null]);
+  });
+
+  test('carrots sliced into halfmoons go on the list as carrots', () => {
+    const index = buildAliasIndex([]);
+    const list = (line: string) =>
+      normalizeListName(parseIngredientLine(line)[0]!.name, index).name;
+    expect(list('2 carrots sliced into halfmoons')).toBe(list('3 carrots'));
   });
 });

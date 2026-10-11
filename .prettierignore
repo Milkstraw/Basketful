@@ -10,3 +10,5 @@ test-results
 netlify/functions/lib/extract/__fixtures__
 # Claude Code keeps nested worktrees here; they are copies of the repo, not source.
 .claude
+# Generated test data (#117): scripts/make-ingredient-corpus.mjs and npm run check:corpus -- --baseline.
+src/test/ingredients
