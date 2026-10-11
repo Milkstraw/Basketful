@@ -204,12 +204,38 @@ test('no matches offers Clear filters; an empty library offers import', () => {
   expect(cardTitles()).toHaveLength(2);
 });
 
-test('an empty library says so', () => {
+// #120: four ways to add a recipe, each its own page, in the same order everywhere.
+const WAYS_IN = [
+  ['From a link', '/recipes/import'],
+  ['Paste text', '/recipes/import/paste'],
+  ['Upload a PDF', '/recipes/import/pdf'],
+  ['By hand', '/recipes/new'],
+];
+
+test('an empty library says so, and offers the four ways in', () => {
   state.recipes = [];
   renderPage();
   expect(
-    screen.getByText('No recipes yet. Import one from a link or add it by hand.'),
+    screen.getByText('No recipes yet. Add one from a link, pasted text or a PDF, or by hand.'),
   ).toBeTruthy();
+  const links = screen
+    .getAllByRole('link')
+    .filter((a) => WAYS_IN.some(([name]) => a.textContent === name));
+  expect(links.map((a) => [a.textContent, a.getAttribute('href')])).toEqual(WAYS_IN);
+});
+
+test('Add recipe lists the four ways in, each to its own page, each a 48 px row', async () => {
+  renderPage();
+  fireEvent.pointerDown(screen.getByRole('button', { name: 'Add recipe' }), {
+    button: 0,
+    ctrlKey: false,
+  });
+  const items = await screen.findAllByRole('menuitem');
+  expect(items.map((i) => [i.textContent?.trim(), i.getAttribute('href')])).toEqual(WAYS_IN);
+  for (const item of items) {
+    expect(item.className).toContain('min-h-12');
+    expect(item.querySelector('svg')).toBeTruthy();
+  }
 });
 
 test('Basketful recipes: hidden from the library, shown under the Basketful chip', () => {

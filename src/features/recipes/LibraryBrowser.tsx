@@ -506,10 +506,16 @@ export function LibraryBrowser({
           action={
             <div className="flex flex-col gap-2">
               <Button asChild>
-                <Link to="/recipes/import">Import from a link</Link>
+                <Link to="/recipes/import">From a link</Link>
               </Button>
               <Button variant="surface" asChild>
-                <Link to="/recipes/new">Add by hand</Link>
+                <Link to="/recipes/import/paste">Paste text</Link>
+              </Button>
+              <Button variant="surface" asChild>
+                <Link to="/recipes/import/pdf">Upload a PDF</Link>
+              </Button>
+              <Button variant="surface" asChild>
+                <Link to="/recipes/new">By hand</Link>
               </Button>
               <Button variant="surface" onClick={() => update({ basketful: true })}>
                 Browse Basketful recipes
@@ -517,7 +523,7 @@ export function LibraryBrowser({
             </div>
           }
         >
-          No recipes yet. Import one from a link or add it by hand.
+          No recipes yet. Add one from a link, pasted text or a PDF, or by hand.
         </EmptyState>
       ) : shown.length ? (
         <ul className="grid grid-cols-2 gap-3 pb-6 md:grid-cols-3" data-motion-group>

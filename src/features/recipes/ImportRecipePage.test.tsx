@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { onlineManager, QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { MemoryRouter, Route, Routes } from 'react-router';
 import { beforeEach, describe, expect, test, vi } from 'vitest';
@@ -121,18 +121,27 @@ beforeEach(() => {
   vi.spyOn(console, 'error').mockImplementation(() => {});
 });
 
-function renderPage(client = new QueryClient()) {
+/** #120: each import page has its own route, as in App.tsx. */
+function renderPage(client = new QueryClient(), path = '/recipes/import') {
   render(
     <QueryClientProvider client={client}>
-      <MemoryRouter initialEntries={['/recipes/import']}>
+      <MemoryRouter initialEntries={[path]}>
         <Routes>
-          <Route path="/recipes/import" element={<ImportRecipePage />} />
+          <Route path="/recipes/import" element={<ImportRecipePage key="link" mode="link" />} />
+          <Route
+            path="/recipes/import/paste"
+            element={<ImportRecipePage key="paste" mode="paste" />}
+          />
+          <Route path="/recipes/import/pdf" element={<ImportRecipePage key="pdf" mode="pdf" />} />
+          <Route path="/recipes/new" element={<h1>By hand</h1>} />
           <Route path="/recipes/:id" element={<h1>Detail</h1>} />
         </Routes>
       </MemoryRouter>
     </QueryClientProvider>,
   );
 }
+const renderPaste = () => renderPage(new QueryClient(), '/recipes/import/paste');
+const renderPdf = () => renderPage(new QueryClient(), '/recipes/import/pdf');
 
 async function fetchLink(link = 'https://example.com/lentil-soup?utm_source=pin') {
   fireEvent.change(screen.getByLabelText('Recipe link'), { target: { value: link } });
@@ -376,8 +385,7 @@ describe('pasting the recipe text (#99)', () => {
   });
 
   test('from the import screen with no link: saves with no source', async () => {
-    renderPage();
-    fireEvent.click(screen.getByRole('button', { name: 'Paste recipe text' }));
+    renderPaste();
     await pasteText();
     expect(api.importText).toHaveBeenCalledWith(expect.any(String), null);
     fireEvent.click(await screen.findByRole('button', { name: 'Save recipe' }));
@@ -396,8 +404,7 @@ describe('pasting the recipe text (#99)', () => {
       recipes: [pastedRecipe],
     });
     api.findExistingRecipe.mockResolvedValue({ id: 'r9', title: 'Old Lentil Soup' });
-    renderPage();
-    fireEvent.click(screen.getByRole('button', { name: 'Paste recipe text' }));
+    renderPaste();
     fireEvent.change(screen.getByLabelText('Source link (optional)'), {
       target: { value: 'https://example.com/lentil-soup' },
     });
@@ -419,8 +426,7 @@ describe('pasting the recipe text (#99)', () => {
       url: null,
       recipes: [{ ...pastedRecipe, confidence: 'none', source: 'none', ingredients: [] }],
     });
-    renderPage();
-    fireEvent.click(screen.getByRole('button', { name: 'Paste recipe text' }));
+    renderPaste();
     await pasteText('Just a story.');
     const message = await screen.findByText(/No recipe was found in that text\./);
     const box = message.closest('[role="status"]') as HTMLElement;
@@ -434,8 +440,7 @@ describe('pasting the recipe text (#99)', () => {
       recipes: [{ ...pastedRecipe, confidence: 'none', source: 'none', ingredients: [] }],
     });
     api.findExistingRecipe.mockResolvedValue({ id: 'r9', title: 'Old Lentil Soup' });
-    renderPage();
-    fireEvent.click(screen.getByRole('button', { name: 'Paste recipe text' }));
+    renderPaste();
     fireEvent.change(screen.getByLabelText('Source link (optional)'), {
       target: { value: 'https://example.com/lentil-soup' },
     });
@@ -444,20 +449,15 @@ describe('pasting the recipe text (#99)', () => {
     expect(screen.queryByRole('button', { name: 'Re-import' })).toBeNull();
   });
 
-  test('switching to paste waits while a link is being read', async () => {
-    api.importRecipe.mockReturnValue(new Promise(() => {}));
-    renderPage();
-    await fetchLink();
-    await waitFor(() =>
-      expect(
-        screen.getByRole('button', { name: 'Paste recipe text' }).hasAttribute('disabled'),
-      ).toBe(true),
-    );
+  test('the paste page opens on its own, with the text box ready to paste into (#120)', () => {
+    renderPaste();
+    expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('From pasted text');
+    expect(document.activeElement).toBe(screen.getByLabelText('Recipe text'));
+    expect((screen.getByLabelText('Source link (optional)') as HTMLInputElement).value).toBe('');
   });
 
   test('a source link that is not a web link blocks Get recipe and says why', async () => {
-    renderPage();
-    fireEvent.click(screen.getByRole('button', { name: 'Paste recipe text' }));
+    renderPaste();
     fireEvent.change(screen.getByLabelText('Recipe text'), { target: { value: 'Soup' } });
     fireEvent.change(screen.getByLabelText('Source link (optional)'), {
       target: { value: 'not a link' },
@@ -467,8 +467,7 @@ describe('pasting the recipe text (#99)', () => {
   });
 
   test('pasting again re-reads the form with the new text', async () => {
-    renderPage();
-    fireEvent.click(screen.getByRole('button', { name: 'Paste recipe text' }));
+    renderPaste();
     await pasteText();
     await screen.findByLabelText('Title');
     api.importText.mockResolvedValue({
@@ -482,9 +481,8 @@ describe('pasting the recipe text (#99)', () => {
   });
 
   test('back to a link from the paste form', async () => {
-    renderPage();
-    fireEvent.click(screen.getByRole('button', { name: 'Paste recipe text' }));
-    fireEvent.click(screen.getByRole('button', { name: 'Import from a link instead' }));
+    renderPaste();
+    fireEvent.click(screen.getByRole('link', { name: 'Import from a link instead' }));
     expect(screen.getByLabelText('Recipe link')).toBeTruthy();
     expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('From a link');
   });
@@ -504,21 +502,34 @@ describe('uploading a PDF (#102)', () => {
     fireEvent.click(button);
   }
 
-  test('Upload a PDF is offered, and the reader loads only when it is tapped', async () => {
+  test('the PDF page has its own route and loads the reader; the link and paste pages never do (#120)', async () => {
     renderPage();
-    const upload = screen.getByRole('button', { name: 'Upload a PDF' });
-    expect(upload.className).toContain('h-[52px]');
+    expect(screen.queryByRole('button', { name: 'Upload a PDF' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Paste recipe text' })).toBeNull();
+    cleanup();
+    renderPaste();
+    cleanup();
     expect(pdfReader.loads).toBe(0);
 
-    fireEvent.click(upload);
+    renderPdf();
     expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('From a PDF');
+    const choose = screen.getByRole('button', { name: 'Choose a PDF' });
+    expect(choose.className).toContain('h-[52px]');
     await waitFor(() => expect(pdfReader.loads).toBeGreaterThan(0));
     expect(screen.getByRole('button', { name: 'Get recipe' }).hasAttribute('disabled')).toBe(true);
   });
 
+  test('the PDF page opens no picker by itself: a tap on Choose a PDF does', () => {
+    const click = vi.spyOn(HTMLInputElement.prototype, 'click');
+    renderPdf();
+    expect(click).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole('button', { name: 'Choose a PDF' }));
+    expect(click).toHaveBeenCalledTimes(1);
+    click.mockRestore();
+  });
+
   test('a PDF with text: the preview reads it, titled from the PDF, with no image, and only the text is sent', async () => {
-    renderPage();
-    fireEvent.click(screen.getByRole('button', { name: 'Upload a PDF' }));
+    renderPdf();
     await choosePdf();
     expect(await screen.findByText('grandma_soup.pdf')).toBeTruthy();
     await getRecipe();
@@ -551,8 +562,7 @@ describe('uploading a PDF (#102)', () => {
 
   test('with no title in the PDF, the first line of its text; with neither, the file name', async () => {
     pdfReader.readPdf.mockResolvedValue({ text: pdfText, title: null });
-    renderPage();
-    fireEvent.click(screen.getByRole('button', { name: 'Upload a PDF' }));
+    renderPdf();
     await choosePdf();
     await getRecipe();
     expect(((await screen.findByLabelText('Title')) as HTMLInputElement).value).toBe('Lentil Soup');
@@ -571,8 +581,7 @@ describe('uploading a PDF (#102)', () => {
       recipes: [pastedRecipe],
     });
     api.findExistingRecipe.mockResolvedValue({ id: 'r9', title: 'Old Lentil Soup' });
-    renderPage();
-    fireEvent.click(screen.getByRole('button', { name: 'Upload a PDF' }));
+    renderPdf();
     await choosePdf();
     fireEvent.change(screen.getByLabelText('Source link (optional)'), {
       target: { value: 'https://example.com/lentil-soup' },
@@ -585,8 +594,7 @@ describe('uploading a PDF (#102)', () => {
 
   test('a PDF with no readable text says so, offers Add by hand, and sends nothing', async () => {
     pdfReader.readPdf.mockRejectedValue(new PdfError('no_text'));
-    renderPage();
-    fireEvent.click(screen.getByRole('button', { name: 'Upload a PDF' }));
+    renderPdf();
     await choosePdf();
     const message = await screen.findByText('This PDF has no readable text. Try Add by hand.');
     const box = message.closest('[role="status"]') as HTMLElement;
@@ -603,8 +611,7 @@ describe('uploading a PDF (#102)', () => {
     'a PDF turned away as %s gives one line, and another PDF can be chosen',
     async (code, line) => {
       pdfReader.readPdf.mockRejectedValueOnce(new PdfError(code));
-      renderPage();
-      fireEvent.click(screen.getByRole('button', { name: 'Upload a PDF' }));
+      renderPdf();
       await choosePdf();
       expect(await screen.findByText(line)).toBeTruthy();
 
@@ -619,8 +626,7 @@ describe('uploading a PDF (#102)', () => {
     // The app reports every failed mutation (queryClient.ts) unless it says otherwise.
     const reports = (what: string) =>
       vi.mocked(console.error).mock.calls.filter((call) => String(call[0]).includes(what));
-    renderPage(createQueryClient());
-    fireEvent.click(screen.getByRole('button', { name: 'Upload a PDF' }));
+    renderPage(createQueryClient(), '/recipes/import/pdf');
 
     // The person's own file: said on screen, not reported.
     pdfReader.readPdf.mockRejectedValueOnce(new PdfError('no_text'));
@@ -652,8 +658,7 @@ describe('uploading a PDF (#102)', () => {
   test('a PDF is read with the phone offline: nothing waits for the network', async () => {
     onlineManager.setOnline(false);
     try {
-      renderPage();
-      fireEvent.click(screen.getByRole('button', { name: 'Upload a PDF' }));
+      renderPdf();
       await choosePdf();
       const button = screen.getByRole('button', { name: 'Get recipe' });
       await waitFor(() => expect(button.hasAttribute('disabled')).toBe(false));
@@ -669,8 +674,7 @@ describe('uploading a PDF (#102)', () => {
     const location = vi
       .spyOn(window, 'location', 'get')
       .mockReturnValue({ ...window.location, reload });
-    renderPage();
-    fireEvent.click(screen.getByRole('button', { name: 'Upload a PDF' }));
+    renderPdf();
     await choosePdf();
     const message = await screen.findByText(
       'The PDF reader did not load. Reload the app and try again.',
@@ -689,8 +693,7 @@ describe('uploading a PDF (#102)', () => {
         { ...pastedRecipe, title: 'Bean Soup' },
       ],
     });
-    renderPage();
-    fireEvent.click(screen.getByRole('button', { name: 'Upload a PDF' }));
+    renderPdf();
     await choosePdf();
     await getRecipe();
     expect(await screen.findByRole('button', { name: 'Lentil Soup' })).toBeTruthy();
@@ -704,8 +707,7 @@ describe('uploading a PDF (#102)', () => {
       signals.push(signal);
       return new Promise(() => {});
     });
-    renderPage();
-    fireEvent.click(screen.getByRole('button', { name: 'Upload a PDF' }));
+    renderPdf();
     await choosePdf();
     await waitFor(() => expect(signals).toHaveLength(1));
     await choosePdf(pdf('another.pdf'));
@@ -713,7 +715,7 @@ describe('uploading a PDF (#102)', () => {
     expect(signals[0]!.aborted).toBe(true);
     expect(signals[1]!.aborted).toBe(false);
 
-    fireEvent.click(screen.getByRole('button', { name: 'Import from a link instead' }));
+    fireEvent.click(screen.getByRole('link', { name: 'Import from a link instead' }));
     expect(signals[1]!.aborted).toBe(true);
   });
 
@@ -723,8 +725,7 @@ describe('uploading a PDF (#102)', () => {
     pdfReader.readPdf.mockRejectedValueOnce(
       new PdfError('damaged', { errorCode: 'E1413', cause: new Error('bad font') }),
     );
-    renderPage();
-    fireEvent.click(screen.getByRole('button', { name: 'Upload a PDF' }));
+    renderPdf();
     await choosePdf();
     const message = await screen.findByText('That PDF could not be read. It may be damaged.');
     const box = message.closest('[role="status"]') as HTMLElement;
@@ -745,8 +746,7 @@ describe('uploading a PDF (#102)', () => {
       configurable: true,
     });
     pdfReader.readPdf.mockRejectedValueOnce(new PdfError('no_text'));
-    renderPage();
-    fireEvent.click(screen.getByRole('button', { name: 'Upload a PDF' }));
+    renderPdf();
     await choosePdf();
     const code = await screen.findByRole('button', { name: /Error code E1405/ });
     fireEvent.click(code);
@@ -761,8 +761,7 @@ describe('uploading a PDF (#102)', () => {
   });
 
   test('a file that is not a PDF, or over 20 MB, is turned away before the reader runs', async () => {
-    renderPage();
-    fireEvent.click(screen.getByRole('button', { name: 'Upload a PDF' }));
+    renderPdf();
     await choosePdf(pdf('card.jpg', 'image/jpeg'));
     expect(await screen.findByText('That file is not a PDF.')).toBeTruthy();
 
@@ -778,8 +777,7 @@ describe('uploading a PDF (#102)', () => {
       url: null,
       recipes: [{ ...pastedRecipe, confidence: 'none', source: 'none', ingredients: [] }],
     });
-    renderPage();
-    fireEvent.click(screen.getByRole('button', { name: 'Upload a PDF' }));
+    renderPdf();
     await choosePdf();
     await getRecipe();
     const message = await screen.findByText(/No recipe was found in that text\./);
@@ -789,13 +787,13 @@ describe('uploading a PDF (#102)', () => {
   });
 
   test('back to a link from the PDF form drops the chosen PDF', async () => {
-    renderPage();
-    fireEvent.click(screen.getByRole('button', { name: 'Upload a PDF' }));
+    renderPdf();
     await choosePdf();
     await screen.findByText('grandma_soup.pdf');
-    fireEvent.click(screen.getByRole('button', { name: 'Import from a link instead' }));
+    fireEvent.click(screen.getByRole('link', { name: 'Import from a link instead' }));
     expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('From a link');
-    fireEvent.click(screen.getByRole('button', { name: 'Upload a PDF' }));
+    cleanup();
+    renderPdf();
     expect(screen.queryByText('grandma_soup.pdf')).toBeNull();
     expect(screen.getByRole('button', { name: 'Choose a PDF' })).toBeTruthy();
   });
