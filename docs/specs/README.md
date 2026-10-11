@@ -71,6 +71,8 @@ Two things collide when specs are picked up in parallel rather than in order:
 | [#74 — Step ingredients](74-step-ingredients.md) | [#74](https://github.com/Milkstraw/Grocery-List/issues/74) | Built |
 | [#84 — Recipes to check](84-recipes-to-check.md) | [#84](https://github.com/Milkstraw/Grocery-List/issues/84) | Built |
 | [#99 — Paste the recipe text](99-paste-import.md) | [#99](https://github.com/Milkstraw/Grocery-List/issues/99) | Done |
+| [#102 — Import a PDF](102-pdf-import.md) | [#102](https://github.com/Milkstraw/Grocery-List/issues/102) | Done |
+| [#115 — Error codes](115-error-codes.md) | [#115](https://github.com/Milkstraw/Grocery-List/issues/115) | In progress |
 
 ## Phase 5–8 specs (historical)
 
