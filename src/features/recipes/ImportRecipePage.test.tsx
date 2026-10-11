@@ -125,8 +125,9 @@ beforeEach(() => {
 function renderPage(client = new QueryClient(), path = '/recipes/import') {
   render(
     <QueryClientProvider client={client}>
-      <MemoryRouter initialEntries={[path]}>
+      <MemoryRouter initialEntries={['/recipes', path]} initialIndex={1}>
         <Routes>
+          <Route path="/recipes" element={<h1>Recipes</h1>} />
           <Route path="/recipes/import" element={<ImportRecipePage key="link" mode="link" />} />
           <Route
             path="/recipes/import/paste"
@@ -480,9 +481,38 @@ describe('pasting the recipe text (#99)', () => {
     );
   });
 
+  test('Back from the paste page reached from a refusal goes to Recipes, not the link page (#120)', async () => {
+    api.importRecipe.mockRejectedValue(new FunctionError(502, 'http_error', 403));
+    renderPage();
+    await fetchLink('https://example.com/lentil-soup');
+    fireEvent.click(await screen.findByRole('button', { name: 'Paste the recipe instead' }));
+    expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('From pasted text');
+    fireEvent.click(screen.getByRole('button', { name: 'Back' }));
+    expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Recipes');
+  });
+
+  test('moving between import pages adds no history: Back goes to Recipes (#120)', () => {
+    renderPaste();
+    fireEvent.click(screen.getByRole('button', { name: 'Import from a link instead' }));
+    expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('From a link');
+    fireEvent.click(screen.getByRole('button', { name: 'Back' }));
+    expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Recipes');
+  });
+
+  test('Import from a link instead waits while the text is being read', async () => {
+    api.importText.mockReturnValue(new Promise(() => {}));
+    renderPaste();
+    await pasteText();
+    await waitFor(() =>
+      expect(
+        screen.getByRole('button', { name: 'Import from a link instead' }).hasAttribute('disabled'),
+      ).toBe(true),
+    );
+  });
+
   test('back to a link from the paste form', async () => {
     renderPaste();
-    fireEvent.click(screen.getByRole('link', { name: 'Import from a link instead' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Import from a link instead' }));
     expect(screen.getByLabelText('Recipe link')).toBeTruthy();
     expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('From a link');
   });
@@ -506,8 +536,10 @@ describe('uploading a PDF (#102)', () => {
     renderPage();
     expect(screen.queryByRole('button', { name: 'Upload a PDF' })).toBeNull();
     expect(screen.queryByRole('button', { name: 'Paste recipe text' })).toBeNull();
+    expect(screen.queryByTestId('pdf-input')).toBeNull();
     cleanup();
     renderPaste();
+    expect(screen.queryByTestId('pdf-input')).toBeNull();
     cleanup();
     expect(pdfReader.loads).toBe(0);
 
@@ -715,7 +747,7 @@ describe('uploading a PDF (#102)', () => {
     expect(signals[0]!.aborted).toBe(true);
     expect(signals[1]!.aborted).toBe(false);
 
-    fireEvent.click(screen.getByRole('link', { name: 'Import from a link instead' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Import from a link instead' }));
     expect(signals[1]!.aborted).toBe(true);
   });
 
@@ -790,7 +822,7 @@ describe('uploading a PDF (#102)', () => {
     renderPdf();
     await choosePdf();
     await screen.findByText('grandma_soup.pdf');
-    fireEvent.click(screen.getByRole('link', { name: 'Import from a link instead' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Import from a link instead' }));
     expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('From a link');
     cleanup();
     renderPdf();

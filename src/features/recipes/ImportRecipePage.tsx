@@ -148,7 +148,7 @@ function Notice({ children }: { children: React.ReactNode }) {
 const noticeButton = 'bg-sand hover:bg-sand/70';
 
 /** The three import pages (#120): each has its own route. */
-export type ImportMode = 'link' | 'paste' | 'pdf';
+type ImportMode = 'link' | 'paste' | 'pdf';
 
 type ImportRequest =
   | { kind: 'link'; url: string }
@@ -253,19 +253,26 @@ export function ImportRecipePage({ mode }: { mode: ImportMode }) {
       const found = household.data
         ? await findExistingRecipe(household.data.household_id, [...new Set(keys)])
         : null;
-      return { imported, found, kind: request.kind };
+      return { imported, found };
     },
-    onSuccess: ({ imported, found, kind }) => {
+    onSuccess: ({ imported, found }) => {
       setResult(imported);
       setAttempt((n) => n + 1);
       setExisting(found);
       setReimport(false);
       setIndex(0);
       // A paste or a PDF contacts no outside site, so no image preview either.
-      setImage(kind === 'link' ? (imported.recipes[0]?.image ?? null) : null);
+      setImage(pasted ? null : (imported.recipes[0]?.image ?? null));
     },
     onError: (error) => reportError(error, { action: 'import recipe' }),
   });
+
+  /**
+   * The import pages stand in for one another in history (#120): Back from
+   * any of them, or from the recipe saved there, goes to where the person
+   * came from, not to another import page.
+   */
+  const toLinkPage = () => navigate('/recipes/import', { replace: true });
 
   const choosePdf = (file: File | undefined) => {
     if (!file) return;
@@ -394,20 +401,21 @@ export function ImportRecipePage({ mode }: { mode: ImportMode }) {
       </div>
 
       {/* Outside the form, so "Choose a PDF" opens the picker straight from its tap. */}
-      <input
-        ref={fileInput}
-        type="file"
-        accept="application/pdf,.pdf"
-        hidden
-        aria-label="PDF file"
-        data-testid="pdf-input"
-        onChange={(e) => {
-          choosePdf(e.target.files?.[0]);
-          // The same file chosen again is read again.
-          e.target.value = '';
-        }}
-      />
-
+      {mode === 'pdf' && (
+        <input
+          ref={fileInput}
+          type="file"
+          accept="application/pdf,.pdf"
+          hidden
+          aria-label="PDF file"
+          data-testid="pdf-input"
+          onChange={(e) => {
+            choosePdf(e.target.files?.[0]);
+            // The same file chosen again is read again.
+            e.target.value = '';
+          }}
+        />
+      )}
       <div className="flex flex-col gap-6">
         {mode === 'pdf' ? (
           <form
@@ -446,8 +454,13 @@ export function ImportRecipePage({ mode }: { mode: ImportMode }) {
               <FileText />
               {fetchRecipe.isPending ? 'Reading the recipe…' : 'Get recipe'}
             </Button>
-            <Button variant="link" asChild>
-              <Link to="/recipes/import">Import from a link instead</Link>
+            <Button
+              type="button"
+              variant="link"
+              disabled={fetchRecipe.isPending}
+              onClick={toLinkPage}
+            >
+              Import from a link instead
             </Button>
             <Button variant="link" asChild>
               <Link to="/recipes/new">Add by hand instead</Link>
@@ -484,8 +497,13 @@ export function ImportRecipePage({ mode }: { mode: ImportMode }) {
               <ClipboardPaste />
               {fetchRecipe.isPending ? 'Reading the text…' : 'Get recipe'}
             </Button>
-            <Button variant="link" asChild>
-              <Link to="/recipes/import">Import from a link instead</Link>
+            <Button
+              type="button"
+              variant="link"
+              disabled={fetchRecipe.isPending}
+              onClick={toLinkPage}
+            >
+              Import from a link instead
             </Button>
             <Button variant="link" asChild>
               <Link to="/recipes/new">Add by hand instead</Link>
@@ -557,7 +575,12 @@ export function ImportRecipePage({ mode }: { mode: ImportMode }) {
                 <Button
                   variant="surface"
                   className={noticeButton}
-                  onClick={() => navigate('/recipes/import/paste', { state: { link: url.trim() } })}
+                  onClick={() =>
+                    navigate('/recipes/import/paste', {
+                      replace: true,
+                      state: { link: url.trim() },
+                    })
+                  }
                 >
                   Paste the recipe instead
                 </Button>

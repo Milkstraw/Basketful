@@ -7,7 +7,7 @@
 | **Migration**  | none                                   |
 | **Depends on** | #102 (PDF import, merged in #114)      |
 | **Blocks**     | nothing                                |
-| **Status**     | In progress                            |
+| **Status**     | Done                                   |
 
 ## Context
 
@@ -81,7 +81,8 @@
 
 - `ImportRecipePage` takes `mode` as a prop, and each route renders `<ImportRecipePage key={mode} mode={mode} />`. The `mode` and `from` state and `switchMode` go away: a page's results always come from its own mode.
 - **Refused link → paste:** `navigate('/recipes/import/paste', { state: { link } })`. The paste page seeds its source link from `location.state`.
-- **PDF reader loading:** the PDF page starts loading the reader chunk when it opens, so the first **Choose a PDF** is quick. The link and paste pages never load it. This is still never on the app's first load (#102's criterion).
+- **PDF reader loading:** the PDF page starts loading the reader chunk when it opens, so the first **Choose a PDF** is quick. The link and paste pages never load it. The app's first load never carries it either, except when that first load is the PDF page itself (#102's criterion holds everywhere else).
+- **History:** the import pages stand in for one another. "Import from a link instead" and "Paste the recipe instead" replace the current entry, so Back from any import page, or from a recipe saved there, goes to where the person came from (Recipes). "Import from a link instead" stays disabled while a recipe is being read, as before.
 - **Release:** a minor (new) entry, since a user notices the new menu items.
 
 ## Open questions

@@ -1,4 +1,4 @@
-// #102: the PDF reader, loaded only when the person taps "Upload a PDF"
+// #102: the PDF reader, loaded only on the PDF page (#120)
 // (pdfLoader.ts). The legacy build carries the polyfills the modern one
 // leaves to the newest browsers. The worker, the character maps and the
 // standard fonts (vite.config.ts serves those at /pdfjs/) all come from our
