@@ -10,11 +10,20 @@ import type { Release } from '@/lib/releases';
 
 export const RELEASE_NOTES: Release[] = [
   {
-    version: '1.3.0',
-    date: '2026-10-10',
+    version: '1.4.0',
+    date: '2026-10-11',
     new: [
       'You can now give yourself a name, under Your name at the top of Settings; the app asks for it once if you have not picked one.',
       'The Home Screen app can notify you when someone adds items to a store’s list; turn it on from the card in your library or in Settings.',
+    ],
+    fixed: [],
+  },
+  {
+    version: '1.3.0',
+    date: '2026-10-06',
+    new: [
+      'A recipe saved as a PDF can now be imported, and the PDF never leaves your phone.',
+      'When a PDF cannot be read, the message shows an error code: tap it to copy it and send it over.',
     ],
     fixed: [],
   },
