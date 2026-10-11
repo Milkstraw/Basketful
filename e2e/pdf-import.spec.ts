@@ -33,6 +33,11 @@ test('upload a PDF: read on the phone, preview it, and save it', async ({ page }
   // #120: Upload a PDF is its own page, from the Add recipe menu.
   await page.getByRole('button', { name: 'Add recipe' }).click();
   const upload = page.getByRole('menuitem', { name: 'Upload a PDF' });
+  // The menu opens with a short zoom from 95%: measure the row once it has
+  // landed, not mid-zoom (47.998 px is 48 px still scaled down).
+  await page
+    .getByRole('menu')
+    .evaluate((menu) => Promise.all(menu.getAnimations({ subtree: true }).map((a) => a.finished)));
   expect((await upload.boundingBox())!.height).toBeGreaterThanOrEqual(48);
   await upload.click();
   await expect(page).toHaveURL(/\/recipes\/import\/pdf$/);
