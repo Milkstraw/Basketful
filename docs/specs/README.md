@@ -74,7 +74,7 @@ Two things collide when specs are picked up in parallel rather than in order:
 | [#102 — Import a PDF](102-pdf-import.md) | [#102](https://github.com/Milkstraw/Grocery-List/issues/102) | Done |
 | [#115 — Error codes](115-error-codes.md) | [#115](https://github.com/Milkstraw/Grocery-List/issues/115) | In progress |
 | [#120 — Import pages](120-import-pages.md) | [#120](https://github.com/Milkstraw/Grocery-List/issues/120) | Done |
-| [#73 — Quick-add picks a category](73-quick-add-categorize.md) | [#73](https://github.com/Milkstraw/Grocery-List/issues/73) | In progress |
+| [#73 — Quick-add picks a category](73-quick-add-categorize.md) | [#73](https://github.com/Milkstraw/Grocery-List/issues/73) | Done |
 
 ## Phase 5–8 specs (historical)
 

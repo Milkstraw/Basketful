@@ -7,7 +7,7 @@
 | **Migration**  | `0038` (claimed in `supabase/migrations/CLAIMS.md`)                       |
 | **Depends on** | nothing                                                                   |
 | **Blocks**     | nothing                                                                   |
-| **Status**     | In progress                                                               |
+| **Status**     | Done                                                                      |
 
 Replaces the owner note `LATER-quick-add-categorize.md`; the owner's answers
 are on the issue (2026-10-11).
@@ -72,25 +72,25 @@ are on the issue (2026-10-11).
 
 ## Acceptance Criteria
 
-- [ ] Given "milk" is in the catalog as Dairy & Eggs, when "Milk" is
+- [x] Given "milk" is in the catalog as Dairy & Eggs, when "Milk" is
       quick-added, then the row appears in Dairy & Eggs, not Other.
-- [ ] Given a catalog entry "egg", when "Eggs" is quick-added, then plural and
+- [x] Given a catalog entry "egg", when "Eggs" is quick-added, then plural and
       alias normalization find the entry.
-- [ ] Given an unknown name, when it is quick-added, then the row appears in
+- [x] Given an unknown name, when it is quick-added, then the row appears in
       Other straight away with a "Pick aisle" chip at least 48 px tall.
       Tapping it opens the aisles as 48 px chips; one tap moves the row to that
       aisle and saves the choice to the catalog. Ignoring the chip leaves the
       item in Other.
-- [ ] Given a picked aisle, when the same name is quick-added next time, then
+- [x] Given a picked aisle, when the same name is quick-added next time, then
       it lands in that aisle and no chip appears.
-- [ ] Given "oat milk" is typed, then the row reads "Oat milk". Only the first
+- [x] Given "oat milk" is typed, then the row reads "Oat milk". Only the first
       letter changes: "OAT MILK" stays "OAT MILK".
-- [ ] Given "Tomatoes" is typed, then the row reads "Tomatoes". Normalization
+- [x] Given "Tomatoes" is typed, then the row reads "Tomatoes". Normalization
       is used only for the catalog and duplicate lookups.
-- [ ] Given "Milk" is on this week's list in the same store tab, when "milk"
+- [x] Given "Milk" is on this week's list in the same store tab, when "milk"
       is quick-added, then no second row appears ("Eggs" merges into "Egg").
-- [ ] Given that row is ticked off, then the merge un-ticks it.
-- [ ] `quick_add_item` with the old four arguments behaves as before;
+- [x] Given that row is ticked off, then the merge un-ticks it.
+- [x] `quick_add_item` with the old four arguments behaves as before;
       `anon` cannot call either function; another household's item cannot be
       merged into (pgTAP).
 
