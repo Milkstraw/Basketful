@@ -34,6 +34,29 @@ Nutrition
 Calories: 210kcal
 `;
 
+test('#102: drops the cost a recipe card prints after each ingredient', () => {
+  const recipe = extractPlainText(
+    [
+      'Greek Chicken Soup',
+      'Ingredients',
+      '1 Tbsp olive oil $0.17',
+      '1 yellow onion diced, $1.02',
+      '1 lb. chicken breasts boneless & skinless, $2.57*',
+      '6 cups chicken broth $0.76**',
+      '1 can tomatoes (save $1 with store brand)',
+      'Instructions',
+      '1. Simmer.',
+    ].join('\n'),
+  );
+  expect(recipe.ingredients).toEqual([
+    '1 Tbsp olive oil',
+    '1 yellow onion diced',
+    '1 lb. chicken breasts boneless & skinless',
+    '6 cups chicken broth',
+    '1 can tomatoes (save $1 with store brand)',
+  ]);
+});
+
 describe('extractPlainText', () => {
   test('reads a copied recipe card: title, meta, ingredients with sections, numbered steps, notes', () => {
     const r = extractPlainText(WPRM_COPY);
@@ -192,5 +215,90 @@ describe('extractFromText', () => {
   test('plain text goes to the line reader', () => {
     const [r] = extractFromText(WPRM_COPY, null);
     expect(r).toMatchObject({ confidence: 'low', title: 'Creamy Tomato Soup' });
+  });
+});
+
+// #102: a meal-kit card (Mealime) as the PDF reader lays it out.
+describe('extractPlainText: a meal-kit card', () => {
+  const CARD = [
+    'Chicken Orzo Skillet',
+    '35 minutes | 4 servings',
+    'Find cookware',
+    "chef's knife",
+    'large pot',
+    'Grab ingredients',
+    '1 ½ lb chicken breasts, boneless skinless',
+    '10 oz orzo pasta',
+    'butter, unsalted',
+    'salt',
+    'Cook & enjoy',
+    '1. Fill a large pot with hot water; cover and bring to a boil.',
+    'Uncover, add salt and orzo. Cook until tender, 8-10 minutes.',
+    'Drain and set aside.',
+    '1 tsp salt',
+    '10 oz orzo pasta',
+    '2. Add butter and chicken; cook, stirring',
+    'frequently, until golden, about 5 minutes.',
+    '4 tsp butter, unsalted',
+    '1 ½ lb chicken breasts, boneless skinless',
+  ].join('\n');
+
+  test('"Grab ingredients" and "Cook & enjoy" open the lists; the cookware is left out', () => {
+    const r = extractPlainText(CARD);
+    expect(r.ingredients).toEqual([
+      '1 ½ lb chicken breasts, boneless skinless',
+      '10 oz orzo pasta',
+      'butter, unsalted',
+      'salt',
+    ]);
+    expect(r.title).toBe('Chicken Orzo Skillet');
+  });
+
+  test("numbered steps keep their wrapped lines and leave out each step's own ingredients", () => {
+    expect(extractPlainText(CARD).instructions).toEqual([
+      {
+        text: 'Fill a large pot with hot water; cover and bring to a boil. Uncover, add salt and orzo. Cook until tender, 8-10 minutes. Drain and set aside.',
+      },
+      { text: 'Add butter and chicken; cook, stirring frequently, until golden, about 5 minutes.' },
+    ]);
+  });
+
+  test('"4 servings" after its number is read', () => {
+    expect(extractPlainText(CARD).servings).toBe(4);
+  });
+
+  test('a line that starts with a number but is no ingredient stays in its step', () => {
+    const r = extractPlainText(
+      [
+        'Ingredients',
+        '1 cup rice',
+        'Instructions',
+        '1. Heat the oven to',
+        '200C and bake the rice',
+      ].join('\n'),
+    );
+    expect(r.instructions).toEqual([{ text: 'Heat the oven to 200C and bake the rice' }]);
+  });
+
+  test('after a bare "Step 2" line, the next line is that step', () => {
+    const r = extractPlainText(
+      [
+        'Ingredients',
+        '1 cup rice',
+        'Instructions',
+        'Step 1',
+        'Rinse the rice.',
+        'Step 2',
+        'Cook it.',
+      ].join('\n'),
+    );
+    expect(r.instructions).toEqual([{ text: 'Rinse the rice.' }, { text: 'Cook it.' }]);
+  });
+
+  test('steps without numbers are one a line, as before', () => {
+    const r = extractPlainText(
+      ['Ingredients', '1 cup rice', 'Instructions', 'Rinse the rice.', 'Cook it.'].join('\n'),
+    );
+    expect(r.instructions).toEqual([{ text: 'Rinse the rice.' }, { text: 'Cook it.' }]);
   });
 });
