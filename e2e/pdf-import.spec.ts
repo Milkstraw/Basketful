@@ -30,14 +30,24 @@ test('upload a PDF: read on the phone, preview it, and save it', async ({ page }
   await expect(signIn).toBeHidden();
   await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
 
-  await page.goto('/recipes/import');
-  const upload = page.getByRole('button', { name: 'Upload a PDF' });
+  // #120: Upload a PDF is its own page, from the Add recipe menu.
+  await page.getByRole('button', { name: 'Add recipe' }).click();
+  const upload = page.getByRole('menuitem', { name: 'Upload a PDF' });
+  // The menu opens with a short zoom from 95%: measure the row once it has
+  // landed, not mid-zoom (47.998 px is 48 px still scaled down).
+  await page
+    .getByRole('menu')
+    .evaluate((menu) => Promise.all(menu.getAnimations({ subtree: true }).map((a) => a.finished)));
   expect((await upload.boundingBox())!.height).toBeGreaterThanOrEqual(48);
-
-  // The tap opens the file picker straight away.
-  const [chooser] = await Promise.all([page.waitForEvent('filechooser'), upload.click()]);
-  await chooser.setFiles(RECIPE_PDF);
+  await upload.click();
+  await expect(page).toHaveURL(/\/recipes\/import\/pdf$/);
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('From a PDF');
+
+  // One tap on Choose a PDF opens the file picker.
+  const choose = page.getByRole('button', { name: 'Choose a PDF' });
+  expect((await choose.boundingBox())!.height).toBeGreaterThanOrEqual(48);
+  const [chooser] = await Promise.all([page.waitForEvent('filechooser'), choose.click()]);
+  await chooser.setFiles(RECIPE_PDF);
   await expect(page.getByText('recipe.pdf')).toBeVisible();
 
   await page.getByRole('button', { name: 'Get recipe' }).click();
@@ -93,10 +103,10 @@ test('upload a PDF whose page has over 100 text items', async ({ page }) => {
   await expect(signIn).toBeHidden();
   await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
 
-  await page.goto('/recipes/import');
+  await page.goto('/recipes/import/pdf');
   const [chooser] = await Promise.all([
     page.waitForEvent('filechooser'),
-    page.getByRole('button', { name: 'Upload a PDF' }).click(),
+    page.getByRole('button', { name: 'Choose a PDF' }).click(),
   ]);
   await chooser.setFiles(LONG_PDF);
 
@@ -138,10 +148,10 @@ test('upload a meal-kit card PDF: the ingredients and steps come through', async
   await expect(signIn).toBeHidden();
   await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
 
-  await page.goto('/recipes/import');
+  await page.goto('/recipes/import/pdf');
   const [chooser] = await Promise.all([
     page.waitForEvent('filechooser'),
-    page.getByRole('button', { name: 'Upload a PDF' }).click(),
+    page.getByRole('button', { name: 'Choose a PDF' }).click(),
   ]);
   await chooser.setFiles(CARD_PDF);
   const getRecipe = page.getByRole('button', { name: 'Get recipe' });

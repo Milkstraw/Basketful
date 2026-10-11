@@ -10,6 +10,14 @@ import type { Release } from '@/lib/releases';
 
 export const RELEASE_NOTES: Release[] = [
   {
+    version: '1.5.0',
+    date: '2026-10-11',
+    new: [
+      'Add recipe now offers Paste text and Upload a PDF as their own pages, next to From a link and By hand.',
+    ],
+    fixed: [],
+  },
+  {
     version: '1.4.2',
     date: '2026-10-11',
     new: [],

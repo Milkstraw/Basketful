@@ -53,7 +53,18 @@ export function App() {
                     <Route element={<AppShell />}>
                       <Route path="/recipes" element={<LibraryPage />} />
                       <Route path="/recipes/new" element={<NewRecipePage />} />
-                      <Route path="/recipes/import" element={<ImportRecipePage />} />
+                      <Route
+                        path="/recipes/import"
+                        element={<ImportRecipePage key="link" mode="link" />}
+                      />
+                      <Route
+                        path="/recipes/import/paste"
+                        element={<ImportRecipePage key="paste" mode="paste" />}
+                      />
+                      <Route
+                        path="/recipes/import/pdf"
+                        element={<ImportRecipePage key="pdf" mode="pdf" />}
+                      />
                       <Route path="/recipes/:id" element={<RecipeDetailPage />} />
                       <Route path="/recipes/:id/edit" element={<EditRecipePage />} />
                       <Route path="/plan" element={<PlanRedirect />} />

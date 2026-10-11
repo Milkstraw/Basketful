@@ -14,7 +14,7 @@ import {
   Link2,
 } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
-import { Link, useNavigate } from 'react-router';
+import { Link, useLocation, useNavigate } from 'react-router';
 import { toast } from 'sonner';
 import { TopBar } from '@/app/AppShell';
 import { ErrorCode } from '@/components/ErrorCode';
@@ -147,7 +147,8 @@ function Notice({ children }: { children: React.ReactNode }) {
  */
 const noticeButton = 'bg-sand hover:bg-sand/70';
 
-type Mode = 'link' | 'paste' | 'pdf';
+/** The three import pages (#120): each has its own route. */
+type ImportMode = 'link' | 'paste' | 'pdf';
 
 type ImportRequest =
   | { kind: 'link'; url: string }
@@ -156,7 +157,7 @@ type ImportRequest =
 
 /**
  * Read a chosen PDF on the device. Every way it can fail is a PdfError, but
- * an abort: another PDF was chosen, or the person left PDF mode.
+ * an abort: another PDF was chosen, or the person left the PDF page.
  */
 async function readPdfFile({
   file,
@@ -178,28 +179,26 @@ async function readPdfFile({
   return reader.readPdf(file, signal);
 }
 
-export function ImportRecipePage() {
+export function ImportRecipePage({ mode }: { mode: ImportMode }) {
   const navigate = useNavigate();
+  const location = useLocation();
   const queryClient = useQueryClient();
   const household = useHousehold();
   const create = useCreateRecipe();
 
-  const [mode, setMode] = useState<Mode>('link');
   const [url, setUrl] = useState('');
   const [text, setText] = useState('');
-  /** The source link typed with a paste or a PDF. */
-  const [sourceLink, setSourceLink] = useState('');
+  /** The source link typed with a paste or a PDF; a refused link arrives with its own. */
+  const [sourceLink, setSourceLink] = useState(
+    () => (location.state as { link?: string } | null)?.link ?? '',
+  );
   const [pdfFile, setPdfFile] = useState<File | null>(null);
   const fileInput = useRef<HTMLInputElement>(null);
-  /** Stops the PDF being read when another is chosen or PDF mode is left. */
+  /** Stops the PDF being read when another is chosen or the PDF page is left. */
   const pdfAbort = useRef<AbortController | null>(null);
   const [result, setResult] = useState<ImportResult | null>(null);
-  /**
-   * Where the result came from. Pasted text and a PDF fetch no image, and
-   * nothing found ends there.
-   */
-  const [from, setFrom] = useState<Mode>('link');
-  const pasted = from !== 'link';
+  /** Pasted text and a PDF fetch no image, and nothing found ends there. */
+  const pasted = mode !== 'link';
   /** Bumped on each result, so the form re-mounts with it even when the URL is the same. */
   const [attempt, setAttempt] = useState(0);
   const [existing, setExisting] = useState<ExistingRecipe | null>(null);
@@ -222,6 +221,11 @@ export function ImportRecipePage() {
     pdfAbort.current = null;
   };
   useEffect(() => stopReadingPdf, []);
+  // The PDF page starts loading the reader when it opens, so the first PDF
+  // chosen reads quickly; the other pages never load it.
+  useEffect(() => {
+    if (mode === 'pdf') void loadPdfReader().catch(() => {});
+  }, [mode]);
 
   const fetchRecipe = useMutation({
     mutationFn: async (request: ImportRequest) => {
@@ -249,40 +253,26 @@ export function ImportRecipePage() {
       const found = household.data
         ? await findExistingRecipe(household.data.household_id, [...new Set(keys)])
         : null;
-      return { imported, found, kind: request.kind };
+      return { imported, found };
     },
-    onSuccess: ({ imported, found, kind }) => {
+    onSuccess: ({ imported, found }) => {
       setResult(imported);
-      setFrom(kind);
       setAttempt((n) => n + 1);
       setExisting(found);
       setReimport(false);
       setIndex(0);
       // A paste or a PDF contacts no outside site, so no image preview either.
-      setImage(kind === 'link' ? (imported.recipes[0]?.image ?? null) : null);
+      setImage(pasted ? null : (imported.recipes[0]?.image ?? null));
     },
     onError: (error) => reportError(error, { action: 'import recipe' }),
   });
 
-  const switchMode = (next: Mode, link = '') => {
-    setMode(next);
-    if (next !== 'link') setSourceLink(link);
-    if (next !== 'pdf') {
-      stopReadingPdf();
-      setPdfFile(null);
-      readPdf.reset();
-    }
-    fetchRecipe.reset();
-    setResult(null);
-    setExisting(null);
-  };
-
-  /** Straight to the file picker, in the same tap, and start loading the reader. */
-  const uploadPdf = () => {
-    void loadPdfReader().catch(() => {});
-    switchMode('pdf');
-    fileInput.current?.click();
-  };
+  /**
+   * The import pages stand in for one another in history (#120): Back from
+   * any of them, or from the recipe saved there, goes to where the person
+   * came from, not to another import page.
+   */
+  const toLinkPage = () => navigate('/recipes/import', { replace: true });
 
   const choosePdf = (file: File | undefined) => {
     if (!file) return;
@@ -410,21 +400,22 @@ export function ImportRecipePage() {
         </h1>
       </div>
 
-      {/* Outside the forms, so "Upload a PDF" can open the picker in the same tap. */}
-      <input
-        ref={fileInput}
-        type="file"
-        accept="application/pdf,.pdf"
-        hidden
-        aria-label="PDF file"
-        data-testid="pdf-input"
-        onChange={(e) => {
-          choosePdf(e.target.files?.[0]);
-          // The same file chosen again is read again.
-          e.target.value = '';
-        }}
-      />
-
+      {/* Outside the form, so "Choose a PDF" opens the picker straight from its tap. */}
+      {mode === 'pdf' && (
+        <input
+          ref={fileInput}
+          type="file"
+          accept="application/pdf,.pdf"
+          hidden
+          aria-label="PDF file"
+          data-testid="pdf-input"
+          onChange={(e) => {
+            choosePdf(e.target.files?.[0]);
+            // The same file chosen again is read again.
+            e.target.value = '';
+          }}
+        />
+      )}
       <div className="flex flex-col gap-6">
         {mode === 'pdf' ? (
           <form
@@ -467,7 +458,7 @@ export function ImportRecipePage() {
               type="button"
               variant="link"
               disabled={fetchRecipe.isPending}
-              onClick={() => switchMode('link')}
+              onClick={toLinkPage}
             >
               Import from a link instead
             </Button>
@@ -494,6 +485,7 @@ export function ImportRecipePage() {
                   id={id}
                   rows={10}
                   required
+                  autoFocus
                   placeholder={'Lentil Soup\nIngredients\n1 cup lentils\nInstructions\nSimmer.'}
                   value={text}
                   onChange={(e) => setText(e.target.value)}
@@ -509,7 +501,7 @@ export function ImportRecipePage() {
               type="button"
               variant="link"
               disabled={fetchRecipe.isPending}
-              onClick={() => switchMode('link')}
+              onClick={toLinkPage}
             >
               Import from a link instead
             </Button>
@@ -543,22 +535,6 @@ export function ImportRecipePage() {
             <Button type="submit" disabled={!url.trim() || busy}>
               <Link2 />
               {fetchRecipe.isPending ? 'Reading the page…' : 'Get recipe'}
-            </Button>
-            <Button
-              type="button"
-              variant="link"
-              disabled={fetchRecipe.isPending}
-              onClick={() => switchMode('paste')}
-            >
-              Paste recipe text
-            </Button>
-            <Button
-              type="button"
-              variant="link"
-              disabled={fetchRecipe.isPending}
-              onClick={uploadPdf}
-            >
-              Upload a PDF
             </Button>
             <Button variant="link" asChild>
               <Link to="/recipes/new">Add by hand instead</Link>
@@ -599,7 +575,12 @@ export function ImportRecipePage() {
                 <Button
                   variant="surface"
                   className={noticeButton}
-                  onClick={() => switchMode('paste', url.trim())}
+                  onClick={() =>
+                    navigate('/recipes/import/paste', {
+                      replace: true,
+                      state: { link: url.trim() },
+                    })
+                  }
                 >
                   Paste the recipe instead
                 </Button>
@@ -646,9 +627,9 @@ export function ImportRecipePage() {
             {recipe.confidence === 'low' && (
               <Notice>
                 <p>
-                  {from === 'pdf'
+                  {mode === 'pdf'
                     ? 'The recipe was read from the PDF. Check every field.'
-                    : from === 'paste'
+                    : mode === 'paste'
                       ? 'The recipe was read from the pasted text. Check every field.'
                       : 'This page had no recipe data, so the recipe was guessed from its layout. Check every field.'}
                 </p>
@@ -657,7 +638,7 @@ export function ImportRecipePage() {
             {nothingPasted && (
               <Notice>
                 <p>
-                  {from === 'pdf'
+                  {mode === 'pdf'
                     ? 'No recipe was found in that text. Add it by hand instead.'
                     : 'No recipe was found in that text. Copy from the ingredients to the last step, or add it by hand.'}
                 </p>
