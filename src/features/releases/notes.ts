@@ -10,6 +10,15 @@ import type { Release } from '@/lib/releases';
 
 export const RELEASE_NOTES: Release[] = [
   {
+    version: '1.3.0',
+    date: '2026-10-06',
+    new: [
+      'A recipe saved as a PDF can now be imported, and the PDF never leaves your phone.',
+      'When a PDF cannot be read, the message shows an error code: tap it to copy it and send it over.',
+    ],
+    fixed: [],
+  },
+  {
     version: '1.2.0',
     date: '2026-10-05',
     new: [
