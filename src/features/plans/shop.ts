@@ -1,6 +1,6 @@
 // Shopping mode view logic (spec 4.8). Pure: the plan's items and a store's
 // aisle order in, what a store tab shows out.
-import { buildAliasIndex, normalizeListName, type AliasIndex } from '@/lib/ingredients/normalize';
+import { buildAliasIndex, typedNameKey, type AliasIndex } from '@/lib/ingredients/normalize';
 import { formatLiquid, formatQuantity, isMeasured, systemOf, type UnitSystem } from '@/lib/units';
 
 export interface ItemSource {
@@ -136,9 +136,9 @@ export function catalogLookup(rows: CatalogPlacement[]): CatalogLookup {
   };
 }
 
-/** The key the list files a name under: "Large Eggs" and "egg" are both `egg` (#83). */
+/** The key a typed name is looked up, merged and learned under (#73): "Eggs" is `egg`. */
 export function catalogKey(name: string, lookup: CatalogLookup): string {
-  return normalizeListName(name, lookup.index).name;
+  return typedNameKey(name, lookup.index);
 }
 
 /** Quick-added names (#73): the first letter up, the rest as typed. */

@@ -180,6 +180,7 @@ export function useCatalogLookup(householdId: string | undefined) {
   return useQuery({
     queryKey: ['ingredient_catalog', 'placement', householdId],
     enabled: !!householdId,
+    staleTime: 5 * 60_000,
     queryFn: async (): Promise<CatalogLookup> => {
       const { data, error } = await supabase
         .from('ingredient_catalog')

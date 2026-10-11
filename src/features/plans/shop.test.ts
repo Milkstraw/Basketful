@@ -244,6 +244,21 @@ describe('quick-add placement (#73)', () => {
     expect(quickAddPlacement('milk', items, 'costco', lookup).mergeItemId).toBe(costcoMilk.id);
   });
 
+  test('a typed product keeps its prep and size words: crushed tomatoes are not tomatoes', () => {
+    const tomatoes = item({ name: 'tomato', store_id: 'winco' });
+    const lookupWithTomato = catalogLookup([
+      { canonical_name: 'tomato', aliases: [], category: 'Produce' },
+    ]);
+    expect(quickAddPlacement('Crushed tomatoes', [tomatoes], 'winco', lookupWithTomato)).toEqual({
+      name: 'Crushed tomatoes',
+      category: 'Other',
+      mergeItemId: null,
+    });
+    expect(quickAddPlacement('tomatoes', [tomatoes], 'winco', lookupWithTomato).mergeItemId).toBe(
+      tomatoes.id,
+    );
+  });
+
   test('the aisle chip shows only for manual items in Other that the catalog does not know', () => {
     expect(needsAisle(item({ name: 'Tomatoes', is_manual: true }), lookup)).toBe(true);
     // The catalog knows it, even as Other: picked on purpose.

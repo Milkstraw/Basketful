@@ -34,6 +34,8 @@ are on the issue (2026-10-11).
     `p_catalog_name` (default null: the item's name, as today).
   - `supabase/tests/0038_quick_add_categorize.test.sql` — **new.** pgTAP.
   - `src/types/database.ts` — regenerated.
+  - `src/lib/ingredients/normalize.ts` — `typedNameKey`, the key for a typed
+    name. Tests in `normalize.test.ts`.
   - `src/features/plans/shop.ts` — pure helpers: `sentenceCase`,
     `quickAddPlacement`, `needsAisle`. Tests in `shop.test.ts`.
   - `src/features/plans/shopApi.ts` — `useCatalogPlacement` (the catalog
@@ -42,7 +44,9 @@ are on the issue (2026-10-11).
   - `src/features/plans/ShoppingPage.tsx` — `QuickAdd` works out the
     placement before calling the RPC; `ItemRow` shows a "Pick aisle" chip;
     a small aisle sheet; the long-press sheet passes the catalog key.
-  - `src/features/plans/ShoppingPage.test.tsx` — tests.
+  - `src/features/plans/ShoppingPage.test.tsx` — tests. The sheet chips go
+    from 44 to 48 px (the store tap-target rule).
+  - `e2e/quick-add-empty-week.spec.ts` — expects the sentence-cased names.
   - `PLAN.md` §4.8 — the quick-add line.
   - `src/features/releases/notes.ts`, `package.json` — release.
 
@@ -98,12 +102,16 @@ are on the issue (2026-10-11).
   does not swallow "milk" typed on the Winco tab. A merge also clears
   "skipped" (adding it again means you need it). A merge keeps the row's name,
   aisle and quantity; quick-add has no quantity to add.
-- **concurrency/race:** both phones adding the same new name at once can still
-  make two rows (the merge target is picked on the phone). The catalog upsert
+- **concurrency/race:** the merge target is picked on the phone from the list
+  it has, so two phones adding the same new name at once, or one phone adding
+  it twice before the list refreshes, can still make two rows. The catalog upsert
   from the chip is last-write-wins, as in the long-press sheet.
 - **permissions/visibility:** `p_merge_item_id` must be an item on this
-  household's plan for that week, else the RPC inserts instead of touching
-  another plan's row. Both functions stay `security invoker` under RLS.
+  household's plan for that week under the same store, else the RPC inserts
+  instead of touching another plan's or tab's row. Both functions stay `security invoker` under RLS.
+- **notifications (#71):** a merge adds no row, so it sends no "added to the
+  list" push. Re-adding something ticked off is not announced. A follow-up
+  issue if wanted: the notify columns are write-once from the client.
 - **recipe rows:** a quick-add merged into a recipe row leaves it a recipe
   row. If the recipe later leaves the plan, regeneration removes the row as
   it does today.
@@ -129,10 +137,13 @@ are on the issue (2026-10-11).
 - The chip is derived, not stored: a manual item in Other whose key the
   catalog does not know. It survives a reload and shows on both phones, and
   picking "Other" on purpose makes it go away (the catalog then knows it).
-- The catalog key the chip writes is `normalizeListName(name).name`, so
-  "Tomatoes" teaches the catalog "tomato", and an alias ("EVOO") updates its
-  canonical entry ("olive oil") instead of making a new one. The long-press
-  sheet passes the same key.
+- The key for a typed name is `typedNameKey`: lowercase, singular, aliases
+  mapped. It deliberately keeps prep, size and packaging words, unlike the
+  recipe-side `normalizeListName`: "Crushed tomatoes" is a product, so it must
+  not merge into tomatoes or re-file the "tomato" catalog entry. "Tomatoes"
+  teaches the catalog "tomato", and an alias ("EVOO") updates its canonical
+  entry ("olive oil") instead of making a new one. The long-press sheet passes
+  the same key for typed items, catalog loaded or not.
 
 ## Open questions
 

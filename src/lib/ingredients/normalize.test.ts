@@ -7,6 +7,7 @@ import {
   normalizeListName,
   normalizeName,
   singularize,
+  typedNameKey,
 } from './normalize';
 
 const catalog = buildAliasIndex([
@@ -232,5 +233,20 @@ describe('what is a size, and what is not', () => {
     expect(normalizeListName('extra large flake salt', empty).name).toBe('extra large flake salt');
     // But a size in front of anything else still goes, even with a variety further on.
     expect(normalizeListName('medium red beans', empty).name).toBe('red bean');
+  });
+});
+
+describe('typedNameKey (#73)', () => {
+  test('lowercase and singular, with aliases mapped', () => {
+    expect(typedNameKey('Eggs', catalog)).toBe('egg');
+    expect(typedNameKey('Scallions', catalog)).toBe('green onion');
+    expect(typedNameKey('  Paper   Towels ', empty)).toBe('paper towel');
+  });
+
+  test('keeps prep, size and packaging words: a typed name is a product', () => {
+    expect(typedNameKey('Crushed tomatoes', empty)).toBe('crushed tomato');
+    expect(typedNameKey('Fresh basil', empty)).toBe('fresh basil');
+    expect(typedNameKey('Large eggs', catalog)).toBe('egg');
+    expect(typedNameKey('Jumbo eggs', catalog)).toBe('jumbo egg');
   });
 });

@@ -3,7 +3,7 @@
 -- catalog under the key it is given. Spec: docs/specs/73-quick-add-categorize.md.
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(17);
+select plan(18);
 
 insert into auth.users (id, email) values
   ('00000000-0000-0000-0000-0000000000a1', 'a1@example.com'),
@@ -100,6 +100,16 @@ select is(
    where plan_id = '30000000-0000-0000-0000-00000000000a' and name = 'Theirs'),
   1,
   'another household''s row is not a merge target'
+);
+
+-- A merge id from another store tab is ignored: the merge is per tab.
+select public.quick_add_item('10000000-0000-0000-0000-000000000000', '2026-09-13',
+  null, 'Kumquat', 'Produce', '70000000-0000-0000-0000-0000000000a1');
+select is(
+  (select count(*)::int from public.plan_items
+   where plan_id = '30000000-0000-0000-0000-00000000000a' and name = 'Kumquat'),
+  2,
+  'a row on another store tab is not a merge target'
 );
 
 -- A merge id from another week of ours is ignored too.

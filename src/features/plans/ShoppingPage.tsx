@@ -134,12 +134,10 @@ function useLongPress(onLongPress: () => void, ms = 500) {
 function Chip({
   active,
   onClick,
-  className,
   children,
 }: {
   active?: boolean;
   onClick: () => void;
-  className?: string;
   children: React.ReactNode;
 }) {
   return (
@@ -148,9 +146,8 @@ function Chip({
       aria-pressed={active}
       onClick={onClick}
       className={cn(
-        'inline-flex min-h-11 shrink-0 items-center rounded-[22px] px-4 text-[14px] font-medium whitespace-nowrap',
+        'inline-flex min-h-12 shrink-0 items-center rounded-[22px] px-4 text-[14px] font-medium whitespace-nowrap',
         active ? 'bg-ink text-surface' : 'bg-bg-top text-ink',
-        className,
       )}
     >
       {children}
@@ -312,7 +309,7 @@ function ItemSheet({
             category: categoryValue,
             storeId: storeIdValue,
             // A recipe item's name is already its key; a typed one is not (#73).
-            catalogName: item.is_manual && lookup ? catalogKey(item.name, lookup) : undefined,
+            catalogName: item.is_manual ? catalogKey(item.name, lookup ?? NO_CATALOG) : undefined,
           }),
         );
       }
@@ -426,7 +423,9 @@ function AisleSheet({
 }) {
   const setPlacement = useSetItemPlacement(planId);
   if (!item) return null;
-  const pick = (category: string) =>
+  const pick = (category: string) => {
+    // One pick per open sheet: a second tap while the first is saving would race it.
+    if (setPlacement.isPending) return;
     setPlacement.mutate(
       {
         id: item.id,
@@ -442,6 +441,7 @@ function AisleSheet({
         },
       },
     );
+  };
   return (
     <Sheet open onOpenChange={(open) => !open && onClose()}>
       <SheetContent className="max-h-[90dvh] overflow-y-auto">
@@ -451,7 +451,7 @@ function AisleSheet({
         </SheetHeader>
         <div className="flex flex-wrap gap-1.5">
           {DEFAULT_AISLE_ORDER.map((c) => (
-            <Chip key={c} active={c === item.category} onClick={() => pick(c)} className="min-h-12">
+            <Chip key={c} active={c === item.category} onClick={() => pick(c)}>
               {c}
             </Chip>
           ))}

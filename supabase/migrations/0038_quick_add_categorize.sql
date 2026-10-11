@@ -11,10 +11,10 @@ drop function public.quick_add_item(uuid, date, uuid, text);
 
 -- 0037's function, plus:
 -- - p_category: the aisle the phone found in the catalog; blank means Other.
--- - p_merge_item_id: a row already on this week's list under the same name.
---   It is un-ticked and un-skipped instead of a second row being added. An id
---   that is not on this household's plan for the week is ignored, so it can
---   never touch another list.
+-- - p_merge_item_id: a row already on this store's list for the week under the
+--   same name. It is un-ticked and un-skipped instead of a second row being
+--   added. An id that is not on this household's plan for the week, under this
+--   store, is ignored, so it can never touch another list or tab.
 create function public.quick_add_item(
   p_household_id uuid,
   p_week_start date,
@@ -49,7 +49,8 @@ begin
   if p_merge_item_id is not null then
     update public.plan_items
     set is_checked = false, is_skipped = false
-    where id = p_merge_item_id and plan_id = v_plan_id;
+    where id = p_merge_item_id and plan_id = v_plan_id
+      and store_id is not distinct from p_store_id;
     if found then
       return v_plan_id;
     end if;
