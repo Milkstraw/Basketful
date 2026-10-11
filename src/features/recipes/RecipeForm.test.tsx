@@ -134,6 +134,63 @@ describe('saving a size or packaging name', () => {
   });
 });
 
+// #121: the amount box takes a fraction or a decimal as it is typed.
+describe('typing an amount into a row', () => {
+  const typeAmount = (...steps: string[]) => {
+    const onSubmit = renderForm();
+    fireEvent.change(ingredients(), { target: { value: 'black pepper' } });
+    fireEvent.blur(ingredients());
+    const box = screen.getByLabelText('Quantity for black pepper') as HTMLInputElement;
+    fireEvent.focus(box);
+    const seen = steps.map((value) => {
+      fireEvent.change(box, { target: { value } });
+      return box.value;
+    });
+    fireEvent.blur(box);
+    fireEvent.click(screen.getByRole('button', { name: 'Save recipe' }));
+    const [saved] = onSubmit.mock.calls[0]![0].ingredients as IngredientRow[];
+    return { seen, shown: box.value, saved: saved!.quantity };
+  };
+
+  test('"1/2" keeps each keystroke, shows ½ once left, and saves 0.5', () => {
+    expect(typeAmount('1', '1/', '1/2')).toEqual({
+      seen: ['1', '1/', '1/2'],
+      shown: '½',
+      saved: 0.5,
+    });
+  });
+
+  test('"1.5" keeps its point and saves 1.5', () => {
+    expect(typeAmount('1', '1.', '1.5')).toEqual({
+      seen: ['1', '1.', '1.5'],
+      shown: '1 ½',
+      saved: 1.5,
+    });
+  });
+
+  test('text that is no amount goes back to the last amount', () => {
+    expect(typeAmount('2', '2x')).toMatchObject({ shown: '2', saved: 2 });
+  });
+
+  test('an emptied box clears the amount', () => {
+    expect(typeAmount('2', '')).toMatchObject({ shown: '', saved: null });
+  });
+
+  test('a metric decimal shows as itself, and stays itself when the box is touched', () => {
+    const onSubmit = renderForm();
+    fireEvent.change(ingredients(), { target: { value: '1.2 kg flour' } });
+    fireEvent.blur(ingredients());
+    const box = screen.getByLabelText('Quantity for 1.2 kg flour') as HTMLInputElement;
+    expect(box.value).toBe('1.2');
+    fireEvent.focus(box);
+    fireEvent.change(box, { target: { value: '1.' } });
+    fireEvent.change(box, { target: { value: '1.2' } });
+    fireEvent.blur(box);
+    fireEvent.click(screen.getByRole('button', { name: 'Save recipe' }));
+    expect((onSubmit.mock.calls[0]![0].ingredients as IngredientRow[])[0]!.quantity).toBe(1.2);
+  });
+});
+
 test('with two problems the title is the one focused', () => {
   renderForm({ initial: { ingredientRows: [row('')] } });
   fireEvent.click(screen.getByRole('button', { name: 'Save recipe' }));
