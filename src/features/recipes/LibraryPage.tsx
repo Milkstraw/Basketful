@@ -12,6 +12,7 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
+import { NotificationsCard } from '@/features/notifications/NotificationsCard';
 import { LibraryBrowser, RecipeLinkCard, useLibraryView } from './LibraryBrowser';
 
 export function LibraryPage() {
@@ -58,6 +59,7 @@ export function LibraryPage() {
         }
       />
 
+      <NotificationsCard />
       <LibraryBrowser
         searchOpen={searchOpen}
         renderCard={(recipe, thumb) => <RecipeLinkCard recipe={recipe} thumb={thumb} />}

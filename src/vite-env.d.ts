@@ -9,6 +9,8 @@ interface ImportMetaEnv {
   readonly VITE_APP_VERSION: string;
   /** Sentry DSN. Unset means errors go to the console only (spec 8 phase 0). */
   readonly VITE_SENTRY_DSN?: string;
+  /** #71: Web Push VAPID public key. Unset hides the Notifications UI. */
+  readonly VITE_VAPID_PUBLIC_KEY?: string;
 }
 
 /** The newest migration number in supabase/migrations at build time. Set in vite.config.ts. */

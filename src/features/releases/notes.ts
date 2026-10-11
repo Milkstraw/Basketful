@@ -10,6 +10,15 @@ import type { Release } from '@/lib/releases';
 
 export const RELEASE_NOTES: Release[] = [
   {
+    version: '1.4.0',
+    date: '2026-10-11',
+    new: [
+      'You can now give yourself a name, under Your name at the top of Settings; the app asks for it once if you have not picked one.',
+      'The Home Screen app can notify you when someone adds items to a store’s list; turn it on from the card in your library or in Settings.',
+    ],
+    fixed: [],
+  },
+  {
     version: '1.3.0',
     date: '2026-10-06',
     new: [

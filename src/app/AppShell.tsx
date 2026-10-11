@@ -11,6 +11,7 @@ import { OfflineBanner } from '@/components/OfflineBanner';
 import { UpdateBanner } from '@/features/releases/UpdateBanner';
 import { WhatsNewGate } from '@/features/releases/WhatsNewGate';
 import { useHousehold } from '@/features/auth/AuthProvider';
+import { usePushSync } from '@/features/notifications/pushApi';
 import { activeWeekStart } from '@/features/plans/weeks';
 import { usePlanDefaults } from '@/features/recipes/detailApi';
 import { SchemaBanner } from './SchemaBanner';
@@ -102,6 +103,7 @@ export function TopBar({ back = false, actions }: { back?: boolean; actions?: Re
 }
 
 export function AppShell() {
+  usePushSync();
   return (
     <>
       <div className="md:pl-[104px]">
