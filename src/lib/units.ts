@@ -76,6 +76,48 @@ const FRACTIONS: [number, string][] = [
   [7 / 8, '⅞'],
 ];
 
+const VULGAR = '[⅛¼⅓⅜½⅝⅔¾⅞]';
+// One whole form each: "1 1/2", "12/4", "1½" or "½", "1.5" or "1,5" or "1,000".
+const AMOUNT_FORMS = new RegExp(
+  `^(?:(\\d+)\\s+(\\d+)\\s*/\\s*(\\d+)|(\\d+)\\s*/\\s*(\\d+)|(\\d+)?\\s*(${VULGAR})|(\\d+(?:[.,]\\d+)?))$`,
+);
+
+/**
+ * #121: an amount typed by hand: "1.5", "1,5", "1/2", "12/4", "1 1/2", "½",
+ * "1½", "1 ½". A comma before exactly three digits groups thousands ("1,000").
+ * null when the text is empty; undefined when it is not one amount ("abc",
+ * "1/0", a half-typed "1/", "1.5 1/2").
+ */
+export function parseAmount(text: string): number | null | undefined {
+  const t = text.trim();
+  if (!t) return null;
+  const m = AMOUNT_FORMS.exec(t);
+  if (!m) return undefined;
+  const fraction = (n: string, d: string) => (+d === 0 ? undefined : +n / +d);
+  if (m[1] !== undefined) {
+    const part = fraction(m[2]!, m[3]!);
+    return part === undefined ? undefined : +m[1] + part;
+  }
+  if (m[4] !== undefined) return fraction(m[4], m[5]!);
+  if (m[7] !== undefined) {
+    return (m[6] ? +m[6] : 0) + FRACTIONS.find(([, f]) => f === m[7])![0];
+  }
+  const n = m[8]!;
+  return Number(/,\d{3}$/.test(n) ? n.replace(',', '') : n.replace(',', '.'));
+}
+
+/**
+ * #121: an amount as a person would type it back: "½" or "1 ½" when it is an
+ * eighth or a third, else its decimal ("1.2" kg is never shown as "1 ¼").
+ */
+export function amountText(quantity: number): string {
+  const nice = formatNumber(quantity);
+  const back = parseAmount(nice);
+  return back != null && Math.abs(back - quantity) < 0.002
+    ? nice
+    : String(Number(quantity.toFixed(3)));
+}
+
 /**
  * Mixed-number text for a quantity: "1 ½", never "1.5". Snaps to the nearest
  * eighth or third so 3 x 0.3333 reads "1".

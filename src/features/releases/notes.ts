@@ -18,6 +18,22 @@ export const RELEASE_NOTES: Release[] = [
     fixed: [],
   },
   {
+    version: '1.4.2',
+    date: '2026-10-11',
+    new: [],
+    fixed: [
+      'The amount box under each ingredient now takes fractions and decimals like 1/2 or 1.5, and shows them as ½ or 1 ½.',
+    ],
+  },
+  {
+    version: '1.4.1',
+    date: '2026-10-11',
+    new: [],
+    fixed: [
+      'In recipes you import or type in, ingredients written like "carrots sliced into halfmoons" or "salt or to taste" now keep the prep as a note, so the name is just "carrots" or "salt" and adds up on the shopping list.',
+    ],
+  },
+  {
     version: '1.4.0',
     date: '2026-10-11',
     new: [
