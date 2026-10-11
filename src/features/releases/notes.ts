@@ -10,12 +10,21 @@ import type { Release } from '@/lib/releases';
 
 export const RELEASE_NOTES: Release[] = [
   {
-    version: '1.3.1',
+    version: '1.4.1',
     date: '2026-10-11',
     new: [],
     fixed: [
       'In recipes you import or type in, ingredients written like "carrots sliced into halfmoons" or "salt or to taste" now keep the prep as a note, so the name is just "carrots" or "salt" and adds up on the shopping list.',
     ],
+  },
+  {
+    version: '1.4.0',
+    date: '2026-10-11',
+    new: [
+      'You can now give yourself a name, under Your name at the top of Settings; the app asks for it once if you have not picked one.',
+      'The Home Screen app can notify you when someone adds items to a store’s list; turn it on from the card in your library or in Settings.',
+    ],
+    fixed: [],
   },
   {
     version: '1.3.0',
