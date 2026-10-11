@@ -57,6 +57,7 @@ unless it costs more than an hour. Where it says LATER, do not build it.
 | Tests | Vitest + React Testing Library; Playwright for 3 smoke flows | Pure logic gets unit tests; UI gets a few end-to-end checks. |
 | UI (section 12) | shadcn/ui (Radix), `lucide-react`, `@fontsource/outfit`, `@dnd-kit/*` | Named in section 12; listed here so this table is the one dependency list. |
 | Errors | `@sentry/react`, `@sentry/node` (optional) | Phase 0 error reporting. |
+| Push notifications (server) | `web-push` | #71. Signs the VAPID JWT and does the RFC 8291 payload encryption; imported only by `notify-list-additions`, never the browser. |
 | Local database | `supabase` CLI as a dev dependency | Migrations, local Postgres for DB tests, type generation. |
 
 Alternatives rejected: Firebase (Cloud Functions need a card on file),

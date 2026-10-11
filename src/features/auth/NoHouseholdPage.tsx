@@ -8,6 +8,8 @@ import { LogoMark } from '@/components/LogoMark';
 import { Field } from '@/features/recipes/RecipeForm';
 import { reportError } from '@/lib/report';
 import { createHousehold, signOut, useApproval, useSession } from './AuthProvider';
+import { NameForm } from './NameForm';
+import { useProfile } from './profileApi';
 
 export function NoHouseholdPage() {
   const email = useSession()?.user.email;
@@ -18,22 +20,31 @@ export function NoHouseholdPage() {
   return (
     <main className="mx-auto flex min-h-dvh max-w-[720px] flex-col justify-center gap-6 px-6">
       <LogoMark size={44} />
-      {approval.data ? (
-        <CreateHousehold />
-      ) : (
-        <>
-          <h1 className="text-heading">
-            Waiting for <b className="font-bold">approval</b>
-          </h1>
-          <p className="text-body text-muted">
-            Signed in as {email}. The owner needs to approve this account before it can be used.
-          </p>
-        </>
-      )}
+      {approval.data ? <CreateHousehold /> : <Waiting email={email} />}
       <Button variant="surface" size="sm" className="self-start" onClick={() => signOut()}>
         Sign out
       </Button>
     </main>
+  );
+}
+
+// #70: the name is asked for here, before approval, so it exists by the time
+// the account joins a household.
+function Waiting({ email }: { email: string | undefined }) {
+  const profile = useProfile();
+  const name = profile.data?.display_name;
+  return (
+    <>
+      <h1 className="text-heading">
+        Waiting for <b className="font-bold">approval</b>
+      </h1>
+      {/* A failed read shows the form too: saving is an upsert, so asking again is harmless. */}
+      {!profile.isPending && !name && <NameForm />}
+      <p className="text-body text-muted">
+        Signed in as {name ? `${name} (${email})` : email}. The owner needs to approve this account
+        before it can be used.
+      </p>
+    </>
   );
 }
 

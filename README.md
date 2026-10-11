@@ -59,6 +59,15 @@ the Supabase project awake. Nothing in the plan costs money.
    | `SUPABASE_URL` | Functions |
    | `SUPABASE_SERVICE_ROLE_KEY` | Functions, secret |
    | `VITE_SENTRY_DSN` | Builds, optional |
+   | `VITE_VAPID_PUBLIC_KEY` | Builds and Functions, optional |
+   | `VAPID_PRIVATE_KEY` | Functions, secret, optional |
+   | `VAPID_SUBJECT` | Functions, optional (`mailto:` the owner) |
+
+   The three VAPID variables turn on list notifications (#71). Generate the
+   pair once with `npx web-push generate-vapid-keys`. Without them the
+   Notifications section stays hidden and the notifier logs `misconfigured`.
+   Rotating the pair drops every device's subscription; each one subscribes
+   again on its next launch.
 
 4. Apply the migrations to the hosted project:
 
