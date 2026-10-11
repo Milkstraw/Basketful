@@ -56,7 +56,7 @@ migration that has been applied anywhere.
 | 0035   | #76   | liquid fl oz                     | merged  |
 | 0036   | #70   | profiles                         | merged  |
 | 0037   | #71   | list notifications               | merged  |
-| 0038   | #73   | quick add categorize             | claimed |
+| 0038   | #73   | quick add categorize             | merged  |
 
 Notes:
 
