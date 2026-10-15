@@ -10,6 +10,14 @@ import type { Release } from '@/lib/releases';
 
 export const RELEASE_NOTES: Release[] = [
   {
+    version: '1.5.1',
+    date: '2026-10-15',
+    new: [],
+    fixed: [
+      'List notifications now arrive about 5 minutes after the last item is added, instead of 10 to 15.',
+    ],
+  },
+  {
     version: '1.5.0',
     date: '2026-10-11',
     new: [

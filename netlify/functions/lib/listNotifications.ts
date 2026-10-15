@@ -49,7 +49,7 @@ export function notificationTitle(
 export function planNotifications(
   input: { items: PendingItem[]; subscriptions: PushTarget[] },
   now: Date,
-  { quietMs = 600_000, expireMs = 7_200_000 } = {},
+  { quietMs = 300_000, expireMs = 7_200_000 } = {},
 ): Plan {
   const groups = new Map<string, PendingItem[]>();
   for (const item of input.items) {
