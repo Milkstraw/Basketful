@@ -14,7 +14,7 @@ export const RELEASE_NOTES: Release[] = [
     date: '2026-10-15',
     new: [],
     fixed: [
-      'List notifications now arrive about 5 minutes after the last item is added, instead of 10 to 15.',
+      'List notifications now arrive 5 to 10 minutes after the last item is added, instead of 10 to 15.',
     ],
   },
   {

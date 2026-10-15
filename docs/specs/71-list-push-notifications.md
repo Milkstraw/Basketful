@@ -142,12 +142,12 @@ alternatives are in Open questions.
 **Part 3 — sending**
 
 - [ ] Given Sarah quick-adds three items to Winco within a minute, when the
-      notifier runs 10 or more minutes after the last one, then each of Will's
+      notifier runs 5 or more minutes after the last one (10 until #129), then each of Will's
       subscribed devices receives exactly one notification titled "Sarah has
       added items to the Winco list!", and the three rows get `notified_at`.
 - [ ] Given a single item, then the title reads "Sarah has added an item to
       the Winco list!"
-- [ ] Given Sarah is still adding (her newest add in that group is under 10
+- [ ] Given Sarah is still adding (her newest add in that group is under 5
       minutes old), when the notifier runs, then nothing is sent for that
       group and nothing is marked.
 - [ ] Given Sarah adds two more items after the first notification went out,
@@ -355,7 +355,7 @@ installed PWA has had Web Push since #71, so push is no longer a reason at all.
       `notificationSupport` for every state, including iOS-in-Safari →
       `needs-install` and desktop Chrome not installed → `ask`.
 - [ ] `listNotifications.test.ts`, with a fixed `now`: one group of three
-      ready; a group whose newest add is 9 minutes old not ready even though
+      ready; a group whose newest add is just under 5 minutes old not ready even though
       its oldest is 20; two stores → two groups; two adders → two groups and
       neither told about their own; no recipients → mark without sending;
       2 h old → expire; singular and plural titles; null name → "Someone";

@@ -67,6 +67,15 @@ describe('planNotifications', () => {
     expect(plan.markOnly).toEqual({ expired: [], noRecipients: [] });
   });
 
+  test('one second short of five minutes is not ready', () => {
+    const justUnder = new Date(NOW.getTime() - 299_000).toISOString();
+    const plan = planNotifications(
+      { items: [item('a', 0, { created_at: justUnder })], subscriptions },
+      NOW,
+    );
+    expect(plan.send).toEqual([]);
+  });
+
   test('the newest add decides: 4 minutes old is not ready though the oldest is 20', () => {
     const plan = planNotifications({ items: [item('a', 20), item('b', 4)], subscriptions }, NOW);
     expect(plan.send).toEqual([]);
