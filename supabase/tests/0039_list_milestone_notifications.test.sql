@@ -4,7 +4,7 @@
 -- Spec: docs/specs/130-list-milestone-notifications.md.
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(16);
+select plan(18);
 
 insert into auth.users (id, email) values
   ('00000000-0000-0000-0000-0000000000a1', 'a1@example.com'),
@@ -21,15 +21,21 @@ insert into public.stores (id, household_id, name, position, is_default) values
   ('60000000-0000-0000-0000-00000000000b', '10000000-0000-0000-0000-000000000000', 'Costco', 1, false);
 -- p1: a past week with one item per store. p2: one item, closed by the service
 -- role. p3: this week. p4: next week.
+-- p5: a list never generated (rolled-over items only). p6: a finished week.
+insert into public.plans (id, household_id, week_start, generated_at, status) values
+  ('30000000-0000-0000-0000-000000000001', '10000000-0000-0000-0000-000000000000', current_date - 14, now(), 'shopping'),
+  ('30000000-0000-0000-0000-000000000002', '10000000-0000-0000-0000-000000000000', current_date - 21, now(), 'shopping'),
+  ('30000000-0000-0000-0000-000000000005', '10000000-0000-0000-0000-000000000000', current_date - 28, null, 'planning'),
+  ('30000000-0000-0000-0000-000000000006', '10000000-0000-0000-0000-000000000000', current_date - 35, now(), 'done');
 insert into public.plans (id, household_id, week_start) values
-  ('30000000-0000-0000-0000-000000000001', '10000000-0000-0000-0000-000000000000', current_date - 14),
-  ('30000000-0000-0000-0000-000000000002', '10000000-0000-0000-0000-000000000000', current_date - 21),
   ('30000000-0000-0000-0000-000000000003', '10000000-0000-0000-0000-000000000000', current_date),
   ('30000000-0000-0000-0000-000000000004', '10000000-0000-0000-0000-000000000000', current_date + 7);
 insert into public.plan_items (id, plan_id, store_id, name) values
   ('40000000-0000-0000-0000-000000000001', '30000000-0000-0000-0000-000000000001', '60000000-0000-0000-0000-00000000000a', 'milk'),
   ('40000000-0000-0000-0000-000000000002', '30000000-0000-0000-0000-000000000001', '60000000-0000-0000-0000-00000000000b', 'paper towels'),
-  ('40000000-0000-0000-0000-000000000003', '30000000-0000-0000-0000-000000000002', '60000000-0000-0000-0000-00000000000a', 'eggs');
+  ('40000000-0000-0000-0000-000000000003', '30000000-0000-0000-0000-000000000002', '60000000-0000-0000-0000-00000000000a', 'eggs'),
+  ('40000000-0000-0000-0000-000000000005', '30000000-0000-0000-0000-000000000005', '60000000-0000-0000-0000-00000000000a', 'rice'),
+  ('40000000-0000-0000-0000-000000000006', '30000000-0000-0000-0000-000000000006', '60000000-0000-0000-0000-00000000000a', 'flour');
 
 -- The finished list.
 select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-0000000000a1","role":"authenticated"}', true);
@@ -55,6 +61,22 @@ select is(
   (select count(*)::int from public.list_events where plan_id = '30000000-0000-0000-0000-000000000001'),
   1,
   'unchecking and re-checking does not finish it twice'
+);
+
+-- A list not yet generated, or on a finished week, is not "finished".
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-0000000000a1","role":"authenticated"}', true);
+set local role authenticated;
+update public.plan_items set is_checked = true where id in ('40000000-0000-0000-0000-000000000005', '40000000-0000-0000-0000-000000000006');
+reset role;
+select is(
+  (select count(*)::int from public.list_events where plan_id = '30000000-0000-0000-0000-000000000005'),
+  0,
+  'ticking rolled-over items before the list is made records nothing'
+);
+select is(
+  (select count(*)::int from public.list_events where plan_id = '30000000-0000-0000-0000-000000000006'),
+  0,
+  'ticking a leftover on a finished week records nothing'
 );
 
 -- No person, no event.
@@ -117,7 +139,7 @@ create temp table pending as select public.list_pending_list_additions() as j;
 select results_eq(
   $$ select x ->> 'kind', x ->> 'actor_name', x ->> 'plan_status', x ->> 'week_start'
      from pending, jsonb_array_elements(j -> 'events') x order by x ->> 'kind' $$,
-  $$ values ('list_finished', 'Wil', 'planning', (current_date - 14)::text),
+  $$ values ('list_finished', 'Wil', 'shopping', (current_date - 14)::text),
             ('list_made', 'Wil', 'planning', current_date::text) $$,
   'both events, with the actor''s name and the plan''s status'
 );

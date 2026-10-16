@@ -22,11 +22,20 @@ export interface PushTarget {
   auth: string;
 }
 
-export interface Group {
-  itemIds: string[];
+/** What one push needs, whatever announced it. */
+export interface Notification {
   title: string;
   url: string;
   subscriptions: PushTarget[];
+}
+
+export interface Group extends Notification {
+  itemIds: string[];
+}
+
+/** Every device in the household but the actor's. */
+function recipients(subscriptions: PushTarget[], householdId: string, actor: string | null) {
+  return subscriptions.filter((s) => s.household_id === householdId && s.user_id !== actor);
 }
 
 export interface Plan {
@@ -70,9 +79,7 @@ export function planNotifications(
       continue;
     }
     if (age < quietMs) continue;
-    const subscriptions = input.subscriptions.filter(
-      (s) => s.household_id === first.household_id && s.user_id !== first.added_by,
-    );
+    const subscriptions = recipients(input.subscriptions, first.household_id, first.added_by);
     // Marked anyway, so the group is not reselected forever and cannot arrive
     // stale when somebody subscribes next week.
     if (subscriptions.length === 0) {
@@ -106,11 +113,8 @@ export interface PendingEvent {
   created_at: string;
 }
 
-export interface EventGroup {
+export interface EventGroup extends Notification {
   eventId: string;
-  title: string;
-  url: string;
-  subscriptions: PushTarget[];
 }
 
 export interface EventPlan {
@@ -141,9 +145,7 @@ export function planListEvents(
       plan.markOnly.expired.push(event.id);
       continue;
     }
-    const subscriptions = input.subscriptions.filter(
-      (s) => s.household_id === event.household_id && s.user_id !== event.actor,
-    );
+    const subscriptions = recipients(input.subscriptions, event.household_id, event.actor);
     if (subscriptions.length === 0) {
       plan.markOnly.noRecipients.push(event.id);
       continue;

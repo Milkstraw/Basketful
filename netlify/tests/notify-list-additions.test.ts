@@ -249,3 +249,28 @@ test('an event whose send fails is not marked', async () => {
   expect(patches()).toHaveLength(0);
   expect(report.reportError).toHaveBeenCalledTimes(1);
 });
+
+test('a failed item mark does not stop the event mark', async () => {
+  pending = {
+    items: [item('a')],
+    events: [event('e1', 'list_finished')],
+    subscriptions: [device('will', 'https://push/will-1')],
+  };
+  vi.stubGlobal('fetch', (url: string, init?: RequestInit) => {
+    calls.push({ url: String(url), method: init?.method ?? 'GET', body: init?.body as string });
+    if (String(url).includes('/rpc/'))
+      return Promise.resolve(new Response(JSON.stringify(pending)));
+    const status = String(url).includes('plan_items') ? 503 : 200;
+    return Promise.resolve(new Response('', { status }));
+  });
+  await run();
+  expect(
+    patches()
+      .map((c) => c.url.split('?')[0])
+      .sort(),
+  ).toEqual([
+    'https://project.supabase.co/rest/v1/list_events',
+    'https://project.supabase.co/rest/v1/plan_items',
+  ]);
+  expect(logLines()[0]![1]).toMatchObject({ outcome: 'threw' });
+});

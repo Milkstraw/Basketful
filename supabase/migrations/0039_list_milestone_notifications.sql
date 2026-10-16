@@ -25,6 +25,9 @@ alter table public.list_events enable row level security;
 
 -- Security definer so it can write list_events; the actor still comes from
 -- the caller's JWT. No user (a service-role or owner update) records nothing.
+-- Only a generated list on an open week counts: a few rolled-over items ticked
+-- before the list is made, or a leftover on an old finished week, must not use
+-- up the one "finished" announcement.
 create or replace function public.record_list_finished()
 returns trigger
 language plpgsql
@@ -33,6 +36,14 @@ set search_path = ''
 as $$
 begin
   if (select auth.uid()) is null then
+    return null;
+  end if;
+  -- Lock the plan so two people ticking the last two items at once are
+  -- serialized: the second sees the first's tick and records the event.
+  perform 1 from public.plans p
+  where p.id = new.plan_id and p.generated_at is not null and p.status <> 'done'
+  for update;
+  if not found then
     return null;
   end if;
   if not exists (

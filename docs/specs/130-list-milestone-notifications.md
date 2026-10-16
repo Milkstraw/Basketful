@@ -7,7 +7,7 @@
 | **Migration**  | `0039` — claimed in `supabase/migrations/CLAIMS.md`                                  |
 | **Depends on** | #71 (push, `push_subscriptions`, the notifier), #129 (5-minute quiet window)         |
 | **Blocks**     | nothing                                                                              |
-| **Status**     | In progress                                                                          |
+| **Status**     | Done                                                                                 |
 
 ## Context
 
@@ -98,10 +98,17 @@ and this week's list exists. The owner approved the issue's proposed answers
   a plan is finished or made at most once, whatever happens after. Marking is
   after sending, by event id, same reasoning as #71 (a duplicate beats a lost
   notification).
-- **concurrency/race:** two phones checking the last two items at once can
-  both see an empty list; the unique key keeps one event, `on conflict do
-  nothing`. A bulk update that closes several items fires the trigger per row;
-  the same key keeps it to one.
+- **concurrency/race:** two phones ticking the last two items at once would
+  each see the other's item still open, and neither would record the event.
+  The trigger locks the plan row first, so the second waits for the first and
+  sees its tick (checked by hand with two `psql` sessions). A bulk update that
+  closes several items fires the trigger per row; the unique key keeps it to
+  one, `on conflict do nothing`.
+- **Which lists can be "finished":** only a generated list (`generated_at` set)
+  on a week that is not `done`. A few rolled-over items ticked before the list
+  is made, or a leftover ticked on an old finished week, must not use up the
+  one announcement. A household that only quick-adds and never generates the
+  list gets no "finished" notification.
 - **permissions/visibility:** `list_events` has RLS on and no policies, so
   only the service role and owner-run triggers touch it. The triggers are
   `security definer` and take the actor from `auth.uid()`; with no user (a
@@ -127,8 +134,9 @@ and this week's list exists. The owner approved the issue's proposed answers
   RLS enabled, no policies. Partial index on `created_at where notified_at is null`.
 - `record_list_finished()`: `after update of is_checked, is_skipped on
   plan_items for each row when (new.is_checked or new.is_skipped)`, security
-  definer. If `auth.uid()` is set and no item on the plan is open
-  (`not is_checked and not is_skipped`), insert `('list_finished', auth.uid())`
+  definer. If `auth.uid()` is set, it locks the plan row (`for update`) when
+  the plan is generated and not `done`, and, if no item on the plan is open
+  (`not is_checked and not is_skipped`), inserts `('list_finished', auth.uid())`
   on conflict do nothing.
 - `record_list_made()`: `after update of generated_at on plans for each row
   when (old.generated_at is null and new.generated_at is not null)`, security
@@ -164,7 +172,8 @@ and this week's list exists. The owner approved the issue's proposed answers
       keys.
 - [ ] `0039_…test.sql`: last check records `list_finished` with the actor;
       skip counts; open items on another store → nothing; uncheck and
-      re-check → still one row; service-role update → nothing; first
+      re-check → still one row; a list never generated, or a `done` week →
+      nothing; service-role update → nothing; first
       generation this week → `list_made`; regenerate → nothing; another week
       → nothing; clients cannot read or insert `list_events`; the RPC returns
       events with the actor's name and the households' devices.

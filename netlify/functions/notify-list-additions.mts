@@ -3,6 +3,7 @@ import webpush from 'web-push';
 import {
   planListEvents,
   planNotifications,
+  type Notification,
   type PendingEvent,
   type PendingItem,
   type PushTarget,
@@ -24,11 +25,7 @@ interface SendResult {
   failed: number;
 }
 
-async function sendGroup(group: {
-  title: string;
-  url: string;
-  subscriptions: PushTarget[];
-}): Promise<SendResult> {
+async function sendGroup(group: Notification): Promise<SendResult> {
   const payload = JSON.stringify({ title: group.title, url: group.url });
   const results = await Promise.allSettled(
     group.subscriptions.map((s) =>
@@ -111,18 +108,25 @@ export default async () => {
     let failed = 0;
     // In parallel, groups and prunes alike: each send has an 8 s timeout and
     // the function 30 s, so a slow push service must not starve the mark.
-    const results = await Promise.all([...plan.send, ...eventPlan.send].map(sendGroup));
-    results.forEach((result, i) => {
+    const [itemResults, eventResults] = await Promise.all([
+      Promise.all(plan.send.map(sendGroup)),
+      Promise.all(eventPlan.send.map(sendGroup)),
+    ]);
+    const results = [...itemResults, ...eventResults];
+    for (const result of results) {
       stats.sent += result.sent;
       failed += result.failed;
       gone.push(...result.gone);
-      // Marked after the send, by the ids the planner grouped, never by
-      // reselecting: an item added meanwhile starts the next group. Two
-      // overlapping runs can both send a group; a duplicate beats a
-      // notification lost between a mark and a failed send.
-      if (!result.delivered) return;
-      if (i < plan.send.length) toMark.push(...plan.send[i]!.itemIds);
-      else eventsToMark.push(eventPlan.send[i - plan.send.length]!.eventId);
+    }
+    // Marked after the send, by the ids the planner grouped, never by
+    // reselecting: an item added meanwhile starts the next group. Two
+    // overlapping runs can both send a group; a duplicate beats a
+    // notification lost between a mark and a failed send.
+    itemResults.forEach((result, i) => {
+      if (result.delivered) toMark.push(...plan.send[i]!.itemIds);
+    });
+    eventResults.forEach((result, i) => {
+      if (result.delivered) eventsToMark.push(eventPlan.send[i]!.eventId);
     });
 
     await Promise.all(
@@ -139,24 +143,24 @@ export default async () => {
       }),
     );
 
-    if (toMark.length > 0) {
-      const mark = await fetch(`${url}/rest/v1/plan_items?id=in.(${toMark.join(',')})`, {
+    // Both tables at once, and independently: a failed mark on one must not
+    // leave the other's delivered notifications to be sent again next run.
+    const mark = async (table: string, ids: string[]) => {
+      if (ids.length === 0) return;
+      const res = await fetch(`${url}/rest/v1/${table}?id=in.(${ids.join(',')})`, {
         method: 'PATCH',
         headers,
         body: JSON.stringify({ notified_at: new Date().toISOString() }),
         signal: AbortSignal.timeout(8000),
       });
-      if (!mark.ok) throw new Error(`mark notified: ${mark.status} ${await mark.text()}`);
-    }
-    if (eventsToMark.length > 0) {
-      const mark = await fetch(`${url}/rest/v1/list_events?id=in.(${eventsToMark.join(',')})`, {
-        method: 'PATCH',
-        headers,
-        body: JSON.stringify({ notified_at: new Date().toISOString() }),
-        signal: AbortSignal.timeout(8000),
-      });
-      if (!mark.ok) throw new Error(`mark events: ${mark.status} ${await mark.text()}`);
-    }
+      if (!res.ok) throw new Error(`mark ${table}: ${res.status} ${await res.text()}`);
+    };
+    const marks = await Promise.allSettled([
+      mark('plan_items', toMark),
+      mark('list_events', eventsToMark),
+    ]);
+    const markFailure = marks.find((m) => m.status === 'rejected');
+    if (markFailure) throw markFailure.reason;
 
     // Nothing delivered at all and something other than a dead device failed:
     // the push service or the keys are the problem. The next run retries.
