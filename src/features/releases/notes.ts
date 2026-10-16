@@ -11,7 +11,7 @@ import type { Release } from '@/lib/releases';
 export const RELEASE_NOTES: Release[] = [
   {
     version: '1.6.0',
-    date: '2026-10-11',
+    date: '2026-10-16',
     new: [
       'Items you add to the shopping list now go straight to their aisle when the app knows them, so milk lands in Dairy & Eggs instead of Other.',
       'An item the app does not know yet shows a Pick aisle button; pick once and it goes there by itself next time.',
@@ -19,6 +19,14 @@ export const RELEASE_NOTES: Release[] = [
       'Items you add start with a capital letter.',
     ],
     fixed: [],
+  },
+  {
+    version: '1.5.1',
+    date: '2026-10-15',
+    new: [],
+    fixed: [
+      'List notifications now arrive 5 to 10 minutes after the last item is added, instead of 10 to 15.',
+    ],
   },
   {
     version: '1.5.0',

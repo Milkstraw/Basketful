@@ -10,7 +10,7 @@ import { logEvent, reportError } from './lib/report';
 
 // #71: every 5 minutes, tell the household when someone has quick-added to a
 // store's list. Reads the pending rows through a service-role RPC, lets the
-// pure planner decide (10 quiet minutes, 2-hour expiry), sends with web-push,
+// pure planner decide (5 quiet minutes, 2-hour expiry), sends with web-push,
 // prunes dead devices, and marks what it dealt with. Runs only on published
 // deploys; invoke by hand with `netlify functions:invoke notify-list-additions`.
 // Spec: docs/specs/71-list-push-notifications.md.
