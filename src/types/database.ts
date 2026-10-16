@@ -195,6 +195,41 @@ export type Database = {
           },
         ];
       };
+      list_events: {
+        Row: {
+          actor: string | null;
+          created_at: string;
+          id: string;
+          kind: string;
+          notified_at: string | null;
+          plan_id: string;
+        };
+        Insert: {
+          actor?: string | null;
+          created_at?: string;
+          id?: string;
+          kind: string;
+          notified_at?: string | null;
+          plan_id: string;
+        };
+        Update: {
+          actor?: string | null;
+          created_at?: string;
+          id?: string;
+          kind?: string;
+          notified_at?: string | null;
+          plan_id?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: 'list_events_plan_id_fkey';
+            columns: ['plan_id'];
+            isOneToOne: false;
+            referencedRelation: 'plans';
+            referencedColumns: ['id'];
+          },
+        ];
+      };
       plan_days: {
         Row: {
           created_at: string;
