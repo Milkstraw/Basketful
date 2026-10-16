@@ -57,6 +57,7 @@ migration that has been applied anywhere.
 | 0036   | #70   | profiles                         | merged  |
 | 0037   | #71   | list notifications               | merged  |
 | 0038   | #73   | quick add categorize             | merged  |
+| 0039   | #130  | list milestone notifications     | claimed |
 
 Notes:
 
