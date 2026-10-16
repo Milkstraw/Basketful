@@ -51,9 +51,9 @@ describe('notificationTitle', () => {
 });
 
 describe('planNotifications', () => {
-  test('three adds, quiet for ten minutes: one group to every other device', () => {
+  test('three adds a minute apart, quiet for five minutes: one group to every other device', () => {
     const plan = planNotifications(
-      { items: [item('a', 14), item('b', 12), item('c', 11)], subscriptions },
+      { items: [item('a', 7), item('b', 6), item('c', 5)], subscriptions },
       NOW,
     );
     expect(plan.send).toEqual([
@@ -67,8 +67,17 @@ describe('planNotifications', () => {
     expect(plan.markOnly).toEqual({ expired: [], noRecipients: [] });
   });
 
-  test('the newest add decides: 9 minutes old is not ready though the oldest is 20', () => {
-    const plan = planNotifications({ items: [item('a', 20), item('b', 9)], subscriptions }, NOW);
+  test('one second short of five minutes is not ready', () => {
+    const justUnder = new Date(NOW.getTime() - 299_000).toISOString();
+    const plan = planNotifications(
+      { items: [item('a', 0, { created_at: justUnder })], subscriptions },
+      NOW,
+    );
+    expect(plan.send).toEqual([]);
+  });
+
+  test('the newest add decides: 4 minutes old is not ready though the oldest is 20', () => {
+    const plan = planNotifications({ items: [item('a', 20), item('b', 4)], subscriptions }, NOW);
     expect(plan.send).toEqual([]);
     expect(plan.markOnly).toEqual({ expired: [], noRecipients: [] });
   });

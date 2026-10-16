@@ -142,12 +142,12 @@ alternatives are in Open questions.
 **Part 3 — sending**
 
 - [ ] Given Sarah quick-adds three items to Winco within a minute, when the
-      notifier runs 10 or more minutes after the last one, then each of Will's
+      notifier runs 5 or more minutes after the last one (10 until #129), then each of Will's
       subscribed devices receives exactly one notification titled "Sarah has
       added items to the Winco list!", and the three rows get `notified_at`.
 - [ ] Given a single item, then the title reads "Sarah has added an item to
       the Winco list!"
-- [ ] Given Sarah is still adding (her newest add in that group is under 10
+- [ ] Given Sarah is still adding (her newest add in that group is under 5
       minutes old), when the notifier runs, then nothing is sent for that
       group and nothing is marked.
 - [ ] Given Sarah adds two more items after the first notification went out,
@@ -310,7 +310,7 @@ Regenerate `database.ts`.
 
 - `netlify/functions/lib/listNotifications.ts`, pure:
   - `notificationTitle(name: string | null, store: string | null, count: number)`.
-  - `planNotifications(input, now, { quietMs: 600_000, expireMs: 7_200_000 })`
+  - `planNotifications(input, now, { quietMs: 300_000, expireMs: 7_200_000 })`
     returning `{ send: Group[], markOnly: { expired: string[], noRecipients: string[] } }`,
     where a `Group` is `{ itemIds, title, url, subscriptions }`. Groups by
     `(plan_id, store_id, added_by)`. A group is ready when its **newest**
@@ -355,7 +355,7 @@ installed PWA has had Web Push since #71, so push is no longer a reason at all.
       `notificationSupport` for every state, including iOS-in-Safari →
       `needs-install` and desktop Chrome not installed → `ask`.
 - [ ] `listNotifications.test.ts`, with a fixed `now`: one group of three
-      ready; a group whose newest add is 9 minutes old not ready even though
+      ready; a group whose newest add is just under 5 minutes old not ready even though
       its oldest is 20; two stores → two groups; two adders → two groups and
       neither told about their own; no recipients → mark without sending;
       2 h old → expire; singular and plural titles; null name → "Someone";
@@ -395,8 +395,9 @@ installed PWA has had Web Push since #71, so push is no longer a reason at all.
   recipient rules are the logic most likely to be wrong, and `CLAUDE.md` wants
   that as plain data in and out with Vitest and a fixed clock. The RPC returns
   flat rows; `planNotifications` decides.
-- **Latency is 10–15 minutes** after the last add: a 10-minute quiet window
-  checked every 5. Accepted with the owner. Shortening it is two constants.
+- **Latency is 5–10 minutes** after the last add: a 5-minute quiet window
+  checked every 5. It started at 10 minutes and was halved in #129, after
+  10–15 minutes felt broken in use.
 - **`current_user` inside the guard trigger** is the PostgREST role
   (`authenticated` or `service_role`) because the trigger is security
   invoker. Making it security definer would silently turn every caller into
@@ -429,7 +430,7 @@ Decided with the owner; recorded so a future reader knows why.
   `added_by` rather than inferred from `is_manual`, for the reasons in
   Context. Rejected: any new row, a `source` enum.
 - ~~**Which plans.**~~ **`planning` and `shopping`**, not `done`.
-- ~~**Batching.**~~ **10-minute quiet window**, 5-minute schedule; a later
+- ~~**Batching.**~~ **5-minute quiet window** (10 until #129), 5-minute schedule; a later
   add starts a new group and gets its own notification.
 - ~~**Recipients.**~~ **The household minus the adder**, no presence check.
 - ~~**When to ask.**~~ **A dismissible card, once, after login**, plus the
