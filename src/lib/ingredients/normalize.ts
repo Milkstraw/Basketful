@@ -148,6 +148,17 @@ export function normalizeName(name: string, index: AliasIndex): string {
   return index.get(stripped) ?? stripped;
 }
 
+/**
+ * The key for a name someone typed as what to buy (#73): lowercase, singular,
+ * an alias mapped to its canonical name. Unlike `normalizeName` it keeps prep,
+ * size and packaging words, because a typed name is a product: "Crushed
+ * tomatoes" must not merge into, or re-file, plain tomatoes.
+ */
+export function typedNameKey(name: string, index: AliasIndex): string {
+  const cleaned = singularize(clean(name));
+  return index.get(cleaned) ?? cleaned;
+}
+
 const isSize = (word: string) => LEADING_SIZE_WORDS.includes(word);
 const isVariety = (word: string | undefined) =>
   word !== undefined && VARIETY_NOUNS.includes(singularize(word));

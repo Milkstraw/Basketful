@@ -10,7 +10,7 @@ import {
 } from 'react-router';
 import { useContext, useEffect } from 'react';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
-import type { ShopItem } from './shop';
+import type { CatalogPlacement, ShopItem } from './shop';
 import { PageTransitions } from '@/app/PageTransition';
 import { ShopRedirect, ShoppingPage } from './ShoppingPage';
 
@@ -29,6 +29,7 @@ const state = vi.hoisted(() => ({
   plan: null as unknown,
   items: [] as ShopItem[],
   stores: [] as unknown[],
+  catalog: [] as CatalogPlacement[],
   thisWeek: { status: null as string | null, hasList: false },
   nextWeek: { status: null as string | null, hasList: false },
 }));
@@ -44,7 +45,9 @@ vi.mock('./api', () => ({
 }));
 vi.mock('./shopApi', async () => {
   const { useEffect, useReducer } = await vi.importActual<typeof import('react')>('react');
+  const { catalogLookup } = await vi.importActual<typeof import('./shop')>('./shop');
   return {
+    useCatalogLookup: () => ({ data: catalogLookup(state.catalog), isPending: false }),
     useStores: () => {
       const [, bump] = useReducer((n: number) => n + 1, 0);
       useEffect(() => {
@@ -58,7 +61,11 @@ vi.mock('./shopApi', async () => {
     useToggleChecked: () => ({ mutate: mutations.toggleChecked, isPending: false }),
     useToggleSkipped: () => ({ mutate: mutations.toggleSkipped, isPending: false }),
     useQuickAddItem: () => ({ mutate: mutations.quickAdd, isPending: false }),
-    useSetItemPlacement: () => ({ mutateAsync: mutations.setPlacement, isPending: false }),
+    useSetItemPlacement: () => ({
+      mutate: mutations.setPlacement,
+      mutateAsync: mutations.setPlacement,
+      isPending: false,
+    }),
     useUpdateItemQuantity: () => ({ mutateAsync: mutations.updateQuantity, isPending: false }),
     useDeleteItem: () => ({ mutate: mutations.deleteItem, isPending: false }),
     useRestoreItem: () => ({ mutate: mutations.restoreItem, isPending: false }),
@@ -116,6 +123,10 @@ beforeEach(() => {
   Object.values(mutations).forEach((m) => m.mockReset());
   mutations.setPlacement.mockResolvedValue(undefined);
   mutations.updateQuantity.mockResolvedValue(undefined);
+  state.catalog = [
+    { canonical_name: 'milk', aliases: [], category: 'Dairy & Eggs' },
+    { canonical_name: 'egg', aliases: [], category: 'Dairy & Eggs' },
+  ];
   state.plan = {
     id: 'p1',
     week_start: '2026-09-13',
@@ -207,7 +218,14 @@ test('quick-add pins the new item to the current store', () => {
   });
   fireEvent.submit(screen.getByLabelText('Add something to Winco').closest('form')!);
   expect(mutations.quickAdd).toHaveBeenCalledWith(
-    { householdId: 'h1', week: '2026-09-13', storeId: 'winco', name: 'Paper towels' },
+    {
+      householdId: 'h1',
+      week: '2026-09-13',
+      storeId: 'winco',
+      name: 'Paper towels',
+      category: 'Other',
+      mergeItemId: null,
+    },
     expect.anything(),
   );
 });
@@ -223,9 +241,97 @@ test('quick-add works on a week with no plan yet', () => {
   fireEvent.change(screen.getByLabelText('Add something to Winco'), { target: { value: 'milk' } });
   fireEvent.submit(screen.getByLabelText('Add something to Winco').closest('form')!);
   expect(mutations.quickAdd).toHaveBeenCalledWith(
-    { householdId: 'h1', week: '2026-10-04', storeId: 'winco', name: 'milk' },
+    {
+      householdId: 'h1',
+      week: '2026-10-04',
+      storeId: 'winco',
+      name: 'Milk',
+      category: 'Dairy & Eggs',
+      mergeItemId: null,
+    },
     expect.anything(),
   );
+});
+
+// #73: the catalog files a quick-added item, the name is sentence-cased with
+// its plural kept, and a name already on this store's list merges.
+const quickAdd = (store: string, text: string) => {
+  const field = screen.getByLabelText(`Add something to ${store}`);
+  fireEvent.change(field, { target: { value: text } });
+  fireEvent.submit(field.closest('form')!);
+};
+
+test('quick-add files a name the catalog knows in its aisle, plural and all', () => {
+  renderAt('/plan/2026-09-13/shop?store=winco');
+  quickAdd('Winco', 'eggs');
+  expect(mutations.quickAdd).toHaveBeenCalledWith(
+    expect.objectContaining({ name: 'Eggs', category: 'Dairy & Eggs', mergeItemId: null }),
+    expect.anything(),
+  );
+});
+
+test('quick-add of a name already on the store tab merges into that row', () => {
+  renderAt('/plan/2026-09-13/shop?store=winco');
+  quickAdd('Winco', 'milk');
+  expect(mutations.quickAdd).toHaveBeenCalledWith(
+    expect.objectContaining({ mergeItemId: 'milk' }),
+    expect.anything(),
+  );
+});
+
+test('the same name on another store tab is a new row there', () => {
+  renderAt('/plan/2026-09-13/shop?store=costco');
+  quickAdd('Costco', 'milk');
+  expect(mutations.quickAdd).toHaveBeenCalledWith(
+    expect.objectContaining({ storeId: 'costco', category: 'Dairy & Eggs', mergeItemId: null }),
+    expect.anything(),
+  );
+});
+
+test('an unknown manual item has a Pick aisle chip; one aisle tap files it and teaches the catalog', () => {
+  state.items.push(
+    item({ id: 'tom', name: 'Tomatoes', is_manual: true }),
+    item({ id: 'string', name: 'String', is_manual: true, category: 'Household' }),
+  );
+  state.catalog.push({ canonical_name: 'twine', aliases: [], category: 'Other' });
+  state.items.push(item({ id: 'twine', name: 'Twine', is_manual: true }));
+  renderAt('/plan/2026-09-13/shop?store=winco');
+  // Only Tomatoes: String has an aisle, and the catalog knows Twine (Other on purpose).
+  const chips = screen.getAllByRole('button', { name: 'Pick aisle' });
+  expect(chips).toHaveLength(1);
+  expect(chips[0]!.className).toContain('min-h-12');
+  fireEvent.click(chips[0]!);
+  // The chip does not tick the row.
+  expect(mutations.toggleChecked).not.toHaveBeenCalled();
+  const dialog = screen.getByRole('dialog');
+  expect(within(dialog).getByText('Which aisle is Tomatoes in?')).toBeTruthy();
+  const produce = within(dialog).getByRole('button', { name: 'Produce' });
+  expect(produce.className).toContain('min-h-12');
+  fireEvent.click(produce);
+  expect(mutations.setPlacement).toHaveBeenCalledWith(
+    { id: 'tom', category: 'Produce', storeId: 'winco', catalogName: 'tomato' },
+    expect.anything(),
+  );
+});
+
+test('a recipe item in Other has no Pick aisle chip', () => {
+  state.items.push(item({ id: 'mystery', name: 'Mystery spice', is_manual: false }));
+  renderAt('/plan/2026-09-13/shop?store=winco');
+  expect(screen.queryByRole('button', { name: 'Pick aisle' })).toBeNull();
+});
+
+test('the long-press sheet teaches the catalog a typed item under its key', () => {
+  state.items.push(item({ id: 'tom', name: 'Tomatoes', is_manual: true }));
+  renderAt('/plan/2026-09-13/shop?store=winco');
+  fireEvent.click(screen.getByRole('button', { name: 'Tomatoes options' }));
+  fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Produce' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+  expect(mutations.setPlacement).toHaveBeenCalledWith({
+    id: 'tom',
+    category: 'Produce',
+    storeId: 'winco',
+    catalogName: 'tomato',
+  });
 });
 
 test('the staples summary lists staples for the current store, collapsed by default', () => {

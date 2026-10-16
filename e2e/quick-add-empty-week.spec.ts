@@ -32,15 +32,15 @@ test('quick-add on a week nothing has been planned for', async ({ page }) => {
   await box.fill('milk');
   await page.getByRole('button', { name: 'Add item' }).click();
 
-  // The item is on the list and counted; nothing says it failed.
-  await expect(page.getByText('milk', { exact: true })).toBeVisible();
+  // The item is on the list, sentence-cased (#73), and counted; nothing says it failed.
+  await expect(page.getByText('Milk', { exact: true })).toBeVisible();
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('1 thing to buy');
   await expect(page.getByText('Could not add that item. Try again.')).toBeHidden();
 
   // And a second item goes straight in: the week has a plan now.
   await box.fill('eggs');
   await page.getByRole('button', { name: 'Add item' }).click();
-  await expect(page.getByText('eggs', { exact: true })).toBeVisible();
+  await expect(page.getByText('Eggs', { exact: true })).toBeVisible();
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('2 things to buy');
 
   // The week now exists on the Plan tab: seven days, no recipes.

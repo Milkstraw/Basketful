@@ -765,7 +765,12 @@ added, removed, re-scaled, or its version changed on the plan.
   struck through, 50% opacity. "Skip" = already have it (distinct from bought,
   shown greyed with a home icon).
 - Quick-add box pinned at top of each tab; new items are `is_manual`,
-  category "Other", store = the current tab.
+  store = the current tab, named as typed with the first letter capitalised
+  (plurals kept). The category is the catalog's for the item's list key
+  (plurals and aliases), else "Other" with a 48 px "Pick aisle" chip on the
+  row: one aisle tap files it and writes it back to the catalog under that
+  key, so the next add is automatic. A name already on the tab's list (same
+  key) is not added twice: that row is un-ticked and un-skipped instead (#73).
 - Realtime: subscribe to `plan_items` for the active plan via Supabase
   Realtime. The migration that creates the table must also run
   `alter publication supabase_realtime add table plan_items`; without it

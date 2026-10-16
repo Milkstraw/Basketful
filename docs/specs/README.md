@@ -74,6 +74,7 @@ Two things collide when specs are picked up in parallel rather than in order:
 | [#102 — Import a PDF](102-pdf-import.md) | [#102](https://github.com/Milkstraw/Grocery-List/issues/102) | Done |
 | [#115 — Error codes](115-error-codes.md) | [#115](https://github.com/Milkstraw/Grocery-List/issues/115) | In progress |
 | [#120 — Import pages](120-import-pages.md) | [#120](https://github.com/Milkstraw/Grocery-List/issues/120) | Done |
+| [#73 — Quick-add picks a category](73-quick-add-categorize.md) | [#73](https://github.com/Milkstraw/Grocery-List/issues/73) | Done |
 
 ## Phase 5–8 specs (historical)
 
@@ -110,5 +111,5 @@ fix. The Status column repeats each file's status line.
 | [FIX — compound amounts](FIX-compound-amounts.md) | Done | Sums `¼ cup + 2 tbsp` style amounts (Mealime) into one quantity instead of leaving `+ 2 tbsp` in the ingredient name. |
 | [REL-01…05 — version and release notes](REL-01-05-release-notes.md) | Built | Migration 0031: the version in Settings, a "What's new" card after each release, and a banner when a newer build is waiting. |
 | [P9-01 — one week start for the household](P9-01-household-week-start.md) | Not started | Written, **not built** (issue #72): `week_start_dow` is per user while plans are per household, so two members can hold different grids over one plan. |
-| [LATER — quick-add picks a category](LATER-quick-add-categorize.md) | Not started | An owner note for a later patch, not yet scheduled (issue #73). |
+| [LATER — quick-add picks a category](LATER-quick-add-categorize.md) | Superseded | The owner note behind #73; built from [73-quick-add-categorize.md](73-quick-add-categorize.md). |
 | [TEST-01 — hermetic pgTAP](TEST-01-hermetic-pgtap.md) | Partly done | `0004_seed` is scoped to the seed household; the pollution harness and the second CI pass are not built. |

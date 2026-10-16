@@ -2,9 +2,13 @@ import { describe, expect, test } from 'vitest';
 import {
   aisleGroups,
   aisleTint,
+  catalogLookup,
   DEFAULT_AISLE_ORDER,
   groupSources,
   itemQuantity,
+  needsAisle,
+  quickAddPlacement,
+  sentenceCase,
   sourceQuantity,
   staples,
   storeCounts,
@@ -190,5 +194,78 @@ describe('itemQuantity', () => {
 
   test('source lines convert too', () => {
     expect(sourceQuantity({ quantity: 1, unit: 'cup' }, 'metric')).toBe('237 ml');
+  });
+});
+
+describe('quick-add placement (#73)', () => {
+  const lookup = catalogLookup([
+    { canonical_name: 'milk', aliases: [], category: 'Dairy & Eggs' },
+    { canonical_name: 'egg', aliases: ['large egg'], category: 'Dairy & Eggs' },
+    { canonical_name: 'olive oil', aliases: ['evoo'], category: 'Pantry' },
+    { canonical_name: 'twine', aliases: [], category: 'Other' },
+  ]);
+
+  test('sentence case changes only the first letter', () => {
+    expect(sentenceCase('oat milk')).toBe('Oat milk');
+    expect(sentenceCase('OAT MILK')).toBe('OAT MILK');
+    expect(sentenceCase('  tomatoes ')).toBe('Tomatoes');
+  });
+
+  test('a name the catalog knows lands in its aisle, shown as typed', () => {
+    expect(quickAddPlacement('Milk', [], 'winco', lookup)).toEqual({
+      name: 'Milk',
+      category: 'Dairy & Eggs',
+      mergeItemId: null,
+    });
+  });
+
+  test('plurals and aliases find the entry, and the plural stays in the name', () => {
+    expect(quickAddPlacement('eggs', [], 'winco', lookup)).toMatchObject({
+      name: 'Eggs',
+      category: 'Dairy & Eggs',
+    });
+    expect(quickAddPlacement('EVOO', [], 'winco', lookup).category).toBe('Pantry');
+  });
+
+  test('an unknown name goes to Other', () => {
+    expect(quickAddPlacement('tomatoes', [], 'winco', lookup)).toEqual({
+      name: 'Tomatoes',
+      category: 'Other',
+      mergeItemId: null,
+    });
+  });
+
+  test("a name already on this store's list merges into that row", () => {
+    const egg = item({ name: 'Egg', store_id: 'winco', is_checked: true });
+    const costcoMilk = item({ name: 'Milk', store_id: 'costco' });
+    const items = [costcoMilk, egg];
+    expect(quickAddPlacement('Eggs', items, 'winco', lookup).mergeItemId).toBe(egg.id);
+    expect(quickAddPlacement('milk', items, 'winco', lookup).mergeItemId).toBeNull();
+    expect(quickAddPlacement('milk', items, 'costco', lookup).mergeItemId).toBe(costcoMilk.id);
+  });
+
+  test('a typed product keeps its prep and size words: crushed tomatoes are not tomatoes', () => {
+    const tomatoes = item({ name: 'tomato', store_id: 'winco' });
+    const lookupWithTomato = catalogLookup([
+      { canonical_name: 'tomato', aliases: [], category: 'Produce' },
+    ]);
+    expect(quickAddPlacement('Crushed tomatoes', [tomatoes], 'winco', lookupWithTomato)).toEqual({
+      name: 'Crushed tomatoes',
+      category: 'Other',
+      mergeItemId: null,
+    });
+    expect(quickAddPlacement('tomatoes', [tomatoes], 'winco', lookupWithTomato).mergeItemId).toBe(
+      tomatoes.id,
+    );
+  });
+
+  test('the aisle chip shows only for manual items in Other that the catalog does not know', () => {
+    expect(needsAisle(item({ name: 'Tomatoes', is_manual: true }), lookup)).toBe(true);
+    // The catalog knows it, even as Other: picked on purpose.
+    expect(needsAisle(item({ name: 'Twine', is_manual: true }), lookup)).toBe(false);
+    expect(
+      needsAisle(item({ name: 'Tomatoes', is_manual: true, category: 'Produce' }), lookup),
+    ).toBe(false);
+    expect(needsAisle(item({ name: 'Tomatoes', is_manual: false }), lookup)).toBe(false);
   });
 });

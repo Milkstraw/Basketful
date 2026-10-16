@@ -1,5 +1,6 @@
 // Shopping mode view logic (spec 4.8). Pure: the plan's items and a store's
 // aisle order in, what a store tab shows out.
+import { buildAliasIndex, typedNameKey, type AliasIndex } from '@/lib/ingredients/normalize';
 import { formatLiquid, formatQuantity, isMeasured, systemOf, type UnitSystem } from '@/lib/units';
 
 export interface ItemSource {
@@ -113,6 +114,73 @@ export function aisleGroups(
       items: mine.filter((i) => i.category === category).sort(rowOrder),
     }))
     .filter((g) => g.items.length > 0);
+}
+
+/** A catalog row as quick-add needs it (#73). */
+export interface CatalogPlacement {
+  canonical_name: string;
+  aliases: string[];
+  category: string;
+}
+
+export interface CatalogLookup {
+  index: AliasIndex;
+  /** canonical_name -> category */
+  categories: Map<string, string>;
+}
+
+export function catalogLookup(rows: CatalogPlacement[]): CatalogLookup {
+  return {
+    index: buildAliasIndex(rows),
+    categories: new Map(rows.map((r) => [r.canonical_name, r.category])),
+  };
+}
+
+/** The key a typed name is looked up, merged and learned under (#73): "Eggs" is `egg`. */
+export function catalogKey(name: string, lookup: CatalogLookup): string {
+  return typedNameKey(name, lookup.index);
+}
+
+/** Quick-added names (#73): the first letter up, the rest as typed. */
+export function sentenceCase(name: string): string {
+  const trimmed = name.trim();
+  return trimmed.charAt(0).toUpperCase() + trimmed.slice(1);
+}
+
+export interface QuickAddPlacement {
+  name: string;
+  category: string;
+  /** A row on this store's list with the same key: merge into it instead. */
+  mergeItemId: string | null;
+}
+
+/**
+ * Where a quick-added name goes (#73): the catalog's aisle if it knows the
+ * name, else Other; and the row already on this store's list under the same
+ * key, if there is one. The name shown is the one typed, sentence-cased.
+ */
+export function quickAddPlacement(
+  typed: string,
+  items: ShopItem[],
+  storeId: string,
+  lookup: CatalogLookup,
+): QuickAddPlacement {
+  const key = catalogKey(typed, lookup);
+  const existing = items.find((i) => i.store_id === storeId && catalogKey(i.name, lookup) === key);
+  return {
+    name: sentenceCase(typed),
+    category: lookup.categories.get(key) ?? 'Other',
+    mergeItemId: existing?.id ?? null,
+  };
+}
+
+/** The "Pick aisle" chip (#73): a manual item in Other that the catalog does not know. */
+export function needsAisle(item: ShopItem, lookup: CatalogLookup): boolean {
+  return (
+    item.is_manual &&
+    item.category === 'Other' &&
+    !lookup.categories.has(catalogKey(item.name, lookup))
+  );
 }
 
 /** The collapsed staples summary at the top of a store tab (4.8), same order as the aisles. */

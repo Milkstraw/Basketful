@@ -1044,7 +1044,9 @@ export type Database = {
       plan_visible: { Args: { plan_id: string }; Returns: boolean };
       quick_add_item: {
         Args: {
+          p_category?: string;
           p_household_id: string;
+          p_merge_item_id?: string;
           p_name: string;
           p_store_id: string;
           p_week_start: string;
@@ -1075,7 +1077,12 @@ export type Database = {
       seed_household: { Args: { p_household_id: string }; Returns: undefined };
       set_default_store: { Args: { p_store_id: string }; Returns: undefined };
       set_item_placement: {
-        Args: { p_category: string; p_item_id: string; p_store_id: string };
+        Args: {
+          p_catalog_name?: string;
+          p_category: string;
+          p_item_id: string;
+          p_store_id: string;
+        };
         Returns: undefined;
       };
       set_plan_day: {

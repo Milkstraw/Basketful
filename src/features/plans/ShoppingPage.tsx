@@ -1,6 +1,8 @@
 // Shopping mode (spec 4.8, screen 7): store tabs, aisle cards, staples
 // summary, quick-add, and the long-press sheet whose category and store
 // pickers write back to the catalog through the `set_item_placement` RPC.
+// Quick-add files by the catalog, and an item it does not know gets a
+// "Pick aisle" chip that teaches it (#73).
 import { useEffect, useRef, useState } from 'react';
 import {
   CalendarDays,
@@ -42,12 +44,18 @@ import { usePlan } from './api';
 import {
   DEFAULT_AISLE_ORDER,
   aisleGroups,
+  catalogKey,
+  catalogLookup,
   itemQuantity,
+  needsAisle,
+  quickAddPlacement,
   staples as staplesOf,
   storeCounts,
+  type CatalogLookup,
   type ShopItem,
 } from './shop';
 import {
+  useCatalogLookup,
   useDeleteItem,
   usePlanItems,
   usePlanItemsRealtime,
@@ -63,6 +71,8 @@ import {
 import { activeWeekStart, addDays, isDateString, weekRangeLabel } from './weeks';
 
 const lastTabKey = (householdId: string) => `basketful:shop-tab:${householdId}`;
+// Until the catalog loads, quick-add still merges by name and files under Other.
+const NO_CATALOG = catalogLookup([]);
 
 /** /shop opens this week's list (spec 12 nav). Spec: docs/specs/FIX-open-on-current-week.md. */
 export function ShopRedirect() {
@@ -136,7 +146,7 @@ function Chip({
       aria-pressed={active}
       onClick={onClick}
       className={cn(
-        'inline-flex min-h-11 shrink-0 items-center rounded-[22px] px-4 text-[14px] font-medium whitespace-nowrap',
+        'inline-flex min-h-12 shrink-0 items-center rounded-[22px] px-4 text-[14px] font-medium whitespace-nowrap',
         active ? 'bg-ink text-surface' : 'bg-bg-top text-ink',
       )}
     >
@@ -149,12 +159,15 @@ function ItemRow({
   item,
   planId,
   onOpenSheet,
+  onPickAisle,
   sourcesHref,
   system,
 }: {
   item: ShopItem;
   planId: string;
   onOpenSheet: () => void;
+  /** Set when the catalog does not know the item: shows the "Pick aisle" chip (#73). */
+  onPickAisle?: () => void;
   system: UnitSystem;
   sourcesHref: string | null;
 }) {
@@ -208,6 +221,18 @@ function ItemRow({
             <span className="text-meta text-muted">{item.purchase_display}</span>
           )}
         </span>
+        {onPickAisle && !item.is_checked && (
+          <button
+            type="button"
+            onClick={(e) => {
+              e.stopPropagation();
+              onPickAisle();
+            }}
+            className="inline-flex min-h-12 w-fit items-center rounded-pill bg-surface px-4 text-[14px] font-medium text-ink"
+          >
+            Pick aisle
+          </button>
+        )}
       </div>
       <span
         onClick={toggle}
@@ -235,12 +260,14 @@ function ItemSheet({
   stores,
   planId,
   system,
+  lookup,
   onClose,
 }: {
   item: ShopItem | null;
   stores: Store[];
   planId: string;
   system: UnitSystem;
+  lookup: CatalogLookup | undefined;
   onClose: () => void;
 }) {
   // Local overrides, null until touched; the parent remounts this (key={editing?.id})
@@ -277,7 +304,13 @@ function ItemSheet({
       }
       if (categoryValue !== item.category || storeIdValue !== item.store_id) {
         tasks.push(
-          setPlacement.mutateAsync({ id: item.id, category: categoryValue, storeId: storeIdValue }),
+          setPlacement.mutateAsync({
+            id: item.id,
+            category: categoryValue,
+            storeId: storeIdValue,
+            // A recipe item's name is already its key; a typed one is not (#73).
+            catalogName: item.is_manual ? catalogKey(item.name, lookup ?? NO_CATALOG) : undefined,
+          }),
         );
       }
       await Promise.all(tasks);
@@ -373,23 +406,81 @@ function ItemSheet({
   );
 }
 
+/**
+ * The "Pick aisle" sheet (#73): one tap on an aisle files the item there and
+ * teaches the catalog, so the next quick-add of the name lands there itself.
+ */
+function AisleSheet({
+  item,
+  planId,
+  lookup,
+  onClose,
+}: {
+  item: ShopItem | null;
+  planId: string;
+  lookup: CatalogLookup;
+  onClose: () => void;
+}) {
+  const setPlacement = useSetItemPlacement(planId);
+  if (!item) return null;
+  const pick = (category: string) => {
+    // One pick per open sheet: a second tap while the first is saving would race it.
+    if (setPlacement.isPending) return;
+    setPlacement.mutate(
+      {
+        id: item.id,
+        category,
+        storeId: item.store_id!,
+        catalogName: catalogKey(item.name, lookup),
+      },
+      {
+        onSuccess: onClose,
+        onError: (error) => {
+          reportError(error, { action: 'pick aisle' });
+          toast.error('Could not save. Try again.');
+        },
+      },
+    );
+  };
+  return (
+    <Sheet open onOpenChange={(open) => !open && onClose()}>
+      <SheetContent className="max-h-[90dvh] overflow-y-auto">
+        <SheetHeader className="p-0">
+          <SheetTitle>Which aisle is {item.name} in?</SheetTitle>
+          <SheetDescription>Next time it goes there by itself.</SheetDescription>
+        </SheetHeader>
+        <div className="flex flex-wrap gap-1.5">
+          {DEFAULT_AISLE_ORDER.map((c) => (
+            <Chip key={c} active={c === item.category} onClick={() => pick(c)}>
+              {c}
+            </Chip>
+          ))}
+        </div>
+      </SheetContent>
+    </Sheet>
+  );
+}
+
 function QuickAdd({
   store,
   householdId,
   week,
+  items,
+  lookup,
 }: {
   store: Store;
   householdId: string | undefined;
   week: string;
+  items: ShopItem[];
+  lookup: CatalogLookup;
 }) {
   const [text, setText] = useState('');
   const add = useQuickAddItem();
   const submit = (e: React.FormEvent) => {
     e.preventDefault();
-    const name = text.trim();
-    if (!name) return;
+    if (!text.trim()) return;
     add.mutate(
-      { householdId, week, storeId: store.id, name },
+      { householdId, week, storeId: store.id, ...quickAddPlacement(text, items, store.id, lookup) },
       { onError: () => toast.error('Could not add that item. Try again.') },
     );
     setText('');
@@ -482,7 +573,9 @@ export function ShoppingPage() {
   const items = usePlanItems(planId, syncDown);
   const stores = useStores(householdId);
   const system = usePlanDefaults(householdId).data?.unitSystem ?? 'us';
+  const catalog = useCatalogLookup(householdId);
   const [editing, setEditing] = useState<ShopItem | null>(null);
+  const [picking, setPicking] = useState<ShopItem | null>(null);
   const [staplesOpen, setStaplesOpen] = useState(false);
 
   const storeParam = searchParams.get('store');
@@ -616,7 +709,13 @@ export function ShoppingPage() {
 
         {selected && (
           <div className="flex flex-col gap-3" data-motion-group>
-            <QuickAdd store={selected} householdId={householdId} week={week} />
+            <QuickAdd
+              store={selected}
+              householdId={householdId}
+              week={week}
+              items={allItems}
+              lookup={catalog.data ?? NO_CATALOG}
+            />
 
             {/*
             A week with no list at all said so twice: once for the week and
@@ -669,6 +768,11 @@ export function ShoppingPage() {
                             item={item}
                             planId={planId!}
                             onOpenSheet={() => setEditing(item)}
+                            onPickAisle={
+                              catalog.data && needsAisle(item, catalog.data)
+                                ? () => setPicking(item)
+                                : undefined
+                            }
                             sourcesHref={sourcesHref(item)}
                             system={system}
                           />
@@ -703,8 +807,18 @@ export function ShoppingPage() {
         stores={storeList}
         planId={planId ?? ''}
         system={system}
+        lookup={catalog.data}
         onClose={() => setEditing(null)}
       />
+      {catalog.data && (
+        <AisleSheet
+          key={picking?.id}
+          item={picking}
+          planId={planId ?? ''}
+          lookup={catalog.data}
+          onClose={() => setPicking(null)}
+        />
+      )}
     </>
   );
 }
