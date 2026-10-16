@@ -1,7 +1,11 @@
 import { describe, expect, test } from 'vitest';
 import {
+  eventTitle,
   notificationTitle,
+  planListEvents,
   planNotifications,
+  type ListEventKind,
+  type PendingEvent,
   type PendingItem,
   type PushTarget,
 } from './listNotifications';
@@ -137,5 +141,73 @@ describe('planNotifications', () => {
       title: 'Sarah has added an item to the list!',
       url: '/plan/2026-10-04/shop',
     });
+  });
+});
+
+describe('list events (#130)', () => {
+  const event = (
+    id: string,
+    kind: ListEventKind,
+    minutesAgo = 1,
+    over: Partial<PendingEvent> = {},
+  ): PendingEvent => ({
+    id,
+    plan_id: 'p1',
+    week_start: '2026-10-04',
+    household_id: 'h1',
+    kind,
+    actor: SARAH,
+    actor_name: 'Sarah',
+    plan_status: 'shopping',
+    created_at: ago(minutesAgo),
+    ...over,
+  });
+
+  test('titles, with Someone when there is no name', () => {
+    expect(eventTitle('list_finished', 'Sarah')).toBe('Sarah finished the shopping list!');
+    expect(eventTitle('list_made', 'Sarah')).toBe("Sarah made this week's shopping list.");
+    expect(eventTitle('list_finished', null)).toBe('Someone finished the shopping list!');
+  });
+
+  test('sent straight away to every device but the actor’s, opening that week’s Shop', () => {
+    const plan = planListEvents({ events: [event('e1', 'list_finished', 0)], subscriptions }, NOW);
+    expect(plan.send).toEqual([
+      {
+        eventId: 'e1',
+        title: 'Sarah finished the shopping list!',
+        url: '/plan/2026-10-04/shop',
+        subscriptions: [device(WILL, 'will-phone'), device(WILL, 'will-laptop')],
+      },
+    ]);
+    expect(plan.markOnly).toEqual({ expired: [], noRecipients: [] });
+  });
+
+  test('a finished list is still sent when the week was finished after it', () => {
+    const plan = planListEvents(
+      { events: [event('e1', 'list_finished', 1, { plan_status: 'done' })], subscriptions },
+      NOW,
+    );
+    expect(plan.send.map((g) => g.eventId)).toEqual(['e1']);
+  });
+
+  test('a list made on a finished week is marked without sending', () => {
+    const plan = planListEvents(
+      { events: [event('e1', 'list_made', 1, { plan_status: 'done' })], subscriptions },
+      NOW,
+    );
+    expect(plan.send).toEqual([]);
+    expect(plan.markOnly.expired).toEqual(['e1']);
+  });
+
+  test('two hours old: expired; nobody else subscribed: marked without sending', () => {
+    const plan = planListEvents(
+      {
+        events: [event('old', 'list_made', 120), event('lonely', 'list_finished')],
+        subscriptions: [device(SARAH, 'sarah-phone')],
+      },
+      NOW,
+    );
+    expect(plan.send).toEqual([]);
+    expect(plan.markOnly).toEqual({ expired: ['old'], noRecipients: ['lonely'] });
   });
 });

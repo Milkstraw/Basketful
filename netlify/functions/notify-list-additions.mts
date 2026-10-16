@@ -1,8 +1,9 @@
 import type { Config } from '@netlify/functions';
 import webpush from 'web-push';
 import {
+  planListEvents,
   planNotifications,
-  type Group,
+  type PendingEvent,
   type PendingItem,
   type PushTarget,
 } from './lib/listNotifications';
@@ -13,7 +14,8 @@ import { logEvent, reportError } from './lib/report';
 // pure planner decide (5 quiet minutes, 2-hour expiry), sends with web-push,
 // prunes dead devices, and marks what it dealt with. Runs only on published
 // deploys; invoke by hand with `netlify functions:invoke notify-list-additions`.
-// Spec: docs/specs/71-list-push-notifications.md.
+// #130: the same run also announces a finished list and this week's list.
+// Spec: docs/specs/71-list-push-notifications.md, 130-list-milestone-notifications.md.
 
 interface SendResult {
   delivered: boolean;
@@ -22,7 +24,11 @@ interface SendResult {
   failed: number;
 }
 
-async function sendGroup(group: Group): Promise<SendResult> {
+async function sendGroup(group: {
+  title: string;
+  url: string;
+  subscriptions: PushTarget[];
+}): Promise<SendResult> {
   const payload = JSON.stringify({ title: group.title, url: group.url });
   const results = await Promise.allSettled(
     group.subscriptions.map((s) =>
@@ -73,7 +79,7 @@ export default async () => {
     authorization: `Bearer ${key}`,
     'content-type': 'application/json',
   };
-  const stats = { groups: 0, sent: 0, pruned: 0, expired: 0 };
+  const stats = { groups: 0, events: 0, sent: 0, pruned: 0, expired: 0, events_expired: 0 };
   try {
     webpush.setVapidDetails(subject, publicKey, privateKey);
     const res = await fetch(`${url}/rest/v1/rpc/list_pending_list_additions`, {
@@ -83,17 +89,29 @@ export default async () => {
       signal: AbortSignal.timeout(8000),
     });
     if (!res.ok) throw new Error(`list_pending_list_additions: ${res.status} ${await res.text()}`);
-    const input = (await res.json()) as { items: PendingItem[]; subscriptions: PushTarget[] };
-    const plan = planNotifications(input, new Date());
+    const input = (await res.json()) as {
+      items: PendingItem[];
+      events?: PendingEvent[];
+      subscriptions: PushTarget[];
+    };
+    const now = new Date();
+    const plan = planNotifications(input, now);
+    const eventPlan = planListEvents(
+      { events: input.events ?? [], subscriptions: input.subscriptions },
+      now,
+    );
     stats.groups = plan.send.length;
+    stats.events = eventPlan.send.length;
     stats.expired = plan.markOnly.expired.length;
+    stats.events_expired = eventPlan.markOnly.expired.length;
 
     const toMark = [...plan.markOnly.expired, ...plan.markOnly.noRecipients];
+    const eventsToMark = [...eventPlan.markOnly.expired, ...eventPlan.markOnly.noRecipients];
     const gone: string[] = [];
     let failed = 0;
     // In parallel, groups and prunes alike: each send has an 8 s timeout and
     // the function 30 s, so a slow push service must not starve the mark.
-    const results = await Promise.all(plan.send.map(sendGroup));
+    const results = await Promise.all([...plan.send, ...eventPlan.send].map(sendGroup));
     results.forEach((result, i) => {
       stats.sent += result.sent;
       failed += result.failed;
@@ -102,7 +120,9 @@ export default async () => {
       // reselecting: an item added meanwhile starts the next group. Two
       // overlapping runs can both send a group; a duplicate beats a
       // notification lost between a mark and a failed send.
-      if (result.delivered) toMark.push(...plan.send[i]!.itemIds);
+      if (!result.delivered) return;
+      if (i < plan.send.length) toMark.push(...plan.send[i]!.itemIds);
+      else eventsToMark.push(eventPlan.send[i - plan.send.length]!.eventId);
     });
 
     await Promise.all(
@@ -128,10 +148,19 @@ export default async () => {
       });
       if (!mark.ok) throw new Error(`mark notified: ${mark.status} ${await mark.text()}`);
     }
+    if (eventsToMark.length > 0) {
+      const mark = await fetch(`${url}/rest/v1/list_events?id=in.(${eventsToMark.join(',')})`, {
+        method: 'PATCH',
+        headers,
+        body: JSON.stringify({ notified_at: new Date().toISOString() }),
+        signal: AbortSignal.timeout(8000),
+      });
+      if (!mark.ok) throw new Error(`mark events: ${mark.status} ${await mark.text()}`);
+    }
 
     // Nothing delivered at all and something other than a dead device failed:
     // the push service or the keys are the problem. The next run retries.
-    const allFailed = plan.send.length > 0 && stats.sent === 0 && failed > 0;
+    const allFailed = results.length > 0 && stats.sent === 0 && failed > 0;
     if (allFailed) {
       reportError(new Error(`notify-list-additions: all ${failed} sends failed`), {
         event: 'notify_list_additions',

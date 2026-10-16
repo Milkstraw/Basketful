@@ -10,6 +10,14 @@ import type { Release } from '@/lib/releases';
 
 export const RELEASE_NOTES: Release[] = [
   {
+    version: '1.7.0',
+    date: '2026-10-16',
+    new: [
+      'You now get a notification when someone finishes the shopping list, and when someone makes this week’s list.',
+    ],
+    fixed: [],
+  },
+  {
     version: '1.6.0',
     date: '2026-10-16',
     new: [
