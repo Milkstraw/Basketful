@@ -58,7 +58,7 @@ migration that has been applied anywhere.
 | 0037   | #71   | list notifications               | merged  |
 | 0038   | #73   | quick add categorize             | merged  |
 | 0039   | #130  | list milestone notifications     | merged  |
-| 0040   | #133  | finish and cooked                | claimed |
+| 0040   | #133  | finish and cooked                | merged  |
 
 Notes:
 

@@ -1,5 +1,6 @@
--- P2-10: finish_plan marks the plan done, counts cooked recipes exactly once
--- when called twice (spec 10), and rolls unbought items into next week.
+-- P2-10: finish_plan marks the plan done and rolls unbought items into next
+-- week, once even when called twice (spec 10). Since #133 it leaves cooked
+-- stats alone; "Everything's cooked" (0040) counts them.
 begin;
 create extension if not exists pgtap with schema extensions;
 select plan(9);
@@ -70,14 +71,14 @@ select is(
 );
 select results_eq(
   $$ select cooked_count from public.recipes r join ids on ids.id = r.id order by ids.label $$,
-  $$ values (1), (1) $$,
-  'cooked_count goes up exactly once per recipe after two calls, even for a recipe on the plan twice'
+  $$ values (0), (0) $$,
+  'finishing shopping does not count recipes as cooked (#133)'
 );
 select is(
-  (select count(*) from public.recipes where last_cooked_at is null
+  (select count(*) from public.recipes where last_cooked_at is not null
      and household_id = '10000000-0000-0000-0000-000000000000'),
   0::bigint,
-  'last_cooked_at is set on every recipe'
+  'finishing shopping does not set last_cooked_at (#133)'
 );
 select results_eq(
   $$ select it.name, it.store_id, it.quantity_display, it.category, it.is_manual

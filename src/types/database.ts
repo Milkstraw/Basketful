@@ -357,6 +357,7 @@ export type Database = {
           created_at: string;
           day: number | null;
           id: string;
+          ingredients_bought: boolean;
           plan_id: string;
           position: number;
           recipe_id: string;
@@ -368,6 +369,7 @@ export type Database = {
           created_at?: string;
           day?: number | null;
           id?: string;
+          ingredients_bought?: boolean;
           plan_id: string;
           position?: number;
           recipe_id: string;
@@ -379,6 +381,7 @@ export type Database = {
           created_at?: string;
           day?: number | null;
           id?: string;
+          ingredients_bought?: boolean;
           plan_id?: string;
           position?: number;
           recipe_id?: string;
@@ -412,6 +415,7 @@ export type Database = {
       };
       plans: {
         Row: {
+          cooked_at: string | null;
           created_at: string;
           generated_at: string | null;
           household_id: string;
@@ -422,6 +426,7 @@ export type Database = {
           week_start: string;
         };
         Insert: {
+          cooked_at?: string | null;
           created_at?: string;
           generated_at?: string | null;
           household_id: string;
@@ -432,6 +437,7 @@ export type Database = {
           week_start: string;
         };
         Update: {
+          cooked_at?: string | null;
           created_at?: string;
           generated_at?: string | null;
           household_id?: string;
@@ -1043,6 +1049,10 @@ export type Database = {
       delete_store: { Args: { p_store_id: string }; Returns: undefined };
       ensure_plan: {
         Args: { p_household_id: string; p_week_start: string };
+        Returns: string;
+      };
+      finish_cooking: {
+        Args: { p_moves: Json; p_plan_id: string };
         Returns: string;
       };
       finish_plan: {
