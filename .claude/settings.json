@@ -1,4 +1,13 @@
 {
+  "permissions": {
+    "allow": [
+      "Bash(npx supabase link *)",
+      "Bash(npx supabase db push *)",
+      "Bash(npx supabase migration list *)",
+      "Bash(jq *)",
+      "Bash(curl * https://api.supabase.com/v1/projects/xticnjdvrycalxmxzlhr/database/query *)"
+    ]
+  },
   "hooks": {
     "SessionStart": [
       {
