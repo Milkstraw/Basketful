@@ -224,10 +224,11 @@ any meal that was never made. Nothing handles meals that didn't get cooked.
 - `planLines` filter: `recipes.filter((r) => !r.ingredients_bought)` before the
   sort. `ListRecipe` gains the field, and `listApi.ts` selects it.
 - Reuse `components/ui/sheet.tsx` and `dialog.tsx`, as `RearrangeSheet` does.
-  There is no switch component: the "add again" control is a
-  `components/ui/checkbox.tsx` row, 48 px tall. Don't add a dependency.
-- The ShoppingPage button sits after the aisle groups, inside the selected
-  store's view, so it shows on whichever store tab is open.
+  The "add again" control is a `components/ui/checkbox.tsx` row, 48 px tall,
+  matching the "Move" tick above it, rather than `components/Switch`. Don't
+  add a dependency.
+- The ShoppingPage button sits at the bottom of the list, below whichever
+  store tab is open. A finished week shows "Shopping is done." there instead.
 - Built on top of `feat/130-list-milestone-notifications` (#130, `0039`), at
   the owner's request, so both ship as 1.7.0. #130's "list finished" trigger
   ignores done plans and never touches `plan_recipes`, so the two don't
