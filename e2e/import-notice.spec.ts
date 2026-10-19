@@ -25,22 +25,29 @@ async function expectAddByHandLooksLikeAButton(page: Page) {
   await page.getByLabel('Recipe link').fill('https://recipes.example.com/refused');
   await page.getByRole('button', { name: 'Get recipe' }).click();
 
-  const message = page.getByText('The site refused the request. Add this recipe by hand.');
+  const message = page.getByText(
+    'The site refused the request. Paste the recipe text instead, or add it by hand.',
+  );
   await expect(message).toBeVisible();
   const box = page.getByRole('status').filter({ has: message });
+  // #99 put "Paste the recipe instead" first, with Add by hand beside it.
+  const first = box.getByRole('button', { name: 'Paste the recipe instead' });
   const button = box.getByRole('link', { name: 'Add by hand' });
 
-  const [boxRect, messageRect, buttonRect] = await Promise.all([
+  const [boxRect, messageRect, firstRect, buttonRect] = await Promise.all([
     box.boundingBox(),
     message.boundingBox(),
+    first.boundingBox(),
     button.boundingBox(),
   ]);
-  // Under the message, aligned to its left edge, and only as wide as its label.
-  expect(Math.abs(buttonRect!.x - messageRect!.x)).toBeLessThanOrEqual(1);
-  expect(buttonRect!.y).toBeGreaterThan(messageRect!.y);
-  expect(buttonRect!.width).toBeLessThan(boxRect!.width / 2);
-  // A thumb-sized target.
-  expect(buttonRect!.height).toBeGreaterThanOrEqual(48);
+  // Under the message, the first aligned to its left edge, each only as wide as its label.
+  expect(Math.abs(firstRect!.x - messageRect!.x)).toBeLessThanOrEqual(1);
+  for (const rect of [firstRect!, buttonRect!]) {
+    expect(rect.y).toBeGreaterThan(messageRect!.y);
+    expect(rect.width).toBeLessThan(boxRect!.width * 0.75);
+    // A thumb-sized target.
+    expect(rect.height).toBeGreaterThanOrEqual(48);
+  }
 
   // A fill that stands off the box, in the light theme and the dark one.
   const fill = (el: Element) => getComputedStyle(el).backgroundColor;

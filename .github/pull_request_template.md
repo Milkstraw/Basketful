@@ -6,6 +6,8 @@ Closes #
 
 **Spec:** <!-- the issue body, or docs/specs/<issue#>-<slug>.md -->
 
+**Release:** <!-- the version this PR ships, as in src/features/releases/notes.ts, or "none" if a user would not notice the change -->
+
 ## Acceptance criteria
 
 <!-- Each criterion from the spec, verbatim, with the test or manual check that covers it. -->

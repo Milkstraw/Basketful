@@ -1,25 +1,113 @@
 // REL-01: what changed in each release, newest first, in words a household
 // using the app would recognise. Only what a user would notice: no refactors,
-// no task ids. See CLAUDE.md "Release notes" for when and how to add a line.
+// no task ids. See CLAUDE.md "Release notes": every PR with such a change adds
+// its own versioned entry here and bumps package.json in the same commit;
+// notes.test.ts holds the two together.
 //
-// Work merged but not released goes under a `{ version: 'next', date: '' }`
-// entry at the top, which the app never shows. Releasing renames it, dates it,
-// and bumps package.json in the same commit; notes.test.ts holds the two
-// together.
+// A `{ version: 'next', date: '' }` entry at the top is still accepted, and
+// the app never shows it, but changes no longer wait there.
 import type { Release } from '@/lib/releases';
 
 export const RELEASE_NOTES: Release[] = [
   {
-    version: 'next',
-    date: '',
+    version: '1.7.1',
+    date: '2026-10-19',
+    new: [],
+    fixed: [
+      'A recipe now opens, and goes on the plan, at the servings it makes instead of a default from Settings.',
+      'A recipe opened from the plan shows the servings planned, and changing them there updates the plan and the shopping list.',
+    ],
+  },
+  {
+    version: '1.7.0',
+    date: '2026-10-16',
+    new: [
+      'You now get a notification when someone finishes the shopping list, and when someone makes this week’s list.',
+      'Finish shopping now lives at the bottom of the shopping list, and no longer counts the week’s meals as cooked.',
+      'The plan has a new Everything’s cooked button: meals you did not get to move to next week, and you choose whether their ingredients go back on the list.',
+    ],
+    fixed: [],
+  },
+  {
+    version: '1.6.0',
+    date: '2026-10-16',
+    new: [
+      'Items you add to the shopping list now go straight to their aisle when the app knows them, so milk lands in Dairy & Eggs instead of Other.',
+      'An item the app does not know yet shows a Pick aisle button; pick once and it goes there by itself next time.',
+      'Adding something that is already on the list no longer adds it twice: the item already there comes back unticked.',
+      'Items you add start with a capital letter.',
+    ],
+    fixed: [],
+  },
+  {
+    version: '1.5.1',
+    date: '2026-10-15',
+    new: [],
+    fixed: [
+      'List notifications now arrive 5 to 10 minutes after the last item is added, instead of 10 to 15.',
+    ],
+  },
+  {
+    version: '1.5.0',
+    date: '2026-10-11',
+    new: [
+      'Add recipe now offers Paste text and Upload a PDF as their own pages, next to From a link and By hand.',
+    ],
+    fixed: [],
+  },
+  {
+    version: '1.4.2',
+    date: '2026-10-11',
+    new: [],
+    fixed: [
+      'The amount box under each ingredient now takes fractions and decimals like 1/2 or 1.5, and shows them as ½ or 1 ½.',
+    ],
+  },
+  {
+    version: '1.4.1',
+    date: '2026-10-11',
+    new: [],
+    fixed: [
+      'In recipes you import or type in, ingredients written like "carrots sliced into halfmoons" or "salt or to taste" now keep the prep as a note, so the name is just "carrots" or "salt" and adds up on the shopping list.',
+    ],
+  },
+  {
+    version: '1.4.0',
+    date: '2026-10-11',
+    new: [
+      'You can now give yourself a name, under Your name at the top of Settings; the app asks for it once if you have not picked one.',
+      'The Home Screen app can notify you when someone adds items to a store’s list; turn it on from the card in your library or in Settings.',
+    ],
+    fixed: [],
+  },
+  {
+    version: '1.3.0',
+    date: '2026-10-06',
+    new: [
+      'A recipe saved as a PDF can now be imported, and the PDF never leaves your phone.',
+      'When a PDF cannot be read, the message shows an error code: tap it to copy it and send it over.',
+    ],
+    fixed: [],
+  },
+  {
+    version: '1.2.0',
+    date: '2026-10-05',
+    new: [
+      'When a recipe site will not let the app read a link, you can paste the recipe text from the page instead.',
+    ],
+    fixed: [],
+  },
+  {
+    version: '1.1.0',
+    date: '2026-10-05',
     new: [
       'Each step of a recipe, and Cook mode, now lists the ingredients that step uses, with amounts; anything no step uses shows as Also needed.',
       'Step ingredient lists know common other names, like scallions for green onions and coriander for cilantro.',
       'The recipe form warns about ingredients no step mentions and names that look broken, and Settings lists Recipes to check.',
     ],
     fixed: [
-      'A recipe now opens, and goes on the plan, at the servings it makes instead of a default from Settings.',
-      'A recipe opened from the plan shows the servings planned, and changing them there updates the plan and the shopping list.',
+      'Water, milk, broth and other liquids written as "8 oz" now add up with the cups on the shopping list, shown in fluid ounces; a Liquid checkbox in the ingredient settings says which ingredients count.',
+      'The shopping list now counts "medium carrots" and "carrots" as one item, and shows a small bunch of cilantro as a bunch.',
       'Adding an item to the shopping list now works on a week with nothing planned yet.',
       'Imported amounts written as a sum, like ¼ cup + 2 tbsp, now come in as one amount.',
       'Tapping Plan or Shop while already on it no longer slides the screen away and back.',

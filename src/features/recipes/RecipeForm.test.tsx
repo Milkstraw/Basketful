@@ -1,11 +1,14 @@
 import { fireEvent, render, screen } from '@testing-library/react';
 import { describe, expect, test, vi } from 'vitest';
+import { buildAliasIndex, type AliasIndex } from '@/lib/ingredients/normalize';
 import type { IngredientRow } from './api';
 import { RecipeForm, type FormAction } from './RecipeForm';
 
+const catalog = vi.hoisted(() => ({ aliases: undefined as AliasIndex | undefined }));
+
 vi.mock('./api', () => ({
   useTagVocabulary: () => ({ data: [] }),
-  useAliasIndex: () => ({ data: undefined }),
+  useAliasIndex: () => ({ data: catalog.aliases }),
   useCreateTag: () => ({ mutateAsync: vi.fn() }),
 }));
 vi.mock('./detailApi', () => ({ usePlanDefaults: () => ({ data: undefined }) }));
@@ -97,6 +100,94 @@ test('a row with a name and no quantity or unit saves', () => {
     name: 'Salt',
     quantity: null,
     unit: null,
+  });
+});
+
+// #83: the catalog folds sizes away for the grocery list through aliases. The
+// recipe is not the list: what it said is what it keeps.
+describe('saving a size or packaging name', () => {
+  const save = (text: string) => {
+    catalog.aliases = buildAliasIndex([
+      { canonical_name: 'carrot', aliases: ['medium carrot'] },
+      { canonical_name: 'cilantro', aliases: ['small bunch cilantro'] },
+      { canonical_name: 'egg', aliases: ['large egg', 'eggs'] },
+      { canonical_name: 'green onion', aliases: ['scallion'] },
+    ]);
+    const onSubmit = renderForm();
+    fireEvent.change(ingredients(), { target: { value: text } });
+    fireEvent.blur(ingredients());
+    fireEvent.click(screen.getByRole('button', { name: 'Save recipe' }));
+    catalog.aliases = undefined;
+    return (onSubmit.mock.calls[0]![0].ingredients as IngredientRow[]).map((r) => r.name);
+  };
+
+  test('keeps its size, whatever the catalog says', () => {
+    expect(save('4 medium carrots\n1 small bunch cilantro\n2 large eggs')).toEqual([
+      'medium carrot',
+      'small bunch cilantro',
+      'large egg',
+    ]);
+  });
+
+  test('a plain name still takes its catalog name', () => {
+    expect(save('2 eggs\n3 scallions')).toEqual(['egg', 'green onion']);
+  });
+});
+
+// #121: the amount box takes a fraction or a decimal as it is typed.
+describe('typing an amount into a row', () => {
+  const typeAmount = (...steps: string[]) => {
+    const onSubmit = renderForm();
+    fireEvent.change(ingredients(), { target: { value: 'black pepper' } });
+    fireEvent.blur(ingredients());
+    const box = screen.getByLabelText('Quantity for black pepper') as HTMLInputElement;
+    fireEvent.focus(box);
+    const seen = steps.map((value) => {
+      fireEvent.change(box, { target: { value } });
+      return box.value;
+    });
+    fireEvent.blur(box);
+    fireEvent.click(screen.getByRole('button', { name: 'Save recipe' }));
+    const [saved] = onSubmit.mock.calls[0]![0].ingredients as IngredientRow[];
+    return { seen, shown: box.value, saved: saved!.quantity };
+  };
+
+  test('"1/2" keeps each keystroke, shows ½ once left, and saves 0.5', () => {
+    expect(typeAmount('1', '1/', '1/2')).toEqual({
+      seen: ['1', '1/', '1/2'],
+      shown: '½',
+      saved: 0.5,
+    });
+  });
+
+  test('"1.5" keeps its point and saves 1.5', () => {
+    expect(typeAmount('1', '1.', '1.5')).toEqual({
+      seen: ['1', '1.', '1.5'],
+      shown: '1 ½',
+      saved: 1.5,
+    });
+  });
+
+  test('text that is no amount goes back to the last amount', () => {
+    expect(typeAmount('2', '2x')).toMatchObject({ shown: '2', saved: 2 });
+  });
+
+  test('an emptied box clears the amount', () => {
+    expect(typeAmount('2', '')).toMatchObject({ shown: '', saved: null });
+  });
+
+  test('a metric decimal shows as itself, and stays itself when the box is touched', () => {
+    const onSubmit = renderForm();
+    fireEvent.change(ingredients(), { target: { value: '1.2 kg flour' } });
+    fireEvent.blur(ingredients());
+    const box = screen.getByLabelText('Quantity for 1.2 kg flour') as HTMLInputElement;
+    expect(box.value).toBe('1.2');
+    fireEvent.focus(box);
+    fireEvent.change(box, { target: { value: '1.' } });
+    fireEvent.change(box, { target: { value: '1.2' } });
+    fireEvent.blur(box);
+    fireEvent.click(screen.getByRole('button', { name: 'Save recipe' }));
+    expect((onSubmit.mock.calls[0]![0].ingredients as IngredientRow[])[0]!.quantity).toBe(1.2);
   });
 });
 

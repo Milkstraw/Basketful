@@ -10,7 +10,7 @@ import { randomId } from '@/lib/id';
 import { reportError } from '@/lib/report';
 import type { Json } from '@/types/database';
 import { planKey } from './api';
-import type { ShopItem } from './shop';
+import { catalogLookup, type CatalogLookup, type ShopItem } from './shop';
 
 /**
  * In-flight toggle writes per item id, counted so overlapping taps on one
@@ -56,7 +56,7 @@ async function fetchPlanItems(planId: string): Promise<ShopItem[]> {
     .from('plan_items')
     .select(
       `id, store_id, name, quantity, unit, quantity_display, purchase_display, category,
-       is_checked, is_skipped, is_manual, is_staple, is_optional, sources, position`,
+       is_checked, is_skipped, is_manual, is_staple, is_liquid, is_optional, sources, position`,
     )
     .eq('plan_id', planId)
     .order('position');
@@ -171,6 +171,27 @@ export function useStores(householdId: string | undefined) {
   });
 }
 
+/**
+ * The catalog as quick-add needs it (#73): what each name files under, and
+ * whether the "Pick aisle" chip shows. A pick on the list refreshes it
+ * (`useSetItemPlacement`).
+ */
+export function useCatalogLookup(householdId: string | undefined) {
+  return useQuery({
+    queryKey: ['ingredient_catalog', 'placement', householdId],
+    enabled: !!householdId,
+    staleTime: 5 * 60_000,
+    queryFn: async (): Promise<CatalogLookup> => {
+      const { data, error } = await supabase
+        .from('ingredient_catalog')
+        .select('canonical_name, aliases, category')
+        .eq('household_id', householdId!);
+      if (error) throw error;
+      return catalogLookup(data);
+    },
+  });
+}
+
 /** Optimistic toggle shared by the checked and skipped mutations below. */
 function useToggleField(planId: string | undefined, field: 'is_checked' | 'is_skipped') {
   const queryClient = useQueryClient();
@@ -218,7 +239,9 @@ export function useToggleSkipped(planId: string | undefined) {
 }
 
 /**
- * Quick-add (4.8): a manual item pinned to the tab's store, category "Other".
+ * Quick-add (4.8): a manual item pinned to the tab's store, in the aisle the
+ * catalog gives it (Other if none), or a row already on the list un-ticked
+ * instead (#73; `quickAddPlacement` works out which).
  * The household and week travel in the variables, not the hook's arguments: the
  * field can stay mounted when the week changes, and a write in flight must
  * refresh the week it was made for. A week nobody has touched has no plan row,
@@ -251,11 +274,16 @@ export function useQuickAddItem() {
       week,
       storeId,
       name,
+      category,
+      mergeItemId,
     }: {
       householdId: string | undefined;
       week: string;
       storeId: string;
       name: string;
+      /** Missing: Other. */
+      category?: string;
+      mergeItemId?: string | null;
     }): Promise<string> => {
       if (!householdId) throw new Error('Quick-add needs a household');
       const { data, error } = await supabase.rpc('quick_add_item', {
@@ -263,6 +291,8 @@ export function useQuickAddItem() {
         p_week_start: week,
         p_store_id: storeId,
         p_name: name,
+        p_category: category,
+        p_merge_item_id: mergeItemId ?? undefined,
       });
       if (error) throw error;
       return data;
@@ -327,19 +357,27 @@ export function useSetItemPlacement(planId: string | undefined) {
       id,
       category,
       storeId,
+      catalogName,
     }: {
       id: string;
       category: string;
       storeId: string;
+      /** The key the catalog learns it under (#73): "tomato" for "Tomatoes". Missing: the name. */
+      catalogName?: string;
     }) => {
       const { error } = await supabase.rpc('set_item_placement', {
         p_item_id: id,
         p_category: category,
         p_store_id: storeId,
+        p_catalog_name: catalogName,
       });
       if (error) throw error;
     },
-    onSettled: () => queryClient.invalidateQueries({ queryKey: itemsKey(planId) }),
+    onSettled: () =>
+      Promise.all([
+        queryClient.invalidateQueries({ queryKey: itemsKey(planId) }),
+        queryClient.invalidateQueries({ queryKey: ['ingredient_catalog'] }),
+      ]),
   });
 }
 
@@ -373,6 +411,7 @@ export function useRestoreItem(planId: string | undefined) {
         is_skipped: item.is_skipped,
         is_manual: item.is_manual,
         is_staple: item.is_staple,
+        is_liquid: item.is_liquid,
         is_optional: item.is_optional,
         sources: item.sources as unknown as Json,
         position: item.position,
@@ -393,7 +432,7 @@ export function usePlanItem(planId: string | undefined, itemId: string | undefin
         .from('plan_items')
         .select(
           `id, store_id, name, quantity, unit, quantity_display, purchase_display, category,
-           is_checked, is_skipped, is_manual, is_staple, is_optional, sources, position,
+           is_checked, is_skipped, is_manual, is_staple, is_liquid, is_optional, sources, position,
            store:stores(name)`,
         )
         .eq('id', itemId!)

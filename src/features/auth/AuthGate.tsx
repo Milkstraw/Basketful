@@ -4,7 +4,9 @@ import { RefreshCw } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { supabase } from '@/lib/supabase';
 import { signOut, useHousehold, useSession, useSessionLost } from './AuthProvider';
+import { NameForm } from './NameForm';
 import { NoHouseholdPage } from './NoHouseholdPage';
+import { useProfile } from './profileApi';
 import { SignInPage } from './SignInPage';
 import { rememberRoute, takeRoute } from './attemptedRoute';
 import { isTransientFailure } from './transientFailure';
@@ -57,6 +59,23 @@ function ReconnectingPage({ onRetry }: { onRetry: () => void }) {
   );
 }
 
+function NameStep() {
+  return (
+    <main className="mx-auto flex min-h-dvh max-w-[720px] flex-col justify-center gap-6 px-6">
+      <h1 className="text-heading">
+        What should we <b className="font-bold">call you?</b>
+      </h1>
+      <p className="text-body text-muted">
+        Your household sees this name. You can change it any time in Settings.
+      </p>
+      <NameForm />
+      <Button variant="surface" size="sm" className="self-start" onClick={() => void signOut()}>
+        Sign out
+      </Button>
+    </main>
+  );
+}
+
 // Layout route: signed out -> sign in; signed in without a household -> the
 // waiting screen; otherwise the app. Renders nothing while either is loading
 // so the sign-in screen never flashes for a returning user.
@@ -64,6 +83,9 @@ export function AuthGate() {
   const session = useSession();
   const lost = useSessionLost();
   const household = useHousehold();
+  // Fetched alongside the household, not after it, so a normal load gains no
+  // round trip.
+  const profile = useProfile();
   const location = useLocation();
   const navigate = useNavigate();
   const signedOut = session === null && !lost;
@@ -101,5 +123,12 @@ export function AuthGate() {
     throw household.error;
   }
   if (!household.data) return <NoHouseholdPage />;
+  // #70: a member with no name yet (the owners, from before names existed) is
+  // asked once. Only a successful read with no row asks: a failed read lets
+  // the app through, so an offline open is never locked out. Once it has, a
+  // refetch on focus must not swap the open screen for the step, so it waits
+  // for the next load of the app.
+  if (profile.isPending) return null;
+  if (profile.isSuccess && !profile.data && profile.errorUpdateCount === 0) return <NameStep />;
   return <Outlet />;
 }

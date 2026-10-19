@@ -1,6 +1,11 @@
 // @vitest-environment node
 import { describe, expect, test, vi } from 'vitest';
-import { createHandler, decodeBody, type Deps } from '../functions/import-recipe.mts';
+import {
+  createHandler,
+  decodeBody,
+  MAX_TEXT_BYTES,
+  type Deps,
+} from '../functions/import-recipe.mts';
 import { FetchError, type SafeFetchResult } from '../functions/lib/safe-fetch';
 
 const page = (body: string, contentType = 'text/html; charset=utf-8'): SafeFetchResult => ({
@@ -108,6 +113,52 @@ describe('import-recipe', () => {
     const res = await run(post({ url: 'http://10.0.0.1/' }));
     expect(res.status).toBe(status);
     expect((await res.json()).error).toBe(error.code);
+  });
+});
+
+describe('import-recipe with pasted text (#99)', () => {
+  test('reads the text and never fetches, returning the typed link as the url', async () => {
+    const { deps, run } = handler();
+    const res = await run(
+      post({
+        text: 'Soup\nIngredients\n1 cup stock\nInstructions\nHeat.',
+        url: ' https://blocked.example.com/soup ',
+      }),
+    );
+    expect(res.status).toBe(200);
+    const body = await res.json();
+    expect(body.url).toBe('https://blocked.example.com/soup');
+    expect(body.recipes[0]).toMatchObject({
+      confidence: 'low',
+      title: 'Soup',
+      ingredients: ['1 cup stock'],
+    });
+    expect(deps.fetchPage).not.toHaveBeenCalled();
+  });
+
+  test('no link is a null url', async () => {
+    const body = await (await handler().run(post({ text: 'Soup\nIngredients\nsalt' }))).json();
+    expect(body.url).toBeNull();
+  });
+
+  test('needs a JWT like a link import', async () => {
+    const { run } = handler();
+    expect((await run(post({ text: 'Soup' }, null))).status).toBe(401);
+  });
+
+  test('empty text, a non-string link, or a body that is not an object is a bad request', async () => {
+    const { run } = handler();
+    expect((await run(post('hello'))).status).toBe(400);
+    expect((await run(post(5))).status).toBe(400);
+    expect((await run(post({ text: '  ' }))).status).toBe(400);
+    expect((await run(post({ text: 42 }))).status).toBe(400);
+    expect((await run(post({ text: 'Soup', url: 42 }))).status).toBe(400);
+  });
+
+  test('text over 2 MB is refused', async () => {
+    const res = await handler().run(post({ text: 'é'.repeat(MAX_TEXT_BYTES / 2 + 1) }));
+    expect(res.status).toBe(413);
+    expect((await res.json()).error).toBe('text_too_large');
   });
 });
 

@@ -1,0 +1,28 @@
+# Dependency updates, one grouped PR per ecosystem a month. The repo is
+# private and every PR runs all three CI jobs on metered Actions minutes, so
+# updates are batched rather than opened one package at a time. Security
+# fixes as soon as an advisory lands are a separate switch: Settings, Code
+# security, Dependabot security updates.
+version: 2
+updates:
+  - package-ecosystem: npm
+    directory: /
+    schedule:
+      interval: monthly
+    groups:
+      npm:
+        patterns: ['*']
+    # typescript-eslint 8 only supports TypeScript below 6.1, so a major
+    # TypeScript bump fails npm ci and takes the whole group down with it.
+    # Remove once typescript-eslint supports TypeScript 7 (#124).
+    ignore:
+      - dependency-name: typescript
+        update-types: ['version-update:semver-major']
+    open-pull-requests-limit: 2
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: monthly
+    groups:
+      actions:
+        patterns: ['*']

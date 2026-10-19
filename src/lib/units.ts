@@ -76,6 +76,48 @@ const FRACTIONS: [number, string][] = [
   [7 / 8, '⅞'],
 ];
 
+const VULGAR = '[⅛¼⅓⅜½⅝⅔¾⅞]';
+// One whole form each: "1 1/2", "12/4", "1½" or "½", "1.5" or "1,5" or "1,000".
+const AMOUNT_FORMS = new RegExp(
+  `^(?:(\\d+)\\s+(\\d+)\\s*/\\s*(\\d+)|(\\d+)\\s*/\\s*(\\d+)|(\\d+)?\\s*(${VULGAR})|(\\d+(?:[.,]\\d+)?))$`,
+);
+
+/**
+ * #121: an amount typed by hand: "1.5", "1,5", "1/2", "12/4", "1 1/2", "½",
+ * "1½", "1 ½". A comma before exactly three digits groups thousands ("1,000").
+ * null when the text is empty; undefined when it is not one amount ("abc",
+ * "1/0", a half-typed "1/", "1.5 1/2").
+ */
+export function parseAmount(text: string): number | null | undefined {
+  const t = text.trim();
+  if (!t) return null;
+  const m = AMOUNT_FORMS.exec(t);
+  if (!m) return undefined;
+  const fraction = (n: string, d: string) => (+d === 0 ? undefined : +n / +d);
+  if (m[1] !== undefined) {
+    const part = fraction(m[2]!, m[3]!);
+    return part === undefined ? undefined : +m[1] + part;
+  }
+  if (m[4] !== undefined) return fraction(m[4], m[5]!);
+  if (m[7] !== undefined) {
+    return (m[6] ? +m[6] : 0) + FRACTIONS.find(([, f]) => f === m[7])![0];
+  }
+  const n = m[8]!;
+  return Number(/,\d{3}$/.test(n) ? n.replace(',', '') : n.replace(',', '.'));
+}
+
+/**
+ * #121: an amount as a person would type it back: "½" or "1 ½" when it is an
+ * eighth or a third, else its decimal ("1.2" kg is never shown as "1 ¼").
+ */
+export function amountText(quantity: number): string {
+  const nice = formatNumber(quantity);
+  const back = parseAmount(nice);
+  return back != null && Math.abs(back - quantity) < 0.002
+    ? nice
+    : String(Number(quantity.toFixed(3)));
+}
+
 /**
  * Mixed-number text for a quantity: "1 ½", never "1.5". Snaps to the nearest
  * eighth or third so 3 x 0.3333 reads "1".
@@ -106,6 +148,23 @@ function formatDecimal(quantity: number, unit: string): string {
   return String(Number(quantity.toFixed(places)));
 }
 
+/**
+ * A liquid's amount on the list (#76): fluid ounces for a US viewer, millilitres
+ * or litres for a metric one, never rolled up to cups or quarts. Store labels
+ * give fl oz. A total under a fluid ounce reads in teaspoons or tablespoons. A total that is not a volume (a weight, a count) reads as it
+ * always did.
+ */
+export function formatLiquid(total: number, unit: string | null, system: UnitSystem): string {
+  if (!sameKind(unit, 'fl oz')) return formatQuantity(total, unit, system);
+  if (system === 'metric') return formatQuantity(total, unit, 'metric');
+  const flOz = convert(total, unit, 'fl oz')!;
+  // Under a fluid ounce, spoons are exact where an eighth of an ounce is not (1 tsp
+  // is a sixth, 5 ml a sixth too), so a total stored in spoons or ml reads in the
+  // spoons it comes to. One stored in fl oz keeps its unit: ½ fl oz is exact.
+  if (flOz < 1 - SNAP_TOLERANCE && unit !== 'fl oz') return formatQuantity(total, unit, 'us');
+  return `${formatNumber(flOz)} fl oz`;
+}
+
 const PLURAL: Record<string, string> = {
   cup: 'cups',
   pint: 'pints',
@@ -120,6 +179,9 @@ const PLURAL: Record<string, string> = {
   container: 'containers',
   ear: 'ears',
   head: 'heads',
+  jar: 'jars',
+  crown: 'crowns',
+  block: 'blocks',
   pack: 'packs',
   package: 'packages',
   piece: 'pieces',

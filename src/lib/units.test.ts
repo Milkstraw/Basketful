@@ -1,5 +1,15 @@
 import { describe, expect, test } from 'vitest';
-import { convert, formatAmount, formatNumber, formatQuantity, isMeasured, sameKind } from './units';
+import {
+  convert,
+  formatAmount,
+  formatLiquid,
+  amountText,
+  formatNumber,
+  parseAmount,
+  formatQuantity,
+  isMeasured,
+  sameKind,
+} from './units';
 
 describe('convert', () => {
   test('within a family', () => {
@@ -92,6 +102,54 @@ describe('formatQuantity', () => {
   });
 });
 
+// #76: a liquid's total is in fl oz (US) or ml / l (metric), never rolled up to cups.
+describe('formatLiquid', () => {
+  test('US: fl oz from any volume unit, as a mixed number', () => {
+    expect(formatLiquid(16, 'fl oz', 'us')).toBe('16 fl oz');
+    expect(formatLiquid(2, 'cup', 'us')).toBe('16 fl oz');
+    expect(formatLiquid(1, 'quart', 'us')).toBe('32 fl oz');
+    expect(formatLiquid(1, 'gallon', 'us')).toBe('128 fl oz');
+    expect(formatLiquid(3, 'tbsp', 'us')).toBe('1 ½ fl oz');
+    expect(formatLiquid(1, 'fl oz', 'us')).toBe('1 fl oz');
+  });
+
+  test('US: under a fluid ounce, teaspoons and tablespoons stay as they were', () => {
+    expect(formatLiquid(1, 'tsp', 'us')).toBe('1 tsp');
+    expect(formatLiquid(0.25, 'tsp', 'us')).toBe('¼ tsp');
+    expect(formatLiquid(3, 'tsp', 'us')).toBe('1 tbsp');
+    expect(formatLiquid(1, 'tbsp', 'us')).toBe('1 tbsp');
+    // From a fluid ounce up it is fl oz again.
+    expect(formatLiquid(2, 'tbsp', 'us')).toBe('1 fl oz');
+    expect(formatLiquid(6, 'tsp', 'us')).toBe('1 fl oz');
+    // And a fraction of an ounce that was stored in fl oz keeps its unit.
+    expect(formatLiquid(0.5, 'fl oz', 'us')).toBe('½ fl oz');
+  });
+
+  test('US: a spoonful stored in ml reads in spoons too', () => {
+    expect(formatLiquid(5, 'ml', 'us')).toBe('1 tsp');
+    expect(formatLiquid(15, 'ml', 'us')).toBe('1 tbsp');
+    expect(formatLiquid(30, 'ml', 'us')).toBe('1 fl oz');
+    expect(formatLiquid(250, 'ml', 'us')).toBe('8 ½ fl oz');
+  });
+
+  test('US: the same total as formatQuantity would roll up', () => {
+    expect(formatQuantity(16, 'fl oz', 'us')).toBe('2 cups');
+    expect(formatLiquid(16, 'fl oz', 'us')).toBe('16 fl oz');
+  });
+
+  test('metric: ml below a litre, l from a litre, whatever the unit stored', () => {
+    expect(formatLiquid(16, 'fl oz', 'metric')).toBe('473 ml');
+    expect(formatLiquid(250, 'ml', 'metric')).toBe('250 ml');
+    expect(formatLiquid(1, 'l', 'metric')).toBe('1 l');
+    expect(formatLiquid(1, 'gallon', 'metric')).toBe('3.79 l');
+  });
+
+  test('a total that is not a volume reads as formatQuantity does', () => {
+    expect(formatLiquid(500, 'g', 'us')).toBe(formatQuantity(500, 'g', 'us'));
+    expect(formatLiquid(2, null, 'us')).toBe(formatQuantity(2, null, 'us'));
+  });
+});
+
 describe('formatAmount', () => {
   test.each([
     [1.5, null, 'cup', 1, '1 ½ cups'],
@@ -104,5 +162,64 @@ describe('formatAmount', () => {
     [null, null, null, 1, ''],
   ])('%s–%s %s x%s -> %s', (q, max, unit, m, expected) => {
     expect(formatAmount(q, max, unit, m)).toBe(expected);
+  });
+});
+
+// #121: an amount typed into an ingredient row's box by hand.
+describe('parseAmount', () => {
+  test.each([
+    ['2', 2],
+    ['1.5', 1.5],
+    ['1,5', 1.5],
+    ['1/2', 0.5],
+    ['1 1/2', 1.5],
+    [' 3 / 4 ', 0.75],
+    ['½', 0.5],
+    ['1½', 1.5],
+    ['1 ½', 1.5],
+    ['⅓', 1 / 3],
+    ['0', 0],
+    ['12/4', 3],
+    ['11/2', 5.5],
+    ['10 1/4', 10.25],
+    ['1,000', 1000],
+    ['1,25', 1.25],
+  ])('%s is %s', (text, amount) => {
+    expect(parseAmount(text)).toBeCloseTo(amount);
+  });
+
+  test('an empty box is no amount at all', () => {
+    expect(parseAmount('')).toBeNull();
+    expect(parseAmount('  ')).toBeNull();
+  });
+
+  test.each(['abc', '1/', '1.', '/2', '1/0', '1 1/0', '1-2', '½½', '2 cups', '1.5 1/2', '2.5½'])(
+    '%s is not an amount',
+    (text) => {
+      expect(parseAmount(text)).toBeUndefined();
+    },
+  );
+
+  test('what the app writes reads back as the same amount', () => {
+    for (const amount of [0.25, 0.5, 1.5, 2 + 2 / 3, 12]) {
+      expect(parseAmount(formatNumber(amount))).toBeCloseTo(amount);
+    }
+  });
+});
+
+describe('amountText', () => {
+  test.each([
+    [0.5, '½'],
+    [1.5, '1 ½'],
+    [1 / 3, '⅓'],
+    [3, '3'],
+    [1.2, '1.2'],
+    [0.2, '0.2'],
+    [2.1, '2.1'],
+    [0.01, '0.01'],
+    [1234.5678, '1234.568'],
+  ])('%s reads %s, which reads back as the same amount', (amount, text) => {
+    expect(amountText(amount)).toBe(text);
+    expect(parseAmount(text)).toBeCloseTo(amount, 2);
   });
 });

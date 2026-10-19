@@ -1,6 +1,6 @@
 import { expect, test } from './fixtures';
 
-// Spec 5 smoke: sign up with email → waiting for approval → owner approves →
+// Spec 5 smoke: sign up with email → waiting for approval → name (#70) → owner approves →
 // create a household → library → sign out → sign back in with the password.
 // Local stack only: approval goes through the REST API with the Supabase
 // CLI's service-role demo key, public and the same on every machine (like
@@ -30,6 +30,12 @@ test('sign up, get approved, create a household, sign back in', async ({ page },
   await page.getByLabel('Confirm password').fill(password);
   await page.getByRole('button', { name: 'Create account' }).click();
   await expect(page.getByRole('heading', { name: 'Waiting for approval' })).toBeVisible();
+
+  // #70: the name is asked for here, before approval, and echoed once saved.
+  await page.getByLabel('Your name').fill('  Pat  ');
+  await page.getByRole('button', { name: 'Save name' }).click();
+  await expect(page.getByText(`Signed in as Pat (${email})`, { exact: false })).toBeVisible();
+  await expect(page.getByLabel('Your name')).toBeHidden();
 
   const approve = await fetch(
     `${LOCAL_API}/rest/v1/account_approvals?email=eq.${encodeURIComponent(email)}`,

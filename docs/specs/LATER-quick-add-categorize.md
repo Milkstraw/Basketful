@@ -6,7 +6,7 @@
 | **Spec**          | `PLAN.md` §4.7 step 5, §4.8 "Quick-add box"            |
 | **Depends on**    | nothing                                                |
 | **Blocks**        | nothing                                                |
-| **Status**        | Not started (owner note, 2026-09-27)                   |
+| **Status**        | Superseded by #73 (owner note, 2026-09-27)             |
 
 ## Context
 

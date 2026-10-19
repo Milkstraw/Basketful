@@ -1,7 +1,7 @@
 // Spec 4.1 / screen 2: the recipe library at /recipes. The browsing block is
 // LibraryBrowser, shared with the add-to-a-day screen; this page adds the top
 // bar (search toggle, add recipe) and makes each card a link to the recipe.
-import { Link2, PenLine, Plus, Search, X } from 'lucide-react';
+import { ClipboardPaste, FileText, Link2, PenLine, Plus, Search, X } from 'lucide-react';
 import { useState } from 'react';
 import { Link } from 'react-router';
 import { TopBar } from '@/app/AppShell';
@@ -12,6 +12,7 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
+import { NotificationsCard } from '@/features/notifications/NotificationsCard';
 import { LibraryBrowser, RecipeLinkCard, useLibraryView } from './LibraryBrowser';
 
 export function LibraryPage() {
@@ -48,6 +49,16 @@ export function LibraryPage() {
                   </Link>
                 </DropdownMenuItem>
                 <DropdownMenuItem asChild>
+                  <Link to="/recipes/import/paste">
+                    <ClipboardPaste /> Paste text
+                  </Link>
+                </DropdownMenuItem>
+                <DropdownMenuItem asChild>
+                  <Link to="/recipes/import/pdf">
+                    <FileText /> Upload a PDF
+                  </Link>
+                </DropdownMenuItem>
+                <DropdownMenuItem asChild>
                   <Link to="/recipes/new">
                     <PenLine /> By hand
                   </Link>
@@ -58,6 +69,7 @@ export function LibraryPage() {
         }
       />
 
+      <NotificationsCard />
       <LibraryBrowser
         searchOpen={searchOpen}
         renderCard={(recipe, thumb) => <RecipeLinkCard recipe={recipe} thumb={thumb} />}

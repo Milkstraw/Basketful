@@ -57,6 +57,7 @@ unless it costs more than an hour. Where it says LATER, do not build it.
 | Tests | Vitest + React Testing Library; Playwright for 3 smoke flows | Pure logic gets unit tests; UI gets a few end-to-end checks. |
 | UI (section 12) | shadcn/ui (Radix), `lucide-react`, `@fontsource/outfit`, `@dnd-kit/*` | Named in section 12; listed here so this table is the one dependency list. |
 | Errors | `@sentry/react`, `@sentry/node` (optional) | Phase 0 error reporting. |
+| Push notifications (server) | `web-push` | #71. Signs the VAPID JWT and does the RFC 8291 payload encryption; imported only by `notify-list-additions`, never the browser. |
 | Local database | `supabase` CLI as a dev dependency | Migrations, local Postgres for DB tests, type generation. |
 
 Alternatives rejected: Firebase (Cloud Functions need a card on file),
@@ -155,6 +156,8 @@ recipe_tags           recipe_id, tag_id, source ('auto'|'user'),
 -- Ingredient knowledge: aliases, aisle, staples (4.4)
 ingredient_catalog    household_id, canonical_name, aliases (text[]),
                       category (aisle), is_staple,
+                      is_liquid (bool default false; a bare oz means fl oz,
+                        see 4.7),
                       store_id (nullable → household default store),
                       purchase_unit (nullable, e.g. 'quart'),   -- see 4.7
                       purchase_size (numeric, nullable)         -- e.g. 1
@@ -162,7 +165,7 @@ ingredient_catalog    household_id, canonical_name, aliases (text[]),
 -- Weekly plans
 plans                 household_id, week_start (date), status
                       ('planning'|'shopping'|'done'), notes,
-                      generated_at (nullable)
+                      generated_at (nullable), cooked_at (nullable, #133)
                       UNIQUE (household_id, week_start)
 plan_days             plan_id, day (0-6), has_meal (bool default true),
                       note (nullable: "leftovers", "eating out")
@@ -170,11 +173,14 @@ plan_days             plan_id, day (0-6), has_meal (bool default true),
 plan_recipes          plan_id, recipe_id, version_id, servings_multiplier
                       (numeric default 1), day (nullable 0-6; null =
                       unscheduled), position (int; order within the day or
-                      within the unscheduled bucket)
+                      within the unscheduled bucket), ingredients_bought
+                      (bool default false; carried over with its food
+                      already bought, left off the list, #133)
 plan_items            plan_id, store_id, name, quantity, quantity_display
                       (text), unit, purchase_display (text, nullable),
                       category, is_checked, is_skipped, is_manual,
-                      is_staple, is_optional,
+                      is_staple, is_liquid (copied from the catalog, like
+                      is_staple), is_optional,
                       sources (jsonb: [{recipe_id, version_id, title,
                         raw_text, quantity, unit, multiplier}]),  -- see 4.8
                       position
@@ -570,8 +576,16 @@ is complete.
 - Header shows "n dinners planned, m days off" and a "Generate list" /
   "Regenerate list" button that turns into a warning badge when the list is
   out of date (see section 6, data integrity).
-- Marking a plan done increments `cooked_count` and sets `last_cooked_at` on
-  every recipe in it (once per plan; idempotent).
+- **Everything's cooked** (#133): a header button on the plan, any time the
+  week has recipes, until the week is cooked (`plans.cooked_at`). It opens a
+  sheet listing every card in plan order; cards whose recipe has no thumbs
+  start ticked to move to next week. A ticked card asks "Add its ingredients
+  to the list again" (default off). One RPC, `finish_cooking`, moves ticked
+  cards to the end of next week's Unscheduled (version and servings kept;
+  `plan_recipes.ingredients_bought` set when the answer is no, so the list
+  generator leaves them out), then increments `cooked_count` and sets
+  `last_cooked_at` on every recipe still on the week, once each. Idempotent:
+  `cooked_at` is the guard.
 
 ### 4.5a Add a recipe to a day
 
@@ -697,6 +711,23 @@ optional ones included:
      `lib/units.ts` owns this and has a test for it.
    - incompatible families (`1 cup` + `200 g`): one row, `quantity_display` =
      "1 cup + 200 g". Never convert volume↔weight.
+   - **Liquids are the one exception** (owner decision, 2026-09-30). In a
+     recipe, a bare `oz` of a liquid means a *fluid* ounce (`8 oz` of water is
+     exactly 1 cup). When the catalog marks the ingredient `is_liquid` (a
+     checkbox on the catalog entry in Settings; the starter set and every
+     existing household's water, milk, cream, broth, stock, juice, oil, vinegar,
+     wine, beer and soy sauce are marked), a line whose unit is exactly `oz` is
+     counted as `fl oz`, so `1 cup water` + `8 oz water` is one row, `16 fl oz`.
+     A liquid's total **always displays in `fl oz`** for US units (store labels
+     use it), never rolled up to cups or quarts, and in `ml` / `l` for metric
+     units; the item carries `is_liquid` so the list can do that at display
+     time. Only a bare `oz` is read as fluid: `lb`, `g` and `kg` stay weight and
+     their own part. A solid is never converted: `1 cup shredded cheddar` +
+     `8 oz cheddar` stays `1 cup + 8 oz`. An ingredient with no catalog entry is
+     not a liquid. The item's sources keep each line as the recipe wrote it
+     (`8 oz water`), and the purchase hint still works from the total.
+     Converting weight↔volume for solids still needs a per-ingredient density
+     and is not done.
    - no quantity on either side: one row, no number.
    - countable units (none, "clove", "can", "egg"): sum and round UP to a
      whole number for display.
@@ -748,7 +779,12 @@ added, removed, re-scaled, or its version changed on the plan.
   struck through, 50% opacity. "Skip" = already have it (distinct from bought,
   shown greyed with a home icon).
 - Quick-add box pinned at top of each tab; new items are `is_manual`,
-  category "Other", store = the current tab.
+  store = the current tab, named as typed with the first letter capitalised
+  (plurals kept). The category is the catalog's for the item's list key
+  (plurals and aliases), else "Other" with a 48 px "Pick aisle" chip on the
+  row: one aisle tap files it and writes it back to the catalog under that
+  key, so the next add is automatic. A name already on the tab's list (same
+  key) is not added twice: that row is un-ticked and un-skipped instead (#73).
 - Realtime: subscribe to `plan_items` for the active plan via Supabase
   Realtime. The migration that creates the table must also run
   `alter publication supabase_realtime add table plan_items`; without it
@@ -785,9 +821,10 @@ added, removed, re-scaled, or its version changed on the plan.
   re-renders from the new `sources`; if the item was removed, it shows "No
   longer on the list" with a back link.
 - Each store tab has "Done at Winco" which checks nothing but collapses the
-  tab; "Finish shopping" on the plan sets status `done`, updates cooked
-  stats, and offers to roll unchecked, unskipped items into next week's plan
-  as manual items, keeping their store.
+  tab; "Finish shopping" at the bottom of the list sets status `done` and
+  offers to roll unchecked, unskipped items into next week's plan as manual
+  items, keeping their store. It does not touch cooked stats; "Everything's
+  cooked" on the plan does (4.5, #133).
 
 ### 4.9 PWA
 
@@ -1118,38 +1155,52 @@ variants, and moderation first).
 ```
 /
   src/
-    app/                routes, layout, providers
+    app/                shell, routes (pages.tsx), providers, error boundary,
+                        schema and offline gates, motion
+    components/         shared UI; ui/ holds the restyled shadcn primitives
     features/
+      admin/            owner-only portal (section 14)
       auth/
-      recipes/          library, detail, edit, import preview
-      tagging/          dictionaries.ts, detect.ts (pure)
-      plans/
-      shopping/
+      home/             public home page (section 15)
+      plans/            weekly plan, item sources, and the shopping list
+      recipes/          library, detail, edit, import preview, Cook mode
+      releases/         version, release notes, What's new
       settings/
+      tagging/          dictionaries.ts, detect.ts (pure)
     lib/
-      supabase.ts
-      ingredients/      parse.ts, normalize.ts, merge.ts (pure)
+      supabase.ts       the client; no other lib/ module calls Supabase
+      ingredients/      parse, normalize, merge, step matching (pure)
+      migrations/       schema version and migration-claim checks (pure)
       units.ts          conversion tables (pure)
       urls.ts           normalizeSourceUrl (pure)
-    types/database.ts   generated by `supabase gen types`
-  netlify/functions/import-recipe.ts
-  netlify/functions/lib/extract/  jsonld.ts, microdata.ts, heuristic.ts (pure)
-  supabase/migrations/*.sql
-  netlify/functions/keepalive.ts        scheduled, every 3 days
-  netlify/functions/fetch-image.ts
+                        plus small browser helpers (online status, wake
+                        lock, service worker)
+    types/database.ts   generated by `npm run db:types`
+  netlify/functions/
+    import-recipe.mts, reimport-recipe.mts, fetch-image.mts
+    keepalive.mts       scheduled, every 3 days
+    lib/extract/        jsonld, microdata, wprm, heuristic (pure)
+  supabase/
+    migrations/*.sql    the only way the schema changes; claims in CLAIMS.md
+    tests/              pgTAP, run by `npm run test:db`
+    seed.sql            local stack only
+  e2e/                  Playwright, an iPhone 13 in WebKit
+  scripts/              check-export.mjs, netlify-local.sh
+  docs/                 specs/, design/, admin and native-iOS notes
   netlify.toml
   PLAN.md
 ```
 
-- Pure logic (anything under `lib/`, `tagging/`, `extract/`) takes plain data
-  in and returns plain data out, with no Supabase calls, so it is unit-testable
-  without a database.
+- Pure logic (`lib/` apart from `supabase.ts` and the browser helpers,
+  `tagging/`, `extract/`) takes plain data in and returns plain data out,
+  with no Supabase calls, so it is unit-testable without a database.
 - Database writes that touch several tables go through Postgres RPC functions
   (`save_recipe_version`, `generate_plan_items`, `finish_plan`) so they are
   atomic. The client never does multi-table writes itself.
 - Regenerate `types/database.ts` after every migration.
-- Strict TypeScript, ESLint, Prettier. CI runs lint, typecheck, and Vitest on
-  every push; Netlify deploy previews on PRs.
+- Strict TypeScript, ESLint, Prettier. CI runs on every PR and on `main`:
+  lint, typecheck, and Vitest; the pgTAP tests; and the Playwright suite.
+  Netlify builds a deploy preview for every PR.
 
 ---
 
@@ -1235,7 +1286,8 @@ least one test.
 - unlocked manual original can be updated by its author, not by the other member
 - `user`-scoped variant is invisible to the other member
 - `save_recipe_version` replaces ingredients atomically
-- `finish_plan` increments `cooked_count` exactly once when called twice
+- `finish_cooking` increments `cooked_count` exactly once when called twice,
+  and only for recipes still on the week; `finish_plan` leaves it alone
 - a member of household A cannot upload to or read `recipe-images/<household B>/…`
 
 **Playwright smoke (against a deploy preview)**

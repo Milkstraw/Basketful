@@ -15,6 +15,10 @@ begin
     insert into public.household_members (household_id, user_id, role)
     values ('11111111-1111-1111-1111-111111111111', new.id, 'member')
     on conflict do nothing;
+    -- #70: a member with no name gets the name step before any screen.
+    insert into public.profiles (user_id, display_name)
+    values (new.id, 'Local tester')
+    on conflict do nothing;
   end if;
   return new;
 end;
@@ -89,6 +93,8 @@ begin
   insert into public.household_members (household_id, user_id, role)
   values (v_h, v_user, 'owner')
   on conflict (household_id, user_id) do nothing;
+  insert into public.profiles (user_id, display_name) values (v_user, 'Sam')
+  on conflict (user_id) do nothing;
   select id into v_store from public.stores where household_id = v_h and is_default;
 
   foreach v_slug in array v_slugs loop
@@ -165,6 +171,7 @@ begin
         null::text as purchase_display,
         coalesce(min(c.category), min(m.category), 'Other') as category,
         coalesce(bool_or(c.is_staple), false) as is_staple,
+        coalesce(bool_or(c.is_liquid), false) as is_liquid,
         bool_and(i.is_optional) as is_optional,
         jsonb_agg(jsonb_build_object(
           'recipe_id', pr.recipe_id, 'version_id', pr.version_id, 'title', v.title,

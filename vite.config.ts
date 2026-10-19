@@ -34,8 +34,44 @@ function versionFile(): Plugin {
   };
 }
 
+// #102: pdf.js's character maps and standard fonts, which some PDFs need to
+// give up their text, served from our own origin at /pdfjs/ (pdfReader.ts):
+// from node_modules while developing, copied into the build otherwise.
+const PDFJS_ASSETS = ['cmaps', 'standard_fonts'];
+const pdfjsAsset = (dir: string) => new URL(`./node_modules/pdfjs-dist/${dir}/`, import.meta.url);
+
+function pdfjsAssets(): Plugin {
+  return {
+    name: 'basketful-pdfjs-assets',
+    configureServer(server) {
+      server.middlewares.use('/pdfjs/', (req, res, next) => {
+        const [dir = '', name = ''] = (req.url ?? '').split('?')[0]!.replace(/^\//, '').split('/');
+        if (!PDFJS_ASSETS.includes(dir) || !/^[\w.-]+$/.test(name)) return next();
+        try {
+          const body = readFileSync(new URL(name, pdfjsAsset(dir)));
+          res.setHeader('content-type', 'application/octet-stream');
+          res.end(body);
+        } catch {
+          next();
+        }
+      });
+    },
+    generateBundle() {
+      for (const dir of PDFJS_ASSETS) {
+        for (const name of readdirSync(pdfjsAsset(dir))) {
+          this.emitFile({
+            type: 'asset',
+            fileName: `pdfjs/${dir}/${name}`,
+            source: readFileSync(new URL(name, pdfjsAsset(dir))),
+          });
+        }
+      }
+    },
+  };
+}
+
 export default defineConfig({
-  plugins: [react(), tailwindcss(), versionFile()],
+  plugins: [react(), tailwindcss(), versionFile(), pdfjsAssets()],
   resolve: { alias: { '@': fileURLToPath(new URL('./src', import.meta.url)) } },
   // Netlify sets COMMIT_REF at build time; the release tag for error reports.
   define: {
@@ -43,7 +79,7 @@ export default defineConfig({
     'import.meta.env.VITE_APP_RELEASE': JSON.stringify(APP_RELEASE),
     'import.meta.env.VITE_APP_VERSION': JSON.stringify(APP_VERSION),
   },
-  // `npm run dev:functions` serves the Netlify functions on 9999 in local dev.
+  // `scripts/netlify-local.sh` serves the Netlify functions on 9999 in local dev.
   server: { proxy: { '/.netlify/functions': 'http://localhost:9999' } },
   test: {
     environment: 'jsdom',

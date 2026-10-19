@@ -10,6 +10,7 @@ export interface CatalogItem {
   aliases: string[];
   category: string;
   is_staple: boolean;
+  is_liquid: boolean;
   store_id: string | null;
   purchase_unit: string | null;
   purchase_size: number | null;
@@ -30,7 +31,7 @@ export function useCatalog(householdId: string | undefined, enabled = true) {
       const { data, error } = await supabase
         .from('ingredient_catalog')
         .select(
-          'id, canonical_name, aliases, category, is_staple, store_id, purchase_unit, purchase_size',
+          'id, canonical_name, aliases, category, is_staple, is_liquid, store_id, purchase_unit, purchase_size',
         )
         .eq('household_id', householdId!)
         .order('canonical_name');
@@ -57,6 +58,7 @@ export interface CatalogItemEdits {
   aliases: string[];
   category: string;
   is_staple: boolean;
+  is_liquid: boolean;
   store_id: string | null;
   purchase_unit: string | null;
   purchase_size: number | null;

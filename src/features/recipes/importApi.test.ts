@@ -14,7 +14,10 @@ describe('importErrorMessage', () => {
   });
 
   test('the site refusing us is the site, not the reader', () => {
-    expect(message('http_error', 502, 403)).toMatch(/site refused/i);
+    expect(message('http_error', 502, 403)).toBe(
+      'The site refused the request. Paste the recipe text instead, or add it by hand.',
+    );
+    expect(message('text_too_large', 413)).toBe('That text is too long to read.');
     expect(message('http_error', 502, 500)).toMatch(/\(500\)/);
     expect(message('timeout', 504)).toMatch(/too long/i);
     expect(message('blocked_host', 400)).toMatch(/private address/i);

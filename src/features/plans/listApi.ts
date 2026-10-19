@@ -24,7 +24,7 @@ export async function generateList(planId: string, householdId?: string): Promis
     supabase
       .from('plan_recipes')
       .select(
-        `recipe_id, version_id, servings_multiplier, day, position,
+        `recipe_id, version_id, servings_multiplier, day, position, ingredients_bought,
          recipe:recipes(versions:recipe_versions(id, kind, scope, scope_user_id, title,
            ingredients:recipe_ingredients(position, raw_text, quantity, quantity_max, unit, name, is_optional)))`,
       )
@@ -32,7 +32,7 @@ export async function generateList(planId: string, householdId?: string): Promis
     supabase
       .from('ingredient_catalog')
       .select(
-        'canonical_name, aliases, category, is_staple, store_id, purchase_unit, purchase_size',
+        'canonical_name, aliases, category, is_staple, is_liquid, store_id, purchase_unit, purchase_size',
       )
       .eq('household_id', household),
     supabase

@@ -6,6 +6,15 @@
 [build.environment]
   NODE_VERSION = "22"
 
+# A build file that is not there (a chunk from an earlier deploy, #102) is a
+# 404, not the app's page: given index.html, a lazily loaded chunk fails as a
+# script that is HTML, and the service worker would keep that page under the
+# chunk's name. Files that exist are served before any rule here.
+[[redirects]]
+  from = "/assets/*"
+  to = "/404"
+  status = 404
+
 [[redirects]]
   from = "/*"
   to = "/index.html"

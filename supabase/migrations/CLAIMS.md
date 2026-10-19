@@ -47,21 +47,25 @@ migration that has been applied anywhere.
 | 0025   | —     | admin households recipes         | merged  |
 | 0026   | —     | admin list members               | merged  |
 | 0027   | —     | admin system state               | merged  |
-| 0028   | #70   | household display names          | claimed |
 | 0029   | #61   | week start dow                   | merged  |
 | 0030   | #72   | one week start for the household | claimed |
 | 0031   | #69   | last seen version                | merged  |
 | 0032   | #87   | schema info                      | merged  |
 | 0033   | #79   | quick add item                   | merged  |
-| 0034   | #83   | list ignores sizes               | claimed |
-| 0035   | #76   | liquid fl oz                     | claimed |
+| 0034   | #83   | merge size variant catalog       | merged  |
+| 0035   | #76   | liquid fl oz                     | merged  |
+| 0036   | #70   | profiles                         | merged  |
+| 0037   | #71   | list notifications               | merged  |
+| 0038   | #73   | quick add categorize             | merged  |
+| 0039   | #130  | list milestone notifications     | merged  |
+| 0040   | #133  | finish and cooked                | merged  |
 
 Notes:
 
-- `0028` has a seed test (`supabase/tests/0028_demo_household.test.sql`) but no
-  migration; #70's household display names claims the number for a migration.
-- #71 (list push notifications) has no row yet. Its spec says `0029`, which is
-  taken: it claims the next free number when its build starts.
+- `0028` has a seed test (`supabase/tests/0028_demo_household.test.sql`) and no
+  migration. #70 claimed it, then moved to `0036` when its build started.
+- #71 (list push notifications) first claimed `0029`, which #61 took; it moved
+  to `0037` when its build started.
 - The recorder `record_schema_version` exists from `0032` (#87), so a migration
-  numbered below that fails on a fresh reset. `0028` (#70) and `0030` (#72) are
-  unbuilt: when their builds start, move their rows to the next free numbers.
+  numbered below that fails on a fresh reset. `0030` (#72) is unbuilt: when its
+  build starts, move its row to the next free number.

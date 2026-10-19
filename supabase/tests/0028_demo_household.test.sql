@@ -2,7 +2,7 @@
 -- isolated like any other household. `supabase test db` runs after the seed.
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(35);
+select plan(37);
 
 -- Fixed ids, derived as in seed.sql.
 create temp table demo_v as
@@ -14,6 +14,12 @@ grant select on demo_v to anon, authenticated;
 
 select is((select count(*) from public.households where id = md5('the-sample-kitchen')::uuid), 1::bigint,
   'The Sample Kitchen exists once');
+-- #70: neither seeded sign-in stops at the name step.
+select is((select display_name from public.profiles where user_id = md5('the-sample-kitchen:user')::uuid), 'Sam',
+  'the demo user has a name');
+insert into auth.users (id, email, is_anonymous) values ('00000000-0000-0000-0000-00000000a0a0', null, true);
+select is((select display_name from public.profiles where user_id = '00000000-0000-0000-0000-00000000a0a0'), 'Local tester',
+  'a local test user gets a name as it joins');
 select is((select count(*) from public.household_members where user_id = md5('the-sample-kitchen:user')::uuid), 1::bigint,
   'the demo user belongs to exactly one household');
 select is((select count(*) from public.household_members where household_id = md5('the-sample-kitchen')::uuid), 1::bigint,
