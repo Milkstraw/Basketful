@@ -54,11 +54,12 @@ select is(
 );
 
 -- Move one chili card (ingredients already bought) and tacos (add them again).
--- The chili card is listed twice: it still moves once.
+-- Tacos is listed twice with different answers: it moves once, and "add
+-- again" wins.
 select is(
   public.finish_cooking((select id from ids where label = 'plan'), jsonb_build_array(
     jsonb_build_object('plan_recipe_id', (select id from ids where label = 'chili_thu'), 'add_ingredients', false),
-    jsonb_build_object('plan_recipe_id', (select id from ids where label = 'chili_thu'), 'add_ingredients', false),
+    jsonb_build_object('plan_recipe_id', (select id from ids where label = 'tacos_tue'), 'add_ingredients', false),
     jsonb_build_object('plan_recipe_id', (select id from ids where label = 'tacos_tue'), 'add_ingredients', true))),
   (select id from public.plans where week_start = '2026-09-20'),
   'returns next week''s plan'

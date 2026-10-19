@@ -139,6 +139,9 @@ test('the list is out of date only when a used version was saved after generatio
   expect(listOutOfDate(p)).toBe(false); // never generated
   expect(listOutOfDate({ ...p, generated_at: '2026-09-02T00:00:00Z' })).toBe(false);
   expect(listOutOfDate({ ...p, generated_at: '2026-08-31T00:00:00Z' })).toBe(true);
+  // #133: a carried-over card with its food bought is not on the list at all.
+  const bought = plan([card({ day: 0, ingredients_bought: true })]);
+  expect(listOutOfDate({ ...bought, generated_at: '2026-08-31T00:00:00Z' })).toBe(false);
 });
 
 test('plan lines: card version or the original, plan order, scaled by the card, bought cards left out', () => {

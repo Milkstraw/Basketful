@@ -7,7 +7,7 @@
 | **Migration**  | `0040` — claimed in `supabase/migrations/CLAIMS.md` |
 | **Depends on** | #130 (`0039`); built on its branch and ships with it in 1.7.0 |
 | **Blocks**     | nothing                                |
-| **Status**     | Not started                            |
+| **Status**     | Done                                   |
 
 ## Context
 
@@ -157,6 +157,14 @@ any meal that was never made. Nothing handles meals that didn't get cooked.
   A recipe on the week twice, with one card moved and one kept, counts as
   cooked once. Next week can end up with two cards for the same recipe, which
   Unscheduled allows.
+- **weeks finished before #133:** their cooks were already counted by the old
+  `finish_plan`, so the migration sets `cooked_at = updated_at` on every
+  `done` plan. "Everything's cooked" never shows on them.
+- **a card listed twice with different answers:** "add again" wins, so food is
+  never wrongly left off the list.
+- **Remove, then Undo:** the restored card keeps `ingredients_bought`.
+- **a list with nothing on it** (every card bought): Finish shopping still
+  shows, so the week can still be finished.
 - **concurrency/race:** Both phones tapping at once: the guarded `update`
   lets only one call through. Cards are locked with `for update` before they
   move, as `move_plan_recipe` does.

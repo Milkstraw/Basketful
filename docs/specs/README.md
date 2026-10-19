@@ -75,7 +75,7 @@ Two things collide when specs are picked up in parallel rather than in order:
 | [#115 — Error codes](115-error-codes.md) | [#115](https://github.com/Milkstraw/Grocery-List/issues/115) | In progress |
 | [#120 — Import pages](120-import-pages.md) | [#120](https://github.com/Milkstraw/Grocery-List/issues/120) | Done |
 | [#73 — Quick-add picks a category](73-quick-add-categorize.md) | [#73](https://github.com/Milkstraw/Grocery-List/issues/73) | Done |
-| [#133 — Finish shopping on the list, "Everything's cooked" on the plan](133-cooked-and-finish.md) | [#133](https://github.com/Milkstraw/Grocery-List/issues/133) | Not started |
+| [#133 — Finish shopping on the list, "Everything's cooked" on the plan](133-cooked-and-finish.md) | [#133](https://github.com/Milkstraw/Grocery-List/issues/133) | Done |
 
 ## Phase 5–8 specs (historical)
 

@@ -4,6 +4,9 @@
 
 -- When the week's cooking was closed out; null until then.
 alter table public.plans add column cooked_at timestamptz;
+-- Weeks finished before #133 already had their cooks counted by finish_plan:
+-- mark them cooked so "Everything's cooked" does not count them again.
+update public.plans set cooked_at = updated_at where status = 'done';
 -- A card carried over whose ingredients were already bought: the list
 -- generator (planLines) leaves its ingredients out.
 alter table public.plan_recipes add column ingredients_bought boolean not null default false;
@@ -111,7 +114,9 @@ begin
     from (select distinct on ((x ->> 'plan_recipe_id')::uuid)
             (x ->> 'plan_recipe_id')::uuid as id,
             coalesce((x ->> 'add_ingredients')::boolean, false) as add_ingredients
-          from jsonb_array_elements(p_moves) x) m
+          from jsonb_array_elements(p_moves) x
+          -- A card listed twice: "add again" wins, so food is never wrongly left off.
+          order by (x ->> 'plan_recipe_id')::uuid, coalesce((x ->> 'add_ingredients')::boolean, false) desc) m
     join public.plan_recipes pr on pr.id = m.id;
 
     delete from public.plan_recipes pr

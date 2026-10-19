@@ -163,7 +163,8 @@ export function useFinishPlan() {
 /**
  * #133 "Everything's cooked": cooked stats for the cards that stay, and the
  * chosen cards carried into next week, in one idempotent RPC. Resolves to
- * next week's plan id when anything moved; its list, if built, is rebuilt.
+ * next week's plan id when anything moved; its list, if built, is rebuilt
+ * when a moved card's ingredients go back on it.
  */
 export function useFinishCooking() {
   const invalidate = useInvalidatePlans();
@@ -177,7 +178,8 @@ export function useFinishCooking() {
         p_moves: args.moves,
       });
       if (error) throw error;
-      if (data) await regenerateIfGenerated(data);
+      // A card moved with its food already bought adds nothing to the list.
+      if (data && args.moves.some((m) => m.add_ingredients)) await regenerateIfGenerated(data);
       return data;
     },
     onSettled: invalidate,
@@ -249,6 +251,7 @@ export function useRestorePlanRecipe() {
         servings_multiplier: recipe.servings_multiplier,
         day: recipe.day,
         position: recipe.position,
+        ingredients_bought: recipe.ingredients_bought,
       });
       if (error) throw error;
       await regenerateIfGenerated(planId);

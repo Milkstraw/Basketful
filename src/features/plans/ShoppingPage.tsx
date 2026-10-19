@@ -790,7 +790,7 @@ export function ShoppingPage() {
         )}
 
         {/* #133: shopping ends here, on the list; cooking ends on the plan. */}
-        {plan.data?.generated_at && plan.data.status !== 'done' && !listEmpty && (
+        {plan.data?.generated_at && plan.data.status !== 'done' && (
           <Button variant="surface" className="mb-6 h-12 w-full" onClick={() => setFinishing(true)}>
             <CalendarCheck /> Finish shopping
           </Button>

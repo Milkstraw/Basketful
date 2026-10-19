@@ -64,6 +64,11 @@ function CookedForm({
     return next;
   };
 
+  // From the cards on screen, so a card the other phone removed is not counted.
+  const moves = cards
+    .filter((c) => moving.has(c.id))
+    .map((c) => ({ plan_recipe_id: c.id, add_ingredients: addAgain.has(c.id) }));
+
   return (
     <>
       <ul className="flex flex-col divide-y divide-ink/8" aria-label="Meals this week">
@@ -99,18 +104,8 @@ function CookedForm({
           );
         })}
       </ul>
-      <Button
-        className="w-full"
-        disabled={pending}
-        onClick={() =>
-          onConfirm(
-            cards
-              .filter((c) => moving.has(c.id))
-              .map((c) => ({ plan_recipe_id: c.id, add_ingredients: addAgain.has(c.id) })),
-          )
-        }
-      >
-        {moving.size ? `Done, move ${moving.size} to next week` : 'Done'}
+      <Button className="w-full" disabled={pending} onClick={() => onConfirm(moves)}>
+        {moves.length ? `Done, move ${moves.length} to next week` : 'Done'}
       </Button>
     </>
   );

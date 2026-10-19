@@ -149,7 +149,9 @@ export function planCounts(plan: Plan | null): { dinners: number; daysOff: numbe
 export function listOutOfDate(plan: Plan | null): boolean {
   if (!plan?.generated_at) return false;
   const generated = Date.parse(plan.generated_at);
+  // A card whose food was already bought (#133) puts nothing on the list.
   return plan.recipes.some((r) => {
+    if (r.ingredients_bought) return false;
     const version = cardVersion(r);
     return !!version && Date.parse(version.updated_at) > generated;
   });
