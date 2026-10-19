@@ -10,10 +10,10 @@ import {
   ArrowDown,
   ArrowRightLeft,
   ArrowUp,
-  CalendarCheck,
   CalendarDays,
   ChevronLeft,
   ChevronRight,
+  CookingPot,
   Copy,
   ExternalLink,
   Moon,
@@ -33,14 +33,6 @@ import { TopBar } from '@/app/AppShell';
 import { ServingsStepper } from '@/components/ServingsStepper';
 import { Switch } from '@/components/Switch';
 import { Button } from '@/components/ui/button';
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from '@/components/ui/dialog';
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -67,7 +59,7 @@ import { cn } from '@/lib/utils';
 import {
   usePlan,
   useCopyLastWeek,
-  useFinishPlan,
+  useFinishCooking,
   useMovePlanRecipe,
   useRemovePlanRecipe,
   useRestorePlanRecipe,
@@ -92,6 +84,7 @@ import {
   type PlanDrop,
   type PlanRecipe,
 } from './plan';
+import { CookedSheet, type CookedMove } from './CookedSheet';
 import { RearrangeSheet } from './RearrangeSheet';
 import {
   activeWeekStart,
@@ -193,6 +186,9 @@ function RecipeCard({
           <span className={cn('flex min-w-0 flex-col gap-0.5', !thumb && 'pl-1.5')}>
             <span className="line-clamp-2 text-[15px] leading-tight font-semibold">{title}</span>
             <span className="truncate text-[12px] text-ink/70">{cardMeta(recipe)}</span>
+            {recipe.ingredients_bought && (
+              <span className="truncate text-[12px] text-ink/70">Ingredients already bought</span>
+            )}
           </span>
         </Link>
         <DropdownMenu>
@@ -485,10 +481,10 @@ export function PlanPage() {
   const move = useMovePlanRecipe(householdId, week);
   const swap = useSwapPlanRecipes(householdId, week);
   const generateList = useGenerateList();
-  const finishPlan = useFinishPlan();
+  const finishCooking = useFinishCooking();
   // 4.4a: one signed-URL request for every photo on the week's cards.
   const thumbs = useSignedImageUrls(planImagePaths(plan.data ?? null));
-  const [finishing, setFinishing] = useState(false);
+  const [cooking, setCooking] = useState(false);
   const [rearranging, setRearranging] = useState(false);
 
   if (!valid) return <Navigate to="/plan" replace />;
@@ -547,15 +543,15 @@ export function PlanPage() {
       onError: fail('generate list', 'Could not build the list. Try again.'),
     });
 
-  const finish = (rollOver: boolean) =>
-    finishPlan.mutate(
-      { planId: plan.data!.id, rollOver },
+  const finishCooked = (moves: CookedMove[]) =>
+    finishCooking.mutate(
+      { planId: plan.data!.id, moves },
       {
-        onSuccess: (nextPlanId) => {
-          setFinishing(false);
-          toast.success(nextPlanId ? 'Done. Unbought items moved to next week' : 'Week is done');
+        onSuccess: () => {
+          setCooking(false);
+          toast.success(moves.length ? `Moved ${moves.length} to next week` : 'Week is cooked');
         },
-        onError: fail('finish plan', 'Could not finish the week. Try again.'),
+        onError: fail('finish cooking', 'Could not finish the week. Try again.'),
       },
     );
 
@@ -684,9 +680,9 @@ export function PlanPage() {
                   ? 'Regenerate list'
                   : 'Generate list'}
             </Button>
-            {plan.data.generated_at && plan.data.status !== 'done' && (
-              <Button variant="surface" onClick={() => setFinishing(true)}>
-                <CalendarCheck /> Finish shopping
+            {!!plan.data.recipes.length && !plan.data.cooked_at && (
+              <Button variant="surface" onClick={() => setCooking(true)}>
+                <CookingPot /> Everything&apos;s cooked
               </Button>
             )}
             {/* 4.5: dragging lives in this sheet, not on the day rows. */}
@@ -702,8 +698,8 @@ export function PlanPage() {
             )}
           </div>
         )}
-        {plan.data?.status === 'done' && (
-          <p className="text-[13px] text-muted">This week is done.</p>
+        {plan.data?.cooked_at && (
+          <p className="text-[13px] text-muted">Everything&apos;s cooked.</p>
         )}
       </div>
 
@@ -790,25 +786,13 @@ export function PlanPage() {
         </section>
       </>
 
-      <Dialog open={finishing} onOpenChange={setFinishing}>
-        <DialogContent>
-          <DialogHeader>
-            <DialogTitle>Finish shopping?</DialogTitle>
-            <DialogDescription>
-              The week is marked done and each recipe counts as cooked. Items not checked or skipped
-              can move to next week&apos;s list, at the same store.
-            </DialogDescription>
-          </DialogHeader>
-          <DialogFooter>
-            <Button variant="surface" onClick={() => finish(false)} disabled={finishPlan.isPending}>
-              Just finish
-            </Button>
-            <Button onClick={() => finish(true)} disabled={finishPlan.isPending}>
-              Move to next week
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
+      <CookedSheet
+        open={cooking}
+        onOpenChange={setCooking}
+        cards={[...rows.days.flatMap((d) => d.recipes), ...rows.unscheduled]}
+        pending={finishCooking.isPending}
+        onConfirm={finishCooked}
+      />
 
       <MoveSheet
         recipe={moving}

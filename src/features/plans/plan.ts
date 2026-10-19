@@ -17,6 +17,8 @@ export interface PlanRecipe {
   servings_multiplier: number;
   day: number | null;
   position: number;
+  /** Carried over by "Everything's cooked" with its ingredients already bought (#133). */
+  ingredients_bought: boolean;
   recipe: {
     id: string;
     tint: number;
@@ -38,6 +40,8 @@ export interface Plan {
   week_start: string;
   status: 'planning' | 'shopping' | 'done';
   generated_at: string | null;
+  /** Set by "Everything's cooked" (#133). */
+  cooked_at: string | null;
   days: PlanDay[];
   recipes: PlanRecipe[];
 }
@@ -158,6 +162,7 @@ export interface ListRecipe {
   day: number | null;
   position: number;
   recipe_id: string;
+  ingredients_bought: boolean;
   recipe: {
     versions: (VersionRef & {
       title: string;
@@ -180,7 +185,8 @@ export interface ListRecipe {
  * the week does. Cards on off days still count.
  */
 export function planLines(recipes: ListRecipe[]): PlanLine[] {
-  return [...recipes]
+  return recipes
+    .filter((r) => !r.ingredients_bought)
     .sort((a, b) => (a.day ?? 7) - (b.day ?? 7) || a.position - b.position)
     .flatMap((r) => {
       const { versions } = r.recipe;
@@ -202,4 +208,9 @@ export function planLines(recipes: ListRecipe[]): PlanLine[] {
           multiplier: r.servings_multiplier,
         }));
     });
+}
+
+/** "Everything's cooked" (#133): a card starts ticked to move when its recipe has no thumbs yet. */
+export function startsTicked(recipe: PlanRecipe): boolean {
+  return recipe.recipe.rating === null;
 }

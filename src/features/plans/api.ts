@@ -17,9 +17,9 @@ export function usePlan(householdId: string | undefined, weekStart: string) {
       const { data, error } = await supabase
         .from('plans')
         .select(
-          `id, week_start, status, generated_at,
+          `id, week_start, status, generated_at, cooked_at,
            days:plan_days(day, has_meal, note),
-           recipes:plan_recipes(id, recipe_id, version_id, servings_multiplier, day, position,
+           recipes:plan_recipes(id, recipe_id, version_id, servings_multiplier, day, position, ingredients_bought,
              recipe:recipes(id, tint, rating, image_path,
                versions:recipe_versions(id, kind, scope, scope_user_id, title, servings, updated_at)))`,
         )
@@ -154,6 +154,30 @@ export function useFinishPlan() {
         p_roll_over: args.rollOver,
       });
       if (error) throw error;
+      return data;
+    },
+    onSettled: invalidate,
+  });
+}
+
+/**
+ * #133 "Everything's cooked": cooked stats for the cards that stay, and the
+ * chosen cards carried into next week, in one idempotent RPC. Resolves to
+ * next week's plan id when anything moved; its list, if built, is rebuilt.
+ */
+export function useFinishCooking() {
+  const invalidate = useInvalidatePlans();
+  return useMutation({
+    mutationFn: async (args: {
+      planId: string;
+      moves: { plan_recipe_id: string; add_ingredients: boolean }[];
+    }) => {
+      const { data, error } = await supabase.rpc('finish_cooking', {
+        p_plan_id: args.planId,
+        p_moves: args.moves,
+      });
+      if (error) throw error;
+      if (data) await regenerateIfGenerated(data);
       return data;
     },
     onSettled: invalidate,

@@ -19,6 +19,7 @@ const card = (over: Partial<PlanRecipe> & { title?: string }): PlanRecipe => ({
   servings_multiplier: 1,
   day: 2,
   position: 0,
+  ingredients_bought: false,
   recipe: {
     id: 'r1',
     tint: 1,
@@ -35,6 +36,7 @@ const plan = (): Plan => ({
   week_start: '2026-09-13',
   status: 'planning',
   generated_at: null,
+  cooked_at: null,
   days: Array.from({ length: 7 }, (_, day) => ({
     day,
     has_meal: day !== 5,

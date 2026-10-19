@@ -5,6 +5,7 @@
 // "Pick aisle" chip that teaches it (#73).
 import { useEffect, useRef, useState } from 'react';
 import {
+  CalendarCheck,
   CalendarDays,
   ChevronDown,
   ChevronLeft,
@@ -41,6 +42,7 @@ import { weekStart as weekStartOf } from '@/lib/servings';
 import type { UnitSystem } from '@/lib/units';
 import { cn } from '@/lib/utils';
 import { usePlan } from './api';
+import { FinishShoppingDialog } from './FinishShoppingDialog';
 import {
   DEFAULT_AISLE_ORDER,
   aisleGroups,
@@ -577,6 +579,7 @@ export function ShoppingPage() {
   const [editing, setEditing] = useState<ShopItem | null>(null);
   const [picking, setPicking] = useState<ShopItem | null>(null);
   const [staplesOpen, setStaplesOpen] = useState(false);
+  const [finishing, setFinishing] = useState(false);
 
   const storeParam = searchParams.get('store');
   const storeList = stores.data ?? [];
@@ -786,6 +789,16 @@ export function ShoppingPage() {
           </div>
         )}
 
+        {/* #133: shopping ends here, on the list; cooking ends on the plan. */}
+        {plan.data?.generated_at && plan.data.status !== 'done' && !listEmpty && (
+          <Button variant="surface" className="mb-6 h-12 w-full" onClick={() => setFinishing(true)}>
+            <CalendarCheck /> Finish shopping
+          </Button>
+        )}
+        {plan.data?.status === 'done' && (
+          <p className="mb-6 text-center text-[13px] text-muted">Shopping is done.</p>
+        )}
+
         {/* No stores configured at all: the week's empty state still has to land. */}
         {!selected && listEmpty && (
           <EmptyState
@@ -810,6 +823,9 @@ export function ShoppingPage() {
         lookup={catalog.data}
         onClose={() => setEditing(null)}
       />
+      {planId && (
+        <FinishShoppingDialog planId={planId} open={finishing} onOpenChange={setFinishing} />
+      )}
       {catalog.data && (
         <AisleSheet
           key={picking?.id}

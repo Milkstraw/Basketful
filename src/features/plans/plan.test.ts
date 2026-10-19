@@ -11,6 +11,7 @@ import {
   planLines,
   planCounts,
   planRows,
+  startsTicked,
   type Plan,
   type PlanRecipe,
 } from './plan';
@@ -39,6 +40,7 @@ const card = (over: Partial<PlanRecipe>): PlanRecipe => ({
   servings_multiplier: 1,
   day: null,
   position: 0,
+  ingredients_bought: false,
   recipe: { id: 'r', tint: 0, rating: null, image_path: null, versions: [original] },
   ...over,
 });
@@ -48,6 +50,7 @@ const plan = (recipes: PlanRecipe[], off: number[] = []): Plan => ({
   week_start: '2026-09-13',
   status: 'planning',
   generated_at: null,
+  cooked_at: null,
   days: Array.from({ length: 7 }, (_, day) => ({ day, has_meal: !off.includes(day), note: null })),
   recipes,
 });
@@ -138,7 +141,7 @@ test('the list is out of date only when a used version was saved after generatio
   expect(listOutOfDate({ ...p, generated_at: '2026-08-31T00:00:00Z' })).toBe(true);
 });
 
-test('plan lines: card version or the original, plan order, scaled by the card', () => {
+test('plan lines: card version or the original, plan order, scaled by the card, bought cards left out', () => {
   const ingredient = (name: string, position: number) => ({
     position,
     raw_text: `1 ${name}`,
@@ -159,6 +162,7 @@ test('plan lines: card version or the original, plan order, scaled by the card',
       servings_multiplier: 1,
       day: null,
       position: 0,
+      ingredients_bought: false,
       recipe: { versions },
     },
     {
@@ -167,6 +171,17 @@ test('plan lines: card version or the original, plan order, scaled by the card',
       servings_multiplier: 2,
       day: 3,
       position: 0,
+      ingredients_bought: false,
+      recipe: { versions },
+    },
+    // #133: carried over with its ingredients already bought, so it adds nothing.
+    {
+      recipe_id: 'b',
+      version_id: 'v-o',
+      servings_multiplier: 1,
+      day: 1,
+      position: 0,
+      ingredients_bought: true,
       recipe: { versions },
     },
   ]);
@@ -242,4 +257,12 @@ describe('resolveDrop', () => {
     expect(resolveDrop(rows(), 'free', null)).toBeNull();
     expect(resolveDrop(rows(), 'gone', 3)).toBeNull();
   });
+});
+
+test('everything cooked: a card starts ticked to move only when its recipe has no thumbs', () => {
+  const rated = (rating: 'up' | 'down' | null) =>
+    card({ recipe: { id: 'r', tint: 0, rating, image_path: null, versions: [original] } });
+  expect(startsTicked(rated(null))).toBe(true);
+  expect(startsTicked(rated('up'))).toBe(false);
+  expect(startsTicked(rated('down'))).toBe(false);
 });
