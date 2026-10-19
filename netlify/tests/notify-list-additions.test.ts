@@ -171,6 +171,106 @@ test('the log line carries no endpoint, key or name', async () => {
     expect(line).not.toContain(secret);
   }
   expect(Object.keys(logLines()[0]![1] as object).sort()).toEqual(
-    ['duration_ms', 'expired', 'groups', 'outcome', 'pruned', 'sent'].sort(),
+    [
+      'duration_ms',
+      'events',
+      'events_expired',
+      'expired',
+      'groups',
+      'outcome',
+      'pruned',
+      'sent',
+    ].sort(),
   );
+});
+
+// #130: events ride on the same run, read and marked on list_events.
+const event = (id: string, kind: 'list_finished' | 'list_made', over = {}) => ({
+  id,
+  plan_id: 'p1',
+  week_start: '2026-10-04',
+  household_id: 'h1',
+  kind,
+  actor: 'sarah',
+  actor_name: 'Sarah',
+  plan_status: 'shopping',
+  created_at: ago(1),
+  ...over,
+});
+
+test('an event is sent once per other device and marked on list_events', async () => {
+  pending = {
+    items: [],
+    events: [event('e1', 'list_finished')],
+    subscriptions: [device('will', 'https://push/will-1'), device('sarah', 'https://push/sarah')],
+  };
+  await run();
+  expect(push.send).toHaveBeenCalledTimes(1);
+  expect(JSON.parse(push.send.mock.calls[0]![1] as string)).toEqual({
+    title: 'Sarah finished the shopping list!',
+    url: '/plan/2026-10-04/shop',
+  });
+  expect(patches().map((c) => c.url)).toEqual([
+    'https://project.supabase.co/rest/v1/list_events?id=in.(e1)',
+  ]);
+  expect(logLines()[0]![1]).toMatchObject({ groups: 0, events: 1, sent: 1 });
+});
+
+test('items and events in one run are marked on their own tables', async () => {
+  pending = {
+    items: [item('a')],
+    events: [
+      event('e1', 'list_made'),
+      event('e2', 'list_made', { plan_id: 'p2', plan_status: 'done' }),
+    ],
+    subscriptions: [device('will', 'https://push/will-1')],
+  };
+  await run();
+  expect(push.send).toHaveBeenCalledTimes(2);
+  expect(
+    patches()
+      .map((c) => c.url)
+      .sort(),
+  ).toEqual([
+    'https://project.supabase.co/rest/v1/list_events?id=in.(e2,e1)',
+    'https://project.supabase.co/rest/v1/plan_items?id=in.(a)',
+  ]);
+  expect(logLines()[0]![1]).toMatchObject({ groups: 1, events: 1, events_expired: 1 });
+});
+
+test('an event whose send fails is not marked', async () => {
+  pending = {
+    items: [],
+    events: [event('e1', 'list_finished')],
+    subscriptions: [device('will', 'https://push/will-1')],
+  };
+  push.send.mockRejectedValue(Object.assign(new Error('boom'), { statusCode: 503 }));
+  await run();
+  expect(patches()).toHaveLength(0);
+  expect(report.reportError).toHaveBeenCalledTimes(1);
+});
+
+test('a failed item mark does not stop the event mark', async () => {
+  pending = {
+    items: [item('a')],
+    events: [event('e1', 'list_finished')],
+    subscriptions: [device('will', 'https://push/will-1')],
+  };
+  vi.stubGlobal('fetch', (url: string, init?: RequestInit) => {
+    calls.push({ url: String(url), method: init?.method ?? 'GET', body: init?.body as string });
+    if (String(url).includes('/rpc/'))
+      return Promise.resolve(new Response(JSON.stringify(pending)));
+    const status = String(url).includes('plan_items') ? 503 : 200;
+    return Promise.resolve(new Response('', { status }));
+  });
+  await run();
+  expect(
+    patches()
+      .map((c) => c.url.split('?')[0])
+      .sort(),
+  ).toEqual([
+    'https://project.supabase.co/rest/v1/list_events',
+    'https://project.supabase.co/rest/v1/plan_items',
+  ]);
+  expect(logLines()[0]![1]).toMatchObject({ outcome: 'threw' });
 });

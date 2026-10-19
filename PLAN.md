@@ -165,7 +165,7 @@ ingredient_catalog    household_id, canonical_name, aliases (text[]),
 -- Weekly plans
 plans                 household_id, week_start (date), status
                       ('planning'|'shopping'|'done'), notes,
-                      generated_at (nullable)
+                      generated_at (nullable), cooked_at (nullable, #133)
                       UNIQUE (household_id, week_start)
 plan_days             plan_id, day (0-6), has_meal (bool default true),
                       note (nullable: "leftovers", "eating out")
@@ -173,7 +173,9 @@ plan_days             plan_id, day (0-6), has_meal (bool default true),
 plan_recipes          plan_id, recipe_id, version_id, servings_multiplier
                       (numeric default 1), day (nullable 0-6; null =
                       unscheduled), position (int; order within the day or
-                      within the unscheduled bucket)
+                      within the unscheduled bucket), ingredients_bought
+                      (bool default false; carried over with its food
+                      already bought, left off the list, #133)
 plan_items            plan_id, store_id, name, quantity, quantity_display
                       (text), unit, purchase_display (text, nullable),
                       category, is_checked, is_skipped, is_manual,
@@ -570,8 +572,16 @@ is complete.
 - Header shows "n dinners planned, m days off" and a "Generate list" /
   "Regenerate list" button that turns into a warning badge when the list is
   out of date (see section 6, data integrity).
-- Marking a plan done increments `cooked_count` and sets `last_cooked_at` on
-  every recipe in it (once per plan; idempotent).
+- **Everything's cooked** (#133): a header button on the plan, any time the
+  week has recipes, until the week is cooked (`plans.cooked_at`). It opens a
+  sheet listing every card in plan order; cards whose recipe has no thumbs
+  start ticked to move to next week. A ticked card asks "Add its ingredients
+  to the list again" (default off). One RPC, `finish_cooking`, moves ticked
+  cards to the end of next week's Unscheduled (version and servings kept;
+  `plan_recipes.ingredients_bought` set when the answer is no, so the list
+  generator leaves them out), then increments `cooked_count` and sets
+  `last_cooked_at` on every recipe still on the week, once each. Idempotent:
+  `cooked_at` is the guard.
 
 ### 4.5a Add a recipe to a day
 
@@ -807,9 +817,10 @@ added, removed, re-scaled, or its version changed on the plan.
   re-renders from the new `sources`; if the item was removed, it shows "No
   longer on the list" with a back link.
 - Each store tab has "Done at Winco" which checks nothing but collapses the
-  tab; "Finish shopping" on the plan sets status `done`, updates cooked
-  stats, and offers to roll unchecked, unskipped items into next week's plan
-  as manual items, keeping their store.
+  tab; "Finish shopping" at the bottom of the list sets status `done` and
+  offers to roll unchecked, unskipped items into next week's plan as manual
+  items, keeping their store. It does not touch cooked stats; "Everything's
+  cooked" on the plan does (4.5, #133).
 
 ### 4.9 PWA
 
@@ -1271,7 +1282,8 @@ least one test.
 - unlocked manual original can be updated by its author, not by the other member
 - `user`-scoped variant is invisible to the other member
 - `save_recipe_version` replaces ingredients atomically
-- `finish_plan` increments `cooked_count` exactly once when called twice
+- `finish_cooking` increments `cooked_count` exactly once when called twice,
+  and only for recipes still on the week; `finish_plan` leaves it alone
 - a member of household A cannot upload to or read `recipe-images/<household B>/…`
 
 **Playwright smoke (against a deploy preview)**

@@ -17,9 +17,9 @@ export function usePlan(householdId: string | undefined, weekStart: string) {
       const { data, error } = await supabase
         .from('plans')
         .select(
-          `id, week_start, status, generated_at,
+          `id, week_start, status, generated_at, cooked_at,
            days:plan_days(day, has_meal, note),
-           recipes:plan_recipes(id, recipe_id, version_id, servings_multiplier, day, position,
+           recipes:plan_recipes(id, recipe_id, version_id, servings_multiplier, day, position, ingredients_bought,
              recipe:recipes(id, tint, rating, image_path,
                versions:recipe_versions(id, kind, scope, scope_user_id, title, servings, updated_at)))`,
         )
@@ -160,6 +160,32 @@ export function useFinishPlan() {
   });
 }
 
+/**
+ * #133 "Everything's cooked": cooked stats for the cards that stay, and the
+ * chosen cards carried into next week, in one idempotent RPC. Resolves to
+ * next week's plan id when anything moved; its list, if built, is rebuilt
+ * when a moved card's ingredients go back on it.
+ */
+export function useFinishCooking() {
+  const invalidate = useInvalidatePlans();
+  return useMutation({
+    mutationFn: async (args: {
+      planId: string;
+      moves: { plan_recipe_id: string; add_ingredients: boolean }[];
+    }) => {
+      const { data, error } = await supabase.rpc('finish_cooking', {
+        p_plan_id: args.planId,
+        p_moves: args.moves,
+      });
+      if (error) throw error;
+      // A card moved with its food already bought adds nothing to the list.
+      if (data && args.moves.some((m) => m.add_ingredients)) await regenerateIfGenerated(data);
+      return data;
+    },
+    onSettled: invalidate,
+  });
+}
+
 /** Error code copy_last_week raises when the week already has recipes or items. */
 export const WEEK_NOT_EMPTY = 'BF409';
 
@@ -225,6 +251,7 @@ export function useRestorePlanRecipe() {
         servings_multiplier: recipe.servings_multiplier,
         day: recipe.day,
         position: recipe.position,
+        ingredients_bought: recipe.ingredients_bought,
       });
       if (error) throw error;
       await regenerateIfGenerated(planId);

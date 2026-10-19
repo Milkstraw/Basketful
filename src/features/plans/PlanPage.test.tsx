@@ -14,7 +14,7 @@ const mutations = vi.hoisted(() => ({
   move: vi.fn(),
   swap: vi.fn(),
   generate: vi.fn(),
-  finish: vi.fn(),
+  cook: vi.fn(),
 }));
 const state = vi.hoisted(() => ({ plan: null as unknown, status: null as string | null }));
 
@@ -23,7 +23,7 @@ vi.mock('./api', () => ({
   usePlan: () => ({ data: state.plan, isPending: false, isError: false }),
   useSetPlanDay: () => ({ mutate: mutations.setDay, isPending: false }),
   useCopyLastWeek: () => ({ mutate: mutations.copy, isPending: false }),
-  useFinishPlan: () => ({ mutate: mutations.finish, isPending: false }),
+  useFinishCooking: () => ({ mutate: mutations.cook, isPending: false }),
   useRemovePlanRecipe: () => ({ mutate: mutations.remove }),
   useRestorePlanRecipe: () => ({ mutate: mutations.restore }),
   useUpdatePlanRecipe: () => ({ mutate: mutations.update, isPending: false }),
@@ -62,6 +62,7 @@ const card = (over: Partial<PlanRecipe>): PlanRecipe => ({
   servings_multiplier: 1.5,
   day: 2,
   position: 0,
+  ingredients_bought: false,
   recipe: { id: 'r1', tint: 1, rating: null, image_path: null, versions: [version] },
   ...over,
 });
@@ -92,6 +93,7 @@ beforeEach(() => {
     week_start: '2026-09-13',
     status: 'planning',
     generated_at: null,
+    cooked_at: null,
     days: Array.from({ length: 7 }, (_, day) => ({
       day,
       has_meal: day !== 5,
@@ -259,29 +261,57 @@ test('one meal a day: a filled day drops its "+"', () => {
   expect(screen.getByRole('button', { name: 'Add a recipe to THU 17' })).toBeTruthy();
 });
 
-test('Finish shopping appears once a list exists and offers the roll-over', () => {
-  renderAt('/plan/2026-09-13');
-  expect(screen.queryByRole('button', { name: 'Finish shopping' })).toBeNull();
-  cleanup();
-
+// #133: shopping is finished from the list; the plan closes out the cooking.
+test('the plan has no Finish shopping button', () => {
   (state.plan as Plan).generated_at = '2026-09-02T00:00:00Z';
   renderAt('/plan/2026-09-13');
-  fireEvent.click(screen.getByRole('button', { name: 'Finish shopping' }));
-  fireEvent.click(screen.getByRole('button', { name: 'Move to next week' }));
-  expect(mutations.finish).toHaveBeenCalledWith(
-    { planId: 'p1', rollOver: true },
-    expect.anything(),
-  );
-  fireEvent.click(screen.getByRole('button', { name: 'Just finish' }));
-  expect(mutations.finish).toHaveBeenCalledWith(
-    { planId: 'p1', rollOver: false },
-    expect.anything(),
-  );
-  cleanup();
-
-  (state.plan as Plan).status = 'done';
-  renderAt('/plan/2026-09-13');
   expect(screen.queryByRole('button', { name: 'Finish shopping' })).toBeNull();
+});
+
+test("Everything's cooked pre-ticks unrated meals and sends the chosen moves", () => {
+  const plan = state.plan as Plan;
+  // Chili is rated, the Unscheduled card is not.
+  plan.recipes[0]!.recipe = { ...plan.recipes[0]!.recipe, rating: 'up' };
+  renderAt('/plan/2026-09-13');
+  fireEvent.click(screen.getByRole('button', { name: "Everything's cooked" }));
+
+  const sheet = screen.getByRole('dialog');
+  // Plan order: Tuesday's card, then the Unscheduled one.
+  const [chili, tray] = within(sheet).getAllByRole('checkbox', { name: /^Move .* to next week$/ });
+  expect(chili!.getAttribute('aria-checked')).toBe('false');
+  expect(tray!.getAttribute('aria-checked')).toBe('true');
+  // "Add again" shows only for a card that moves, and starts off.
+  const again = within(sheet).getAllByRole('checkbox', { name: /^Add the ingredients for/ });
+  expect(again).toHaveLength(1);
+  expect(again[0]!.getAttribute('aria-checked')).toBe('false');
+
+  fireEvent.click(chili!);
+  // The first card now moves too, so its "add again" comes first.
+  fireEvent.click(within(sheet).getAllByRole('checkbox', { name: /^Add the ingredients for/ })[0]!);
+  fireEvent.click(within(sheet).getByRole('button', { name: 'Done, move 2 to next week' }));
+  expect(mutations.cook).toHaveBeenCalledWith(
+    {
+      planId: 'p1',
+      moves: [
+        { plan_recipe_id: 'pr1', add_ingredients: true },
+        { plan_recipe_id: 'pr2', add_ingredients: false },
+      ],
+    },
+    expect.anything(),
+  );
+});
+
+test("Everything's cooked goes once the week is cooked", () => {
+  (state.plan as Plan).cooked_at = '2026-09-20T00:00:00Z';
+  renderAt('/plan/2026-09-13');
+  expect(screen.queryByRole('button', { name: "Everything's cooked" })).toBeNull();
+  expect(screen.getByText("Everything's cooked.")).toBeTruthy();
+});
+
+test('a carried-over card says its ingredients were already bought', () => {
+  (state.plan as Plan).recipes[1]!.ingredients_bought = true;
+  renderAt('/plan/2026-09-13');
+  expect(screen.getAllByText('Ingredients already bought')).toHaveLength(1);
 });
 
 // The Shop tab opens the week it judges active, which is not always the week

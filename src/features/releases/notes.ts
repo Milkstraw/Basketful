@@ -10,6 +10,16 @@ import type { Release } from '@/lib/releases';
 
 export const RELEASE_NOTES: Release[] = [
   {
+    version: '1.7.0',
+    date: '2026-10-16',
+    new: [
+      'You now get a notification when someone finishes the shopping list, and when someone makes this week’s list.',
+      'Finish shopping now lives at the bottom of the shopping list, and no longer counts the week’s meals as cooked.',
+      'The plan has a new Everything’s cooked button: meals you did not get to move to next week, and you choose whether their ingredients go back on the list.',
+    ],
+    fixed: [],
+  },
+  {
     version: '1.6.0',
     date: '2026-10-16',
     new: [

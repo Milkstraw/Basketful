@@ -22,6 +22,7 @@ const mutations = vi.hoisted(() => ({
   updateQuantity: vi.fn(),
   deleteItem: vi.fn(),
   restoreItem: vi.fn(),
+  finish: vi.fn(),
 }));
 /** Re-renders every mounted `useStores`, as a query resolving would. */
 const storeListeners = vi.hoisted(() => new Set<() => void>());
@@ -36,6 +37,7 @@ const state = vi.hoisted(() => ({
 
 vi.mock('./api', () => ({
   usePlan: () => ({ data: state.plan, isPending: false, isError: false }),
+  useFinishPlan: () => ({ mutate: mutations.finish, isPending: false }),
   usePlanStatus: () => ({ data: null, isPending: false, isError: false }),
   usePlanListState: (_householdId: string | undefined, weekStart: string) => ({
     data: weekStart === '2026-09-13' ? state.thisWeek : state.nextWeek,
@@ -495,4 +497,26 @@ test('the item sheet opens focused on itself, not Quantity, and Quantity still s
   fireEvent.change(quantity, { target: { value: '3' } });
   await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Save' })));
   expect(mutations.updateQuantity).toHaveBeenCalledWith({ id: 'onion', quantityDisplay: '3' });
+});
+
+// #133: shopping is finished from the list, not the plan.
+test('Finish shopping sits on the list and offers the roll-over', () => {
+  renderAt('/plan/2026-09-13/shop');
+  fireEvent.click(screen.getByRole('button', { name: 'Finish shopping' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Move to next week' }));
+  expect(mutations.finish).toHaveBeenCalledWith(
+    { planId: 'p1', rollOver: true },
+    expect.anything(),
+  );
+  fireEvent.click(screen.getByRole('button', { name: 'Just finish' }));
+  expect(mutations.finish).toHaveBeenCalledWith(
+    { planId: 'p1', rollOver: false },
+    expect.anything(),
+  );
+  cleanup();
+
+  state.plan = { ...(state.plan as object), status: 'done' };
+  renderAt('/plan/2026-09-13/shop');
+  expect(screen.queryByRole('button', { name: 'Finish shopping' })).toBeNull();
+  expect(screen.getByText('Shopping is done.')).toBeTruthy();
 });
