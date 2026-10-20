@@ -110,14 +110,13 @@ tab shows 4, so the page, Cook mode and the list disagree.
   written", and adds at 1x. Cook mode without `?servings=` shows
   "Ingredients" with no count. The add-to-week sheet and toast leave out the
   servings count.
-- **Rounding:** the plan stores the multiplier rounded to the nearest 0.25
-  (`servingsMultiplier`, unchanged). On a plan-linked page each tap moves to
-  the next count that changes the stored multiplier, shown as the servings it
-  stands for (`stepPlannedServings` in `src/lib/servings.ts`): a recipe making
-  4 steps one at a time, one making 8 steps 8 → 10, one making 6 steps
-  6 → 7.5 → 9. So the page, Cook mode and the card never disagree, and a
-  single tap is never silently undone by the rounding. A page not opened from
-  a card steps one serving at a time, as before.
+- **Rounding:** none. The plan stores the exact multiplier
+  (`servingsMultiplier` = wanted / yield, so 7 of a recipe making 6 is 7/6),
+  and every stepper takes one serving per tap (`stepServings` in
+  `src/lib/servings.ts`), never below 1. The first build rounded to the
+  nearest 0.25 and stepped to what that could hold (6 → 7.5 → 9 on a recipe
+  making 6); the owner rejected that on the preview (2026-10-20). A card left
+  at a half by the old rounding (4.5) steps to a whole serving (5 or 4).
 - **Version:** the card's servings belong to its version (the original once a
   variant it used is deleted, as `cardVersion` has it). With another version
   on screen (the switcher), the page is a scratch view: the yield, no
@@ -188,5 +187,6 @@ tab shows 4, so the page, Cook mode and the list disagree.
 ## Open questions
 
 - None open. Assumptions made where the issue is silent: the unknown-yield
-  stepper is hidden, a plan-linked stepper steps to what the plan can hold,
-  and another version on screen unlinks the page (all above).
+  stepper is hidden, and another version on screen unlinks the page (both
+  above). Unrounded servings, one per tap: owner's call on the preview,
+  2026-10-20.

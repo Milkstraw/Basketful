@@ -325,26 +325,26 @@ describe('opened from a plan card (#77)', () => {
     } satisfies Save);
   });
 
-  test('a tap lands on the next servings the plan can hold, and a save follows the plan', async () => {
+  test('a tap moves one serving, the plan stores it exactly, and a save follows the plan', async () => {
     const client = new QueryClient();
     mutations.updatePlan.mockImplementation(async (args: Save) => {
       state.card = { ...state.card!, servings_multiplier: args.multiplier };
       client.setQueryData(['plans', 'card', 'pr-thu'], state.card);
     });
-    // Makes 8, planned at 0.75x = 6. 7 of 8 would round to 1x, so one tap shows 8.
+    // Makes 8, planned at 0.75x = 6. One tap is 7, stored as 7/8 with no rounding.
     (state.recipe as RecipeDetail).versions = [version({ servings: 8 })];
     state.card = { ...thursday, servings_multiplier: 0.75 };
     renderPage(fromPlan, client);
     expect(servingsShown()).toBe('6');
     fireEvent.click(screen.getByRole('button', { name: 'More servings' }));
-    expect(servingsShown()).toBe('8');
+    expect(servingsShown()).toBe('7');
     await act(() => new Promise((done) => setTimeout(done, SAVE_DELAY_MS + 50)));
     expect(mutations.updatePlan).toHaveBeenCalledWith({
       id: 'pr-thu',
       planId: 'p1',
-      multiplier: 1,
+      multiplier: 0.875,
     } satisfies Save);
-    expect(servingsShown()).toBe('8');
+    expect(servingsShown()).toBe('7');
     expect(screen.getByText('Planned for Thu 8 · changes update the plan')).toBeTruthy();
   });
 

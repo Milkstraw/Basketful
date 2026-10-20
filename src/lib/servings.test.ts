@@ -1,13 +1,13 @@
 import { describe, expect, test } from 'vitest';
-import { servingsFor, servingsMultiplier, stepPlannedServings, weekStart } from './servings';
+import { servingsFor, servingsMultiplier, stepServings, weekStart } from './servings';
 
 describe('servingsMultiplier', () => {
   test.each([
     [4, 4, 1],
     [4, 8, 0.5],
     [6, 4, 1.5],
-    [5, 6, 0.75], // 0.833 -> 0.75
-    [1, 12, 0.25], // 0.083 -> floor of 0.25
+    [7, 6, 7 / 6], // exact, not rounded to 1.25
+    [1, 12, 1 / 12],
     [4, null, 1], // yield unknown
     [4, 0, 1],
   ])('want %s of a recipe making %s -> %s', (wanted, makes, expected) => {
@@ -21,25 +21,26 @@ test('servingsFor: what a stored multiplier stands for', () => {
   expect(servingsFor(3, 1 / 3)).toBe(1);
 });
 
-describe('stepPlannedServings', () => {
+describe('stepServings', () => {
   test.each([
-    [6, 1, 4, 7], // a yield of 4 steps one serving at a time
-    [6, -1, 4, 5],
-    [2, 1, 2, 3], // 1.5x
-    [8, 1, 8, 10], // 9 of 8 rounds to 1.25x: the tap lands on what the plan holds
-    [8, -1, 8, 6],
-    [12, 1, 12, 15], // a single tap is never undone by the rounding
-    [12, -1, 12, 9],
-    [6, 1, 6, 7.5],
-    [7.5, 1, 6, 9],
-    [7.5, -1, 6, 6],
-    [2, -1, 8, 2], // already at the 0.25 floor
-    [1, -1, 1, 1],
-  ] as const)('from %s, a tap of %s on a recipe making %s -> %s', (from, delta, makes, to) => {
-    expect(stepPlannedServings(from, delta, makes)).toBe(to);
-    // And it is exactly what the plan will store.
-    expect(servingsFor(makes, servingsMultiplier(to, makes))).toBe(to);
+    [6, 1, 7],
+    [6, -1, 5],
+    [4.5, 1, 5], // a half left by the old rounding lands on a whole serving
+    [4.5, -1, 4],
+    [1, -1, 1], // never below 1
+    [1.5, -1, 1],
+  ] as const)('from %s, a tap of %s -> %s', (from, delta, to) => {
+    expect(stepServings(from, delta)).toBe(to);
   });
+
+  test.each([5, 6, 7, 8, 12])(
+    'any whole count of a recipe making %s survives the plan',
+    (makes) => {
+      for (let n = 1; n <= 3 * makes; n++) {
+        expect(servingsFor(makes, servingsMultiplier(n, makes))).toBe(n);
+      }
+    },
+  );
 });
 
 describe('weekStart', () => {

@@ -1,14 +1,13 @@
 // #77: the recipe page's servings. A recipe opens at its own yield. Opened
 // from a plan card (?planRecipe=), it opens at that card's servings, a tap
-// moves to the next count the plan can hold, and the change saves back to the
-// card once the taps settle, so the page, Cook mode and the grocery list
-// agree. Spec: docs/specs/77-servings-follow-recipe.md.
+// moves one serving, and the change saves back to the card once the taps
+// settle, so the page, Cook mode and the grocery list agree. Spec: docs/specs/77-servings-follow-recipe.md.
 import { useQueryClient } from '@tanstack/react-query';
 import { useEffect, useRef, useState } from 'react';
 import { toast } from 'sonner';
 import { planCardKey, useUpdatePlanRecipe, type PlanCard } from '@/features/plans/api';
 import { reportError } from '@/lib/report';
-import { servingsFor, servingsMultiplier, stepPlannedServings } from '@/lib/servings';
+import { servingsFor, servingsMultiplier, stepServings } from '@/lib/servings';
 
 /** How long the stepper waits for more taps before saving to the plan. */
 export const SAVE_DELAY_MS = 600;
@@ -87,10 +86,7 @@ export function usePageServings({
   }, []);
 
   const step = (delta: 1 | -1) => {
-    const next =
-      card && yieldServings
-        ? stepPlannedServings(latest.current, delta, yieldServings)
-        : Math.max(1, latest.current + delta);
+    const next = stepServings(latest.current, delta);
     if (next === latest.current) return;
     latest.current = next;
     setWanted(next);

@@ -49,10 +49,10 @@ test('a recipe is planned at its yield, and its page edits the card it was opene
   await card.click();
   await expect(page.getByText(/^Planned for Mon \d+ · changes update the plan$/)).toBeVisible();
   await expect(servingsShown(page)).toHaveText('8');
-  // The plan holds quarter multiples, so one tap on a recipe making 8 lands on 10.
+  // One tap is one serving: the plan stores 9 of 8 exactly, not rounded to 10.
   await page.getByRole('button', { name: 'More servings' }).click();
-  await expect(servingsShown(page)).toHaveText('10');
+  await expect(servingsShown(page)).toHaveText('9');
   await page.getByRole('button', { name: 'Back' }).click();
   await expect(page).toHaveURL(new RegExp(`/plan/${week}$`));
-  await expect(page.getByRole('link', { name: new RegExp(title) })).toContainText('10 servings');
+  await expect(page.getByRole('link', { name: new RegExp(title) })).toContainText('9 servings');
 });

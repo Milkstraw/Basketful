@@ -548,7 +548,8 @@ is complete.
   recipe's own yield ("recipe makes 4"), so a recipe opens, and is added to
   the week, at 1x; the user adjusts from there (#77, replacing the household
   default servings and its Settings row). The multiplier is derived
-  (`wanted / recipe_servings`, rounded to the nearest 0.25, minimum 0.25)
+  (`wanted / recipe_servings`, unrounded; the stepper moves one whole serving
+  per tap, minimum 1)
   and stored; the user never types a multiplier. Recipes with unknown
   yield are planned at 1x, show "yield unknown", and have no stepper.
   A recipe opened from a plan card shows that card's servings and the day

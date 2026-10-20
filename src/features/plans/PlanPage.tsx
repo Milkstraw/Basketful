@@ -54,7 +54,7 @@ import { useSignedImageUrls } from '@/features/recipes/libraryApi';
 import { tint } from '@/features/recipes/tints';
 import { versionLabel } from '@/features/recipes/versions';
 import { reportError } from '@/lib/report';
-import { servingsMultiplier, weekStart as weekStartOf } from '@/lib/servings';
+import { servingsMultiplier, stepServings, weekStart as weekStartOf } from '@/lib/servings';
 import { cn } from '@/lib/utils';
 import {
   usePlan,
@@ -335,7 +335,7 @@ function CardSheet({
           <div className="self-start">
             <ServingsStepper
               value={servings}
-              onStep={(d) => setWanted((w) => Math.max(1, (w ?? cardServings(recipe) ?? 4) + d))}
+              onStep={(d) => setWanted((w) => stepServings(w ?? cardServings(recipe) ?? 4, d))}
             />
           </div>
         ) : null}
