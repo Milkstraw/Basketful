@@ -92,8 +92,8 @@ All tables have `id uuid primary key default gen_random_uuid()`, `created_at`,
 restrictions are called out per table.
 
 ```
-households            name, default_servings (numeric, default 4, owner's
-                      household size; see 4.5)
+households            name, default_servings (numeric, default 4; unused
+                      since #77, kept so no migration was needed)
 household_members     household_id, user_id (auth.users), role ('owner'|'member')
 user_settings         user_id PK, week_start_dow (0-6, default 0),
                       unit_system ('us'|'metric', default 'us'),
@@ -544,13 +544,18 @@ is complete.
   a card. A week planned before this rule keeps showing every card it already
   has on a day, it just takes no more. Breakfast, lunch, and dinner slots are
   a later idea, not a v1 feature.
-- **Servings, not multipliers** (MUST): the add-recipe sheet shows a
-  servings stepper, prefilled with `households.default_servings`, next to
-  the recipe's own yield ("recipe makes 4"). The multiplier is derived
-  (`wanted / recipe_servings`, rounded to the nearest 0.25, minimum 0.25)
+- **Servings, not multipliers** (MUST): the servings stepper starts at the
+  recipe's own yield ("recipe makes 4"), so a recipe opens, and is added to
+  the week, at 1x; the user adjusts from there (#77, replacing the household
+  default servings and its Settings row). The multiplier is derived
+  (`wanted / recipe_servings`, unrounded; the stepper moves one whole serving
+  per tap, minimum 1)
   and stored; the user never types a multiplier. Recipes with unknown
-  yield default to 1x and show "yield unknown". `default_servings` is
-  edited in Settings.
+  yield are planned at 1x, show "yield unknown", and have no stepper.
+  A recipe opened from a plan card shows that card's servings and the day
+  it is planned for, and a change there updates the card (a generated list
+  regenerates once the taps settle), so the page, Cook mode and the list
+  agree.
 - Ad-hoc items typed directly into the list ("dish soap"), with a store
   picker defaulting to the household default store.
 - **The active plan** (MUST): quick-add from anywhere (the Shop tab when no

@@ -21,7 +21,7 @@ vi.mock('./detailApi', () => ({
   useRecipe: () => ({ data: state.recipe, isPending: false, isError: false }),
   useViewPref: () => ({ data: null, isPending: false }),
   useIngredients: () => ({ data: state.ingredients, isPending: false }),
-  usePlanDefaults: () => ({ data: { defaultServings: 4, weekStartDow: 0 } }),
+  usePlanDefaults: () => ({ data: { weekStartDow: 0 } }),
   useSetViewPref: () => ({ mutate: vi.fn() }),
   useSetArchived: () => ({ mutate: vi.fn() }),
   useRedetectTags: () => ({ mutate: vi.fn(), isPending: false }),
@@ -32,7 +32,12 @@ vi.mock('./detailApi', () => ({
 }));
 vi.mock('./api', () => ({ useTagVocabulary: () => ({ data: [] }) }));
 vi.mock('./libraryApi', () => ({ useSetFavorite: () => ({ mutate: vi.fn() }) }));
-vi.mock('@/features/plans/api', () => ({ usePlan: () => ({ data: null, isPending: false }) }));
+vi.mock('@/features/plans/api', () => ({
+  usePlan: () => ({ data: null, isPending: false }),
+  usePlanCard: () => ({ data: undefined, isPending: true }),
+  useUpdatePlanRecipe: () => ({ mutateAsync: vi.fn() }),
+  planCardKey: (id: string | null) => ['plans', 'card', id],
+}));
 vi.mock('./images', () => ({
   useSignedImageUrl: () => ({ data: undefined }),
   copyRecipeImage: vi.fn(),

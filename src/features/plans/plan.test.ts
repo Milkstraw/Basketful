@@ -1,6 +1,7 @@
 import { describe, expect, test } from 'vitest';
 import { END } from './move';
 import {
+  cardLink,
   cardMeta,
   cardServings,
   cardVersion,
@@ -11,6 +12,7 @@ import {
   planLines,
   planCounts,
   planRows,
+  plannedFor,
   startsTicked,
   type Plan,
   type PlanRecipe,
@@ -77,6 +79,21 @@ test('servings come from the multiplier and the shown version yield', () => {
       }),
     ),
   ).toBeNull();
+});
+
+// #77: the recipe page needs the card, not just the recipe, to show and save its servings.
+test("a card links to its recipe on the card's version, naming the card", () => {
+  expect(cardLink(card({ id: 'pr-thu' }))).toBe('/recipes/r?version=v-o&planRecipe=pr-thu');
+  // No stored version (or a deleted variant) opens on the original, the version the list used.
+  const both = { id: 'r', tint: 0, rating: null, image_path: null, versions: [ours, original] };
+  expect(cardLink(card({ version_id: null, recipe: both }))).toBe(
+    '/recipes/r?version=v-o&planRecipe=pr',
+  );
+});
+
+test('planned for names the day, or Unscheduled', () => {
+  expect(plannedFor('2026-10-04', 1)).toBe('Planned for Mon 5');
+  expect(plannedFor('2026-10-04', null)).toBe('Planned for Unscheduled');
 });
 
 test('card meta names the version only when there is a choice', () => {

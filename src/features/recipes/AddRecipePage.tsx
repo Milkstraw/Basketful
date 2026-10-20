@@ -8,12 +8,10 @@ import { useState } from 'react';
 import { Link, Navigate, useNavigate, useParams } from 'react-router';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
-import { useHousehold } from '@/features/auth/AuthProvider';
 import { useRemovePlanRecipe } from '@/features/plans/api';
 import { dayLabel, isDateString } from '@/features/plans/weeks';
-import { servingsMultiplier } from '@/lib/servings';
 import { reportError } from '@/lib/report';
-import { useAddToWeek, usePlanDefaults } from './detailApi';
+import { useAddToWeek } from './detailApi';
 import { cardClass, LibraryBrowser, RecipeCardBody, useLibraryView } from './LibraryBrowser';
 import type { LibraryRecipe } from './library';
 
@@ -29,8 +27,6 @@ function AddScreen({ weekStart, dayParam }: { weekStart: string; dayParam: strin
   const day = dayParam === 'u' ? null : Number(dayParam);
   const where = day === null ? 'Unscheduled' : Object.values(dayLabel(weekStart, day)).join(' ');
   const navigate = useNavigate();
-  const household = useHousehold();
-  const defaults = usePlanDefaults(household.data?.household_id);
   const addToWeek = useAddToWeek();
   const remove = useRemovePlanRecipe();
   const { state, update } = useLibraryView();
@@ -38,7 +34,7 @@ function AddScreen({ weekStart, dayParam }: { weekStart: string; dayParam: strin
 
   const add = (recipe: LibraryRecipe) => {
     // isPending, not a per-card flag: one impatient double-tap must not make two rows.
-    if (addToWeek.isPending || !defaults.data) return;
+    if (addToWeek.isPending) return;
     // Curated Basketful recipes are not the household's to plan until copied (P3-09).
     if (recipe.global) return void toast.error('Add it to your library first, from its page.');
     addToWeek.mutate(
@@ -46,7 +42,8 @@ function AddScreen({ weekStart, dayParam }: { weekStart: string; dayParam: strin
         recipeId: recipe.id,
         versionId: recipe.versionId,
         weekStart,
-        multiplier: servingsMultiplier(defaults.data.defaultServings, recipe.versionServings),
+        // #77: at the recipe's own yield; the card's sheet changes it from there.
+        multiplier: 1,
         day,
       },
       {

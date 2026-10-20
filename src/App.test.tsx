@@ -69,7 +69,6 @@ test('with the week start cached, Plan and Shop link straight to this week', () 
   const client = new QueryClient();
   client.setQueryData(['household', undefined], { household_id: 'h1', role: 'owner' });
   client.setQueryData(['plan-defaults', 'h1'], {
-    defaultServings: 4,
     weekStartDow: 1,
     unitSystem: 'us',
   });
@@ -105,7 +104,6 @@ test('a tap after the week has rolled over goes to the new week', () => {
     const client = new QueryClient();
     client.setQueryData(['household', undefined], { household_id: 'h1', role: 'owner' });
     client.setQueryData(['plan-defaults', 'h1'], {
-      defaultServings: 4,
       weekStartDow: 1,
       unitSystem: 'us',
     });

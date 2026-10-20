@@ -29,7 +29,8 @@ export function AddToWeekSheet({
   onOpenChange: (open: boolean) => void;
   householdId: string | undefined;
   weekStartDow: number;
-  servings: number;
+  /** Null for a recipe of unknown yield, which is added as written. */
+  servings: number | null;
   pending: boolean;
   onPick: (weekStart: string, day: number | null) => void;
 }) {
@@ -46,7 +47,8 @@ export function AddToWeekSheet({
         <SheetHeader className="p-0">
           <SheetTitle>Add to {next ? 'next week' : 'this week'}</SheetTitle>
           <SheetDescription>
-            {weekRangeLabel(week)} · {servings} servings
+            {weekRangeLabel(week)}
+            {servings !== null && ` · ${servings} servings`}
           </SheetDescription>
         </SheetHeader>
         <div

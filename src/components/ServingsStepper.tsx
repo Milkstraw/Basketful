@@ -8,7 +8,7 @@ export function ServingsStepper({
 }: {
   value: number;
   /** Called with -1 or +1; the caller clamps and uses a functional update. */
-  onStep: (delta: number) => void;
+  onStep: (delta: 1 | -1) => void;
 }) {
   return (
     <div className="flex items-center gap-1 rounded-[22px] bg-card-sage py-1 pr-1 pl-4 text-[14px] font-medium">
@@ -24,7 +24,7 @@ export function ServingsStepper({
           <Minus className="size-4" />
         </span>
       </button>
-      <span aria-live="polite" className="w-5 text-center text-[16px] font-bold tabular-nums">
+      <span aria-live="polite" className="min-w-5 text-center text-[16px] font-bold tabular-nums">
         {value}
       </span>
       <button

@@ -1,18 +1,46 @@
 import { describe, expect, test } from 'vitest';
-import { servingsMultiplier, weekStart } from './servings';
+import { servingsFor, servingsMultiplier, stepServings, weekStart } from './servings';
 
 describe('servingsMultiplier', () => {
   test.each([
     [4, 4, 1],
     [4, 8, 0.5],
     [6, 4, 1.5],
-    [5, 6, 0.75], // 0.833 -> 0.75
-    [1, 12, 0.25], // 0.083 -> floor of 0.25
+    [7, 6, 7 / 6], // exact, not rounded to 1.25
+    [1, 12, 1 / 12],
     [4, null, 1], // yield unknown
     [4, 0, 1],
   ])('want %s of a recipe making %s -> %s', (wanted, makes, expected) => {
     expect(servingsMultiplier(wanted, makes)).toBe(expected);
   });
+});
+
+test('servingsFor: what a stored multiplier stands for', () => {
+  expect(servingsFor(4, 1.5)).toBe(6);
+  expect(servingsFor(6, 1.25)).toBe(7.5);
+  expect(servingsFor(3, 1 / 3)).toBe(1);
+});
+
+describe('stepServings', () => {
+  test.each([
+    [6, 1, 7],
+    [6, -1, 5],
+    [4.5, 1, 5], // a half left by the old rounding lands on a whole serving
+    [4.5, -1, 4],
+    [1, -1, 1], // never below 1
+    [1.5, -1, 1],
+  ] as const)('from %s, a tap of %s -> %s', (from, delta, to) => {
+    expect(stepServings(from, delta)).toBe(to);
+  });
+
+  test.each([5, 6, 7, 8, 12])(
+    'any whole count of a recipe making %s survives the plan',
+    (makes) => {
+      for (let n = 1; n <= 3 * makes; n++) {
+        expect(servingsFor(makes, servingsMultiplier(n, makes))).toBe(n);
+      }
+    },
+  );
 });
 
 describe('weekStart', () => {

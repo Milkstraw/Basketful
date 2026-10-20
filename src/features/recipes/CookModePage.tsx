@@ -16,7 +16,7 @@ import { formatAmount } from '@/lib/units';
 import { useWakeLock } from '@/lib/useWakeLock';
 import { cn } from '@/lib/utils';
 import { highlightStep, openedFromRecipe } from './cookMode';
-import { useIngredients, usePlanDefaults, useRecipe, useViewPref } from './detailApi';
+import { useIngredients, useRecipe, useViewPref } from './detailApi';
 import { AlsoNeeded, StepIngredientList } from './StepIngredients';
 import { NO_STEPS, useStepMatches } from './stepLists';
 import { pickVersion } from './versions';
@@ -33,7 +33,6 @@ export function CookModePage() {
   useWakeLock();
 
   const data = recipe.data;
-  const defaults = usePlanDefaults(data?.household_id ?? undefined);
   const version = data
     ? pickVersion(data.versions, {
         queryVersionId: search.get('version'),
@@ -74,20 +73,25 @@ export function CookModePage() {
   }
 
   const servingsParam = Number(search.get('servings'));
-  const servings =
-    servingsParam > 0 ? servingsParam : (version.servings ?? defaults.data?.defaultServings ?? 4);
-  const multiplier = version.servings ? servings / version.servings : 1;
+  // #77: the recipe's own yield unless the page asked for more or fewer; an
+  // unknown yield has no count and shows the amounts as written.
+  const servings = servingsParam > 0 ? servingsParam : version.servings;
+  const multiplier = version.servings && servings ? servings / version.servings : 1;
   const steps = version.instructions ?? [];
   const step = steps[stepIndex];
   const names = (ingredients.data ?? []).map((r) => r.name);
   const parts = step ? highlightStep(step.text, names) : [];
   const exit = () => {
     if (openedFromRecipe(location.state)) void navigate(-1);
-    else
-      void navigate(`/recipes/${id}?version=${version.id}`, {
-        replace: true,
-        state: { servings },
+    else {
+      // #77: back onto the plan card it was cooked from, if any.
+      const card = search.get('planRecipe');
+      const params = new URLSearchParams({
+        version: version.id,
+        ...(card ? { planRecipe: card } : {}),
       });
+      void navigate(`/recipes/${id}?${params}`, { replace: true, state: { servings } });
+    }
   };
 
   return (
@@ -103,7 +107,7 @@ export function CookModePage() {
       {ingredients.data?.length ? (
         <details open className="rounded-card bg-surface p-5">
           <summary className="cursor-pointer text-card-title select-none">
-            Ingredients for {servings}
+            {servings ? `Ingredients for ${servings}` : 'Ingredients'}
           </summary>
           <ul className="mt-3 flex flex-col gap-2.5">
             {ingredients.data.map((row) => (

@@ -106,21 +106,23 @@ export function useViewPref(recipeId: string) {
   });
 }
 
-/** Household default servings and the user's week start, for the stepper and Add to this week. */
+/**
+ * The user's week start and unit system. Servings no longer come from here:
+ * a recipe starts at its own yield (#77), and the household's old default
+ * servings column is unused.
+ */
 export function usePlanDefaults(householdId: string | undefined) {
   return useQuery({
     queryKey: ['plan-defaults', householdId],
     enabled: !!householdId,
     staleTime: 5 * 60_000,
     queryFn: async () => {
-      const [household, settings] = await Promise.all([
-        supabase.from('households').select('default_servings').eq('id', householdId!).single(),
-        supabase.from('user_settings').select('week_start_dow, unit_system').maybeSingle(),
-      ]);
-      if (household.error) throw household.error;
+      const settings = await supabase
+        .from('user_settings')
+        .select('week_start_dow, unit_system')
+        .maybeSingle();
       if (settings.error) throw settings.error;
       return {
-        defaultServings: Number(household.data.default_servings) || 4,
         weekStartDow: settings.data?.week_start_dow ?? 0,
         unitSystem: (settings.data?.unit_system ?? 'us') as UnitSystem,
       };

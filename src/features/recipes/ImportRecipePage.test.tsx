@@ -59,9 +59,7 @@ const units = vi.hoisted(() => ({ system: 'us', pending: false }));
 vi.mock('./detailApi', async (original) => ({
   ...(await original<typeof import('./detailApi')>()),
   usePlanDefaults: () => ({
-    data: units.pending
-      ? undefined
-      : { defaultServings: 4, weekStartDow: 0, unitSystem: units.system },
+    data: units.pending ? undefined : { weekStartDow: 0, unitSystem: units.system },
   }),
 }));
 

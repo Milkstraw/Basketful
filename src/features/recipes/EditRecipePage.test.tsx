@@ -26,7 +26,7 @@ vi.mock('./detailApi', () => ({
   useSaveVersion: () => ({ mutate: save, isPending: false }),
   // RecipeForm reads the unit system from here to parse dual-amount lines.
   usePlanDefaults: () => ({
-    data: { defaultServings: 4, weekStartDow: 0, unitSystem: state.unitSystem },
+    data: { weekStartDow: 0, unitSystem: state.unitSystem },
   }),
 }));
 vi.mock('./api', () => ({

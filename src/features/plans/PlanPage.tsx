@@ -54,7 +54,7 @@ import { useSignedImageUrls } from '@/features/recipes/libraryApi';
 import { tint } from '@/features/recipes/tints';
 import { versionLabel } from '@/features/recipes/versions';
 import { reportError } from '@/lib/report';
-import { servingsMultiplier, weekStart as weekStartOf } from '@/lib/servings';
+import { servingsMultiplier, stepServings, weekStart as weekStartOf } from '@/lib/servings';
 import { cn } from '@/lib/utils';
 import {
   usePlan,
@@ -72,6 +72,7 @@ import {
 import { useGenerateList } from './listApi';
 import {
   listOutOfDate,
+  cardLink,
   cardMeta,
   cardServings,
   cardVersion,
@@ -176,10 +177,7 @@ function RecipeCard({
           thumbnail at 18 px radius. A recipe with no photo has no square at
           all; the title takes the room instead.
         */}
-        <Link
-          to={`/recipes/${recipe.recipe_id}${recipe.version_id ? `?version=${recipe.version_id}` : ''}`}
-          className="flex min-h-12 grow items-center gap-2"
-        >
+        <Link to={cardLink(recipe)} className="flex min-h-12 grow items-center gap-2">
           {thumb && (
             <img src={thumb} alt="" className="size-14 shrink-0 rounded-[18px] object-cover" />
           )}
@@ -219,7 +217,7 @@ function RecipeCard({
               </>
             )}
             <DropdownMenuItem asChild>
-              <Link to={`/recipes/${recipe.recipe_id}`}>
+              <Link to={cardLink(recipe)}>
                 <ExternalLink /> Open recipe
               </Link>
             </DropdownMenuItem>
@@ -337,7 +335,7 @@ function CardSheet({
           <div className="self-start">
             <ServingsStepper
               value={servings}
-              onStep={(d) => setWanted((w) => Math.max(1, (w ?? cardServings(recipe) ?? 4) + d))}
+              onStep={(d) => setWanted((w) => stepServings(w ?? cardServings(recipe) ?? 4, d))}
             />
           </div>
         ) : null}

@@ -1,7 +1,9 @@
 // Spec 4.3 / screen 4: recipe detail at /recipes/:id?version=. Image, title
 // with the source link, version switcher, servings stepper that scales the
 // ingredients, times, tags, ingredients and steps by section, notes, cooked
-// stats, Add to this week, Re-detect tags, Archive. A curated Basketful
+// stats, Add to this week, Re-detect tags, Archive. Servings start at the
+// recipe's yield; opened from a plan card (?planRecipe=, #77) they start at
+// the card's and a change updates the card. A curated Basketful
 // recipe (household_id null, P3-09) is read-only here: its one action is
 // "Add to our library", which copies it into the household and opens the copy.
 import {
@@ -52,7 +54,9 @@ import {
 } from '@/components/ui/sheet';
 import { Skeleton } from '@/components/ui/skeleton';
 import { useHousehold, useSession } from '@/features/auth/AuthProvider';
+import { usePlanCard } from '@/features/plans/api';
 import { AddToWeekSheet } from '@/features/plans/AddToWeekSheet';
+import { plannedFor } from '@/features/plans/plan';
 import { dayLabel, isDateString } from '@/features/plans/weeks';
 import type { TagDef } from '@/features/tagging/detect';
 import type { Step } from '@/lib/instructions';
@@ -81,6 +85,7 @@ import {
 } from './detailApi';
 import { FROM_RECIPE, returnServings } from './cookMode';
 import { AlsoNeeded, StepIngredientList } from './StepIngredients';
+import { usePageServings } from './plannedServings';
 import { NO_STEPS, useStepMatches } from './stepLists';
 import { copyRecipeImage, useSignedImageUrl } from './images';
 import { useSetFavorite } from './libraryApi';
@@ -302,8 +307,6 @@ export function RecipeDetailPage() {
   const setTint = useSetTint(id);
   const [colorOpen, setColorOpen] = useState(false);
   const location = useLocation();
-  // Back from Cook mode returns to this entry, which kept the servings shown.
-  const [wanted, setWanted] = useState<number | null>(() => returnServings(location.state));
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [addOpen, setAddOpen] = useState(false);
   const navigate = useNavigate();
@@ -325,6 +328,26 @@ export function RecipeDetailPage() {
       })
     : undefined;
   const ingredients = useIngredients(version?.id);
+  // #77: opened from a plan card. A card that is gone, or another recipe's, is
+  // no card; and its servings belong to its version (the original once a
+  // variant it used is deleted, as cardVersion has it), so with another
+  // version on screen the page is a scratch view.
+  const planCardId = search.get('planRecipe');
+  const planCard = usePlanCard(planCardId);
+  const cardVersionId =
+    planCard.data?.recipe_id === id
+      ? (
+          versions.find((v) => v.id === planCard.data?.version_id) ??
+          versions.find((v) => v.kind === 'original')
+        )?.id
+      : undefined;
+  const card = cardVersionId && cardVersionId === version?.id ? planCard.data! : null;
+  const { servings, step } = usePageServings({
+    yieldServings: version?.servings ?? null,
+    card,
+    // Back from Cook mode returns to this entry, which kept the servings shown.
+    returned: returnServings(location.state),
+  });
   const steps = version?.instructions ?? NO_STEPS;
   const stepMatches = useStepMatches(
     steps,
@@ -346,7 +369,7 @@ export function RecipeDetailPage() {
         )
       : null;
 
-  if (recipe.isPending || pref.isPending) {
+  if (recipe.isPending || pref.isPending || (planCardId && planCard.isPending)) {
     return (
       <>
         <TopBar back />
@@ -374,14 +397,16 @@ export function RecipeDetailPage() {
   }
 
   const curated = data.household_id === null;
-  const servings = wanted ?? defaults.data?.defaultServings ?? 4;
-  // Functional update: two quick taps must count twice.
-  const step = (delta: number) =>
-    setWanted((w) => Math.max(1, (w ?? defaults.data?.defaultServings ?? 4) + delta));
+  // An unknown yield cannot scale (4.5): no stepper, amounts as written, planned at 1x.
+  const scalable = !!version.servings;
   const multiplier = version.servings ? servings / version.servings : 1;
   const minutes = (version.prep_minutes ?? 0) + (version.cook_minutes ?? 0);
 
-  const cookPath = `/recipes/${data.id}/cook?version=${version.id}&servings=${servings}`;
+  const cookParams = new URLSearchParams({ version: version.id });
+  if (scalable) cookParams.set('servings', String(servings));
+  // So Cook mode's own exit, when it cannot step back, still lands on the card.
+  if (card) cookParams.set('planRecipe', card.id);
+  const cookPath = `/recipes/${data.id}/cook?${cookParams}`;
   // #80: Cook mode's exit steps back to this entry rather than pushing a new
   // one, and the servings live in state, so leave them on the entry first.
   const keepServings = () =>
@@ -488,7 +513,7 @@ export function RecipeDetailPage() {
       {
         onSuccess: () => {
           setAddOpen(false);
-          toast.success(`Added to ${where}, ${servings} servings`);
+          toast.success(`Added to ${where}${scalable ? `, ${servings} servings` : ''}`);
           if (picking) navigate(`/plan/${week}`);
         },
         onError: (error) => {
@@ -653,7 +678,7 @@ export function RecipeDetailPage() {
           onOpenChange={setAddOpen}
           householdId={data.household_id}
           weekStartDow={defaults.data?.weekStartDow ?? 0}
-          servings={servings}
+          servings={scalable ? servings : null}
           pending={addToWeek.isPending}
           onPick={add}
         />
@@ -716,21 +741,31 @@ export function RecipeDetailPage() {
           </button>
         )}
 
-        <div className="flex flex-wrap items-center gap-2.5">
-          <ServingsStepper value={servings} onStep={step} />
-          {minutes > 0 && (
-            <div className="flex items-center gap-1.5 rounded-[22px] bg-surface px-4 py-3 text-[14px] font-medium">
-              <Clock className="size-4" />
-              {minutes} min
-            </div>
-          )}
-        </div>
-        {version.servings ? (
-          servings !== version.servings && (
-            <p className="-mt-3 text-[12px] text-muted">Recipe makes {version.servings}</p>
-          )
-        ) : (
-          <p className="-mt-3 text-[12px] text-muted">Yield unknown, amounts as written</p>
+        {(scalable || minutes > 0) && (
+          <div className="flex flex-wrap items-center gap-2.5">
+            {scalable && <ServingsStepper value={servings} onStep={step} />}
+            {minutes > 0 && (
+              <div className="flex items-center gap-1.5 rounded-[22px] bg-surface px-4 py-3 text-[14px] font-medium">
+                <Clock className="size-4" />
+                {minutes} min
+              </div>
+            )}
+          </div>
+        )}
+        {(card || !scalable || servings !== version.servings) && (
+          <div className="-mt-3 flex flex-col gap-0.5 text-[12px] text-muted">
+            {card && (
+              <p>
+                {plannedFor(card.plan.week_start, card.day)}
+                {scalable && ' · changes update the plan'}
+              </p>
+            )}
+            {!scalable ? (
+              <p>Yield unknown, amounts as written</p>
+            ) : (
+              servings !== version.servings && <p>Recipe makes {version.servings}</p>
+            )}
+          </div>
         )}
 
         <Tags tags={data.tags} />

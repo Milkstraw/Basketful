@@ -16,7 +16,6 @@ const state = vi.hoisted(() => ({
 vi.mock('sonner', () => ({ toast: { success: state.toastSuccess, error: state.toastError } }));
 vi.mock('./detailApi', () => ({
   useAddToWeek: () => ({ mutate: state.add, isPending: state.pending }),
-  usePlanDefaults: () => ({ data: { defaultServings: 4, weekStartDow: 0 } }),
 }));
 vi.mock('@/features/plans/api', () => ({
   useRemovePlanRecipe: () => ({ mutate: state.remove }),
@@ -87,6 +86,7 @@ beforeEach(() => {
       id: 'tacos',
       title: 'Tacos',
       versionId: 'tacos-v',
+      versionServings: 8,
       tags: [{ family: 'cuisine', slug: 'mexican', label: 'Mexican' }],
     }),
     recipe({ id: 'chili', title: 'Chili', versionId: 'chili-v' }),
@@ -102,7 +102,8 @@ test('tapping a card adds it to that day, closes to the plan, and never opens th
     recipeId: 'tacos',
     versionId: 'tacos-v',
     weekStart: '2026-09-20',
-    multiplier: 2,
+    // #77: at the recipe's own yield (it makes 8), not a household default.
+    multiplier: 1,
     day: 1,
   });
   act(() => state.add.mock.calls[0]![1].onSuccess({ id: 'pr1', planId: 'p1' }));

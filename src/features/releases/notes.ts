@@ -10,6 +10,15 @@ import type { Release } from '@/lib/releases';
 
 export const RELEASE_NOTES: Release[] = [
   {
+    version: '1.7.1',
+    date: '2026-10-19',
+    new: [],
+    fixed: [
+      'A recipe now opens, and goes on the plan, at the servings it makes instead of a default from Settings.',
+      'A recipe opened from the plan shows the servings planned, and changing them there updates the plan and the shopping list.',
+    ],
+  },
+  {
     version: '1.7.0',
     date: '2026-10-16',
     new: [
