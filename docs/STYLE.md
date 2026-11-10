@@ -98,6 +98,9 @@ decide from them.
 
 ## 3. Brand
 
+The brand is small on purpose: a name, a basket and one olive. Used the same
+way everywhere, that is enough to make the app recognisable on a home screen.
+
 | Element        | Value                                                                                        | Source                                                    |
 | -------------- | -------------------------------------------------------------------------------------------- | --------------------------------------------------------- |
 | Name           | **Basketful**. One word, capital B, never "BasketFul" or "basketful" in UI                   | `APP_NAME` in `src/app/constants.ts`                      |
