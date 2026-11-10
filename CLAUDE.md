@@ -12,7 +12,8 @@ for a two-person household.
   | ---------------------------------- | ---------------------------------------------------- |
   | Tables, migrations, RLS, RPCs      | §3 data model, §5 auth and access                    |
   | A feature                          | its part of §4, its entries in §6, its screen in §7 |
-  | Anything visual                    | §12 design                                           |
+  | Anything visual                    | §12 design, then `docs/STYLE.md`                     |
+  | UI copy or code style              | `docs/STYLE.md` Voice and copy, Code style                               |
   | Tests                              | §10 test plan                                        |
   | A new dependency                   | §2 stack                                             |
   | Where a file goes                  | §9 repo layout                                       |
@@ -32,6 +33,9 @@ for a two-person household.
   `docs/specs/TEMPLATE.md` is the shape.
 - `docs/TASKS.md` is the frozen record of phases 0–8. Read it for history;
   do not add new tasks to it.
+- `docs/STYLE.md` is the style guide: tokens with their dark values, contrast,
+  components, patterns, motion, accessibility, voice and copy, code style.
+  `PLAN.md` §12 decides the design; the guide applies it.
 - `docs/design/reference-dribbble.jpg` is the visual reference and
   `docs/design/mockups/*.dc.html` are the five screen mockups and the app
   icon. Section 12 of the spec lists the exact colors, type, and component
