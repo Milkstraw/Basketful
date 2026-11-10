@@ -1360,6 +1360,9 @@ https://claude.ai/code/artifact/f5e729c0-181e-46e5-9309-1b50dd53f45e.
 The canvas is the visual source of truth; the values below are lifted from
 it so the builder does not infer them from pixels.
 
+`docs/STYLE.md` is the style guide built on this section: the dark values,
+measured contrast, component anatomy, copy, and code style.
+
 **Feel**: soft and warm. A blush off-white ground, large pastel cards with
 generous radii, black used sparingly for the one primary action and the
 active nav tab, olive green as the "done" and "on" color. Headings mix a
