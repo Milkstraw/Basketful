@@ -55,10 +55,26 @@ function ratio(fg: string, bg: string, theme: Theme): number {
 
 const floor2 = (n: number) => (Math.floor(n * 100) / 100).toFixed(2);
 
+/** Body rows of every table in the guide whose header row matches `header`. */
+function tableRows(header: RegExp): string[] {
+  const lines = guide.split('\n');
+  const rows: string[] = [];
+  lines.forEach((line, i) => {
+    if (!header.test(line)) return;
+    for (let j = i + 2; lines[j]?.startsWith('|'); j++) rows.push(lines[j]!);
+  });
+  return rows;
+}
+
 describe('docs/STYLE.md color tokens', () => {
   test('parsed both sources', () => {
     expect(Object.keys(light).length).toBeGreaterThanOrEqual(36);
     expect(tokenRows.length).toBeGreaterThanOrEqual(36);
+  });
+
+  // A row the pattern above cannot read would otherwise go unchecked.
+  test('every row of the Token | Light | Dark tables is checked', () => {
+    expect(tableRows(/^\|\s*Token\s*\|\s*Light\s*\|\s*Dark\s*\|/)).toHaveLength(tokenRows.length);
   });
 
   test('documents every color token in src/index.css exactly once', () => {
@@ -77,6 +93,10 @@ describe('docs/STYLE.md color tokens', () => {
 describe('docs/STYLE.md contrast table', () => {
   test('has rows', () => {
     expect(contrastRows.length).toBeGreaterThanOrEqual(80);
+  });
+
+  test('every row of the contrast tables is checked', () => {
+    expect(tableRows(/^\|\s*(Text|Mark)\s*\|\s*On\s*\|/)).toHaveLength(contrastRows.length);
   });
 
   test.each(contrastRows)('$fg on $bg: ratios and status match the tokens', (row) => {

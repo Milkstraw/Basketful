@@ -13,7 +13,7 @@ for a two-person household.
   | Tables, migrations, RLS, RPCs      | §3 data model, §5 auth and access                    |
   | A feature                          | its part of §4, its entries in §6, its screen in §7 |
   | Anything visual                    | §12 design, then `docs/STYLE.md`                     |
-  | UI copy or code style              | `docs/STYLE.md` §13–15                               |
+  | UI copy or code style              | `docs/STYLE.md` Voice and copy, Code style                               |
   | Tests                              | §10 test plan                                        |
   | A new dependency                   | §2 stack                                             |
   | Where a file goes                  | §9 repo layout                                       |

@@ -222,7 +222,10 @@ code.
 
 - **Text** is `ink`. Secondary text is `muted` on neutral grounds. Meta text
   on a recipe card is `ink` at 70% (`text-ink/70`), and an aisle label is
-  `ink` at 60% (`text-ink/60`). Do not put `muted` on a tint.
+  `ink` at 60% (`text-ink/60`). Don't put `muted` on a tint in new work: it
+  misses AA on every tint in light mode. The shopping list's checked rows and
+  "check pantry" badge do it today, tracked in
+  [#139](https://github.com/Milkstraw/Grocery-List/issues/139).
 - **One ink fill per screen**: the primary button or the active tab.
 - **Olive** marks state: a ticked checkbox, an on switch, the secondary action
   circle, focus rings. It is never used as a background for reading.
@@ -537,8 +540,11 @@ Icons are the only illustration the app has, so they stay consistent.
 - **Lucide only** (`lucide-react`). No emoji anywhere in the UI, no other
   icon set, no inline SVG except the brand mark (`CLAUDE.md`).
 - **1.8 px stroke**, set globally by `.lucide { stroke-width: 1.8 }` in
-  `src/index.css`. Don't override it per icon. The one exception is the
-  checkbox tick (2.5), which has to read at 16 px on olive.
+  `src/index.css`. Because that is a CSS rule, it beats Lucide's
+  `strokeWidth` prop, which is only an SVG attribute. So a per-icon
+  `strokeWidth` has no effect. The checkbox asks for a 2.5 tick and gets 1.8
+  ([#140](https://github.com/Milkstraw/Grocery-List/issues/140)). A real
+  exception needs a class (`[&_svg]:stroke-[2.5]`).
 - **Sizes in use:**
 
   | Size  | Class          | Where                                  |
@@ -641,8 +647,8 @@ a sheet.
 
 **Dialog** (`dialog.tsx`). A centred white card. Only for confirms that
 cannot be undone and for small forms that must interrupt, like renaming a
-store ([Undo and confirm](#103-undo-and-confirm)). Footer buttons stack on
-phones, cancel last.
+store ([Undo and confirm](#103-undo-and-confirm)). Footer buttons stack below
+640 px (shadcn's `sm:`), with the dismiss button last.
 
 **DropdownMenu** (`dropdown-menu.tsx`). The overflow menu behind
 `MoreHorizontal`, and the library's sort menu. Each item is a verb phrase with
@@ -782,11 +788,11 @@ going. The full decision record is
 | Token                  | Value                               | Controls                                   |
 | ---------------------- | ----------------------------------- | ------------------------------------------ |
 | `--motion-enter-dist`  | 28 px                               | How far below its place an item starts     |
-| `--motion-enter-dur`   | 500 ms                              | One item's rise                            |
+| `--motion-enter-dur` | 500 ms | One item's rise; mirrors `ENTER.duration` in `motion.ts` |
 | `ENTER.stagger`        | 40 ms, capped at 8 steps            | Gap between items (`src/app/motion.ts`)    |
 | `--motion-enter-ease`  | `cubic-bezier(0.16, 1, 0.3, 1)`     | Fast out, long settle                      |
 | `--motion-exit-dist`   | 60 vw                               | How far sideways before an item is gone    |
-| `--motion-exit-dur`    | 250 ms                              | One item's departure                       |
+| `--motion-exit-dur` | 250 ms | One item's departure; mirrors `EXIT.duration` in `motion.ts` |
 | `EXIT.stagger`         | 24 ms, capped at 5 steps            | Gap between items (`src/app/motion.ts`)    |
 | `--motion-exit-ease`   | `cubic-bezier(0.32, 0, 0.67, 0)`    | Slow start, accelerating away              |
 
@@ -820,9 +826,13 @@ going. The full decision record is
   once.
 - **Motion never carries meaning on its own.** State is always also visible
   at rest.
-- **Retune by token.** To change the feel, edit the eight values above (six
-  CSS tokens plus the two staggers in `motion.ts`), not individual
-  animations.
+- **Retune by token.** To change the feel, edit the values above, not
+  individual animations. **The durations live in two places.**
+  `ENTER.duration` and `EXIT.duration` in `src/app/motion.ts` are the
+  authority, and `PageTransition` uses them to decide how long to hold a
+  leaving screen. `--motion-enter-dur` and `--motion-exit-dur` repeat them
+  for the keyframes. Change both or neither, or the route commits before the
+  exit finishes.
 
 ---
 
@@ -836,7 +846,7 @@ and tracked.
 | ------------- | ------------------------------------------------------------------------------------------------------------------------------------- |
 | Contrast      | Body text 4.5:1, controls and icons 3:1, in both themes ([Contrast](#44-contrast)). Light-mode gaps are tracked in [#139](https://github.com/Milkstraw/Grocery-List/issues/139) |
 | Targets       | 48 × 48 px for every store control ([Touch](#64-touch))                                                                               |
-| Zoom          | Fields are 16 px so iOS never auto-zooms (#78). The type tokens are in `rem`, so the system text size setting still scales them      |
+| Zoom | Fields are 16 px so iOS never auto-zooms (#78). The type tokens are in `rem`, so browser text-size settings scale them. iOS Dynamic Type does not: Safari keeps a 16 px root unless the page opts in (`font: -apple-system-body`). _Proposed:_ opt in |
 | Names         | Every icon-only control has an `aria-label` naming the action in sentence case: "Add recipe", "Fewer servings", "Exit cook mode"       |
 | Decoration    | Icons beside text are `aria-hidden`                                                                                                   |
 | Landmarks     | `<main>` for content, `<nav aria-label="Main">` for the pill, one `<h1>` per screen                                                   |
@@ -1089,7 +1099,9 @@ hooks live together under `src/features/<feature>/`. Shared UI goes in
   Tailwind's variants (`aria-[current=page]:bg-ink`, `data-checked:bg-olive`,
   `aria-invalid:ring-danger/40`) rather than parallel class logic.
 - **Phone first.** Unprefixed classes are the phone, and `md:` adds desktop.
-  No other breakpoints.
+  Feature code uses no other breakpoint. The generated dialog and sheet
+  primitives keep shadcn's `sm:` (640 px) for their own layout. Leave those
+  alone.
 - **Global CSS** in `src/index.css` is for tokens, base element styles and
   the page-transition keyframes. Components don't get their own CSS files.
 - **Order** within a class string is Prettier's default (no plugin). Keep
@@ -1130,7 +1142,7 @@ Write so they don't need to have been.
 
 | What              | Rule                                                                                                                  | Source                                    |
 | ----------------- | --------------------------------------------------------------------------------------------------------------------- | ----------------------------------------- |
-| Commit subject    | `#<issue>: ` + imperative, lowercase after the colon, under 70 characters. One logical change per commit              | `CLAUDE.md` § Commit style                |
+| Commit subject | `#<issue>: ` + imperative, under 70 characters, one logical change per commit. By habit the word after the colon is lowercase unless it is a feature name; that part is not in `CLAUDE.md` | `CLAUDE.md` § Commit style |
 | Commit body       | Why, not what the diff already shows. Name a new dependency and the reason for it                                     | `CLAUDE.md`                               |
 | Issue             | From the bug or feature form: the problem, the proposal, Given/When/Then criteria, non-goals, open questions          | `.github/ISSUE_TEMPLATE/`                 |
 | Spec file         | `docs/specs/<issue#>-<slug>.md` from `TEMPLATE.md`, for anything bigger than one area                                  | `docs/specs/README.md`                    |
