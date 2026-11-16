@@ -56,7 +56,8 @@ async function fetchPlanItems(planId: string): Promise<ShopItem[]> {
     .from('plan_items')
     .select(
       `id, store_id, name, quantity, unit, quantity_display, purchase_display, category,
-       is_checked, is_skipped, is_manual, is_staple, is_liquid, is_optional, sources, position`,
+       is_checked, is_skipped, is_manual, is_staple, is_liquid, is_optional, sources, position,
+       added_by`,
     )
     .eq('plan_id', planId)
     .order('position');
@@ -144,6 +145,24 @@ export function usePlanItemsRealtime(planId: string | undefined): boolean {
     }
   }, [planId, queryClient]);
   return !live;
+}
+
+/**
+ * The display names of everyone this account shares a household with, by user
+ * id (#144: whose initial goes on a row the other person added). The
+ * `profiles_select` policy is what limits the rows; no filter is needed.
+ */
+export function useMemberNames(householdId: string | undefined) {
+  return useQuery({
+    queryKey: ['profiles', 'names', householdId],
+    enabled: !!householdId,
+    staleTime: 5 * 60_000,
+    queryFn: async (): Promise<Record<string, string>> => {
+      const { data, error } = await supabase.from('profiles').select('user_id, display_name');
+      if (error) throw error;
+      return Object.fromEntries(data.map((row) => [row.user_id, row.display_name]));
+    },
+  });
 }
 
 export interface Store {
