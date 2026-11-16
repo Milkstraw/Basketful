@@ -17,6 +17,8 @@ export const LIST_MOTION = {
   lift: 170,
   carry: 460,
   setDown: 220,
+  /** One row stepping aside as the carried row passes it. */
+  makeRoom: 200,
   /** A partner's check-off washes the row olive for as long as it is held. */
   wash: 1300,
   /** A partner's new row stays blush for this long, and keeps its initial a little longer. */
@@ -97,6 +99,26 @@ export function slotMoves(
     if (from !== undefined && from !== to) moves.set(id, { from, to });
   });
   return moves;
+}
+
+/**
+ * How long after its hold ends a row in the carried row's way waits before it
+ * steps aside: `index` counts the rows in the order the carried row reaches
+ * them, of `count` in all. Each one moves as the carried row is over it, so
+ * the gap travels with the card. Sliding them all at once, for the whole
+ * carry, sent every one of them underneath the card together and left an
+ * empty slot behind it.
+ *
+ * The carry eases in and out, so the card is not halfway at half time for
+ * every row: this is the inverse of that curve (smoothstep, which is what
+ * ease-in-out very nearly is), centred on the row and kept inside the carry.
+ */
+export function makeRoomDelay(index: number, count: number): number {
+  const { lift, carry, makeRoom } = LIST_MOTION;
+  const reached = (index + 0.5) / Math.max(count, 1);
+  const at = 0.5 - Math.sin(Math.asin(1 - 2 * reached) / 3);
+  const start = lift + carry * at - makeRoom / 2;
+  return Math.round(Math.min(Math.max(start, lift), lift + carry - makeRoom));
 }
 
 /**

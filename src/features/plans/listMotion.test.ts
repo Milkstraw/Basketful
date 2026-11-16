@@ -6,7 +6,9 @@ import {
   aisleSummary,
   badgeCount,
   inView,
+  LIST_MOTION,
   listChanges,
+  makeRoomDelay,
   minimizeAisle,
   minimizeAll,
   nameInitial,
@@ -133,6 +135,35 @@ describe('slotMoves', () => {
     expect(Object.fromEntries(slotMoves(['a', 'b', 'c'], ['a', 'c']))).toEqual({
       c: { from: 2, to: 1 },
     });
+  });
+});
+
+describe('makeRoomDelay', () => {
+  const { lift, carry, makeRoom } = LIST_MOTION;
+
+  test('a single row in the way steps aside as the carried row is halfway', () => {
+    expect(makeRoomDelay(0, 1)).toBe(lift + carry / 2 - makeRoom / 2);
+  });
+
+  test('rows step aside one after another, in the order they are reached', () => {
+    const delays = [0, 1, 2, 3].map((i) => makeRoomDelay(i, 4));
+    expect([...delays].sort((a, b) => a - b)).toEqual(delays);
+    expect(new Set(delays).size).toBe(4);
+  });
+
+  test('nothing moves before the lift is over, or is still moving after the carry', () => {
+    for (const count of [1, 2, 5, 30]) {
+      for (let i = 0; i < count; i++) {
+        const delay = makeRoomDelay(i, count);
+        expect(delay).toBeGreaterThanOrEqual(lift);
+        expect(delay + makeRoom).toBeLessThanOrEqual(lift + carry);
+      }
+    }
+  });
+
+  test('the first and last rows mirror each other around the middle of the carry', () => {
+    const middle = lift + carry / 2 - makeRoom / 2;
+    expect(makeRoomDelay(0, 3) - middle).toBeCloseTo(middle - makeRoomDelay(2, 3), 0);
   });
 });
 

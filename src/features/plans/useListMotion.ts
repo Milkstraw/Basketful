@@ -11,6 +11,7 @@ import {
   aisleStorageKey,
   inView,
   listChanges,
+  makeRoomDelay,
   minimizeAisle,
   minimizeAll,
   nameInitial,
@@ -393,7 +394,12 @@ export function useRowMoves(ref: RefObject<HTMLElement | null>, order: string[])
     if (!moves.size || typeof root.animate !== 'function') return;
 
     const reduced = reducedMotion();
-    const carried = [...moves.keys()].some((id) => rows.get(id)?.hasAttribute('data-lift'));
+    // The one row being carried, when there is exactly one: the rows in its
+    // way step aside as it reaches them. Anything else (a new row pushing the
+    // rest down, two rows carried at once) slides as a block.
+    const lifted = [...moves].filter(([id]) => rows.get(id)?.hasAttribute('data-lift'));
+    const carried = lifted.length === 1 ? lifted[0]![1] : undefined;
+    const inTheWay = carried ? Math.abs(carried.to - carried.from) : 0;
     for (const id of moves.keys()) {
       const el = rows.get(id);
       const from = wasAt.get(id);
@@ -435,10 +441,17 @@ export function useRowMoves(ref: RefObject<HTMLElement | null>, order: string[])
           { duration: MOVE_MS },
         );
       } else {
-        // Making room: one slide, starting as the carried row leaves the ground.
+        // Making room. How far along the carried row's path this one sat.
+        const slot = moves.get(id)!.from;
+        const reached = carried
+          ? carried.to > carried.from
+            ? slot - carried.from - 1
+            : carried.from - 1 - slot
+          : -1;
+        const aside = reached >= 0 && reached < inTheWay;
         animation = el.animate([{ transform: here }, { transform: 'translateY(0)' }], {
-          duration: LIST_MOTION.carry,
-          delay: carried ? LIST_MOTION.lift : 0,
+          duration: aside ? LIST_MOTION.makeRoom : LIST_MOTION.carry,
+          delay: aside ? makeRoomDelay(reached, inTheWay) : lifted.length ? LIST_MOTION.lift : 0,
           easing: 'ease-in-out',
           fill: 'backwards',
         });

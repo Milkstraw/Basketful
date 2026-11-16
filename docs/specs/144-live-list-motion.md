@@ -208,7 +208,10 @@ Both:
   the move is played with `Element.animate` from the old position (its
   layout offset plus any transform still running) to the new one.
 - **Durations** (ms): hold 550 yours / 1300 partner's; lift 170, carry 460
-  ease-in-out, set down 220; olive wash 1300; blush 2600; initial 3000;
+  ease-in-out, set down 220; a row in the way steps aside in 200, timed to
+  when the carried row is over it (`makeRoomDelay`), not for the whole carry:
+  moving them all at once sent every one under the card together and left an
+  empty slot behind it (owner's recording, 2026-11-16); olive wash 1300; blush 2600; initial 3000;
   message 3000; fold 460; auto-minimize 500 after the row settles.
 - **No new dependency.** Web Animations for the carry, CSS keyframes and
   transitions for the rest, `grid-template-rows: 1fr → 0fr` for the fold.
