@@ -252,7 +252,7 @@ export function TransitionStage({ children }: { children: ReactNode }) {
             phase === 'out'
               ? marked.map((el) => {
                   const { opacity, transform } = getComputedStyle(el);
-                  return { opacity, transform };
+                  return { el, opacity, transform };
                 })
               : [];
           for (const el of marked) {
@@ -261,10 +261,10 @@ export function TransitionStage({ children }: { children: ReactNode }) {
             el.style.removeProperty('--motion-from-opacity');
             el.style.removeProperty('--motion-from-transform');
           }
-          from.forEach(({ opacity, transform }, i) => {
-            if (opacity) marked[i].style.setProperty('--motion-from-opacity', opacity);
-            if (transform) marked[i].style.setProperty('--motion-from-transform', transform);
-          });
+          for (const { el, opacity, transform } of from) {
+            if (opacity) el.style.setProperty('--motion-from-opacity', opacity);
+            if (transform) el.style.setProperty('--motion-from-transform', transform);
+          }
           delete root.dataset.motionSkeleton;
           cancelAnimationFrame(release.current);
           release.current = 0;

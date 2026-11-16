@@ -40,9 +40,123 @@
         } catch {}
       })();
     </script>
+    <!-- #143, docs/specs/143-loading-screen.md: the loading screen. Plain
+         HTML and CSS so it paints before the bundle downloads; the design
+         tokens arrive with the bundle, so the page gradient, the muted ink
+         and the colour-scheme rules are repeated here and have to be kept
+         in step with src/index.css by hand. src/app/splash.tsx takes it
+         down. -->
+    <style>
+      :root {
+        color-scheme: light dark;
+      }
+      :root[data-theme='light'] {
+        color-scheme: light;
+      }
+      :root[data-theme='dark'] {
+        color-scheme: dark;
+      }
+      #splash {
+        position: fixed;
+        inset: 0;
+        z-index: 2147483647;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        gap: 20px;
+        background: linear-gradient(light-dark(#f4ede8, #1e1915), light-dark(#f1e8e3, #181311));
+        font:
+          500 15px/1.4 'Outfit',
+          'Avenir Next',
+          'Segoe UI',
+          system-ui,
+          sans-serif;
+        color: light-dark(#8a817a, #b7aca4);
+      }
+      #splash .splash-tile {
+        display: grid;
+        place-items: center;
+        width: 96px;
+        height: 96px;
+        border-radius: 26px;
+        background: #8b9b6c;
+        animation: splash-breathe 1.6s ease-in-out infinite;
+      }
+      /* Only a slow start gets words: the delay is the whole mechanism. */
+      #splash .splash-line {
+        margin: 0;
+        opacity: 0;
+        animation: splash-line 300ms ease 1s forwards;
+      }
+      #splash .splash-sr {
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        overflow: hidden;
+        clip-path: inset(50%);
+        white-space: nowrap;
+      }
+      #splash[data-leaving] {
+        pointer-events: none;
+        animation: splash-out 240ms ease forwards;
+      }
+      @keyframes splash-breathe {
+        50% {
+          transform: scale(1.04);
+        }
+      }
+      @keyframes splash-line {
+        to {
+          opacity: 1;
+        }
+      }
+      @keyframes splash-out {
+        to {
+          opacity: 0;
+          transform: scale(0.92);
+        }
+      }
+      @keyframes splash-fade {
+        to {
+          opacity: 0;
+        }
+      }
+      @media (prefers-reduced-motion: reduce) {
+        #splash .splash-tile {
+          animation: none;
+        }
+        #splash[data-leaving] {
+          animation: splash-fade 160ms ease forwards;
+        }
+      }
+    </style>
   </head>
   <body>
     <div id="root"></div>
+    <!-- A sibling of #root, not a child: React empties its container on the
+         first render, while the app is still deciding what to show. -->
+    <div id="splash" role="status">
+      <span class="splash-sr">Loading</span>
+      <div class="splash-tile" aria-hidden="true">
+        <svg
+          width="52"
+          height="52"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="#fff"
+          stroke-width="1.8"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+        >
+          <path d="M4 10h16" />
+          <path d="M5 10l1.6 8.4A2 2 0 0 0 8.6 20h6.8a2 2 0 0 0 2-1.6L19 10" />
+          <path d="M8.5 10 12 4l3.5 6" />
+          <path d="M10 14v3M14 14v3" />
+        </svg>
+      </div>
+      <p class="splash-line" aria-hidden="true">Getting the list ready</p>
+    </div>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>
