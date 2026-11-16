@@ -32,9 +32,12 @@ the session is known, and the household and profile have loaded.
     first commit.
 - **Files touched:**
   - `index.html`: the splash markup and its CSS, as a sibling of `#root`.
-  - `src/app/splash.ts` (new): `holdSplash()` / `releaseSplash()` / the
-    dismissal. Browser helper, not pure logic.
-  - `src/app/splash.test.ts` (new).
+  - `src/app/splash.ts` (new): `holdSplash()` returns its own release,
+    `splashReady()` marks the first commit, and the dismissal. Browser
+    helper, not pure logic.
+  - `src/app/SplashHold.tsx` (new): the component that holds while mounted.
+  - `src/app/splash.test.tsx` (new).
+  - `src/app/inSync.test.ts` (new): the splash's colours against the tokens.
   - `src/App.tsx`: dismisses the splash after the first commit unless held.
   - `src/features/auth/AuthGate.tsx`: its three `return null` branches hold
     the splash.

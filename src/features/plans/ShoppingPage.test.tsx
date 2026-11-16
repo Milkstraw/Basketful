@@ -895,3 +895,22 @@ test('a done aisle that gains a row before it folds stays open', () => {
     vi.useRealTimers();
   }
 });
+
+test('a write of yours that never comes back does not hide the partner for good', () => {
+  vi.useFakeTimers();
+  try {
+    produce();
+    renderAt('/plan/2026-09-13/shop?store=winco');
+    // The quick-add that would un-tick Xigua fails: nothing arrives.
+    fireEvent.change(screen.getByLabelText('Add something to Winco'), {
+      target: { value: 'xigua' },
+    });
+    fireEvent.submit(screen.getByLabelText('Add something to Winco'));
+    act(() => vi.advanceTimersByTime(15_000));
+    // Later the partner un-ticks it: that is theirs.
+    land(setChecked('x', false));
+    expect(row('x').dataset.wash).toBe('olive');
+  } finally {
+    vi.useRealTimers();
+  }
+});

@@ -40,10 +40,29 @@ export interface RowFx {
 /**
  * Rows this device is about to change by a write that comes back as a refetch
  * rather than a tap (a quick-add that un-ticks a row, an undo). Kept beside
- * shopApi's `pendingMutations`, which answers the same question for taps, and
- * cleared when the change arrives.
+ * shopApi's `pendingMutations`, which answers the same question for taps. A
+ * mark is dropped when its change arrives as a toggle, and otherwise after
+ * OWN_MARK_MS: an undo comes back as a new row and a failed write never comes
+ * back at all, and a mark left behind would pass the partner's next change to
+ * that row off as yours.
  */
-const ownMarks = new Set<string>();
+const ownMarks = new Map<string, ReturnType<typeof setTimeout>>();
+/** Long enough for a slow write and its refetch; short enough not to hide the partner. */
+const OWN_MARK_MS = 15_000;
+
+function markOwn(id: string | null | undefined) {
+  if (!id) return;
+  clearTimeout(ownMarks.get(id));
+  ownMarks.set(
+    id,
+    setTimeout(() => ownMarks.delete(id), OWN_MARK_MS),
+  );
+}
+
+function clearOwn(id: string) {
+  clearTimeout(ownMarks.get(id));
+  ownMarks.delete(id);
+}
 
 /** One toggle and what the row does about it. */
 type Step = Toggle & { step: 'hold' | 'stay' | 'turn' };
@@ -51,6 +70,8 @@ interface News {
   steps: Step[];
   partnerAdds: ShopItem[];
 }
+/** How many other weeks' folded aisles to keep on the phone before clearing them out. */
+const MAX_AISLE_KEYS = 8;
 /** How often a done aisle looks to see whether its rows have come to rest. */
 const SETTLE_POLL_MS = 150;
 
@@ -63,7 +84,7 @@ function reducedMotion(): boolean {
 
 /** The part of the window a row can be seen in: down to the nav pill, when it sits at the bottom. */
 function visibleBand(): { top: number; bottom: number } {
-  const pill = document.querySelector('nav')?.getBoundingClientRect();
+  const pill = document.querySelector('[data-nav-pill]')?.getBoundingClientRect();
   const atBottom = pill && pill.width > pill.height;
   return { top: 0, bottom: atBottom ? pill.top : window.innerHeight };
 }
@@ -135,11 +156,6 @@ export function useListMotion<A extends Aisle>({
       else rest[id] = next;
       return rest;
     });
-  }, []);
-
-  /** A write this device is about to make that will arrive as a refetch, not a tap. */
-  const markOwn = useCallback((id: string | null | undefined) => {
-    if (id) ownMarks.add(id);
   }, []);
 
   /** Sets a carried row down once its trip is over, counting from now. */
@@ -216,7 +232,7 @@ export function useListMotion<A extends Aisle>({
   useLayoutEffect(() => {
     if (!news) return;
     for (const { id, own, step } of news.steps) {
-      ownMarks.delete(id);
+      clearOwn(id);
       if (!own) {
         clearTimeout(washTimers.current.get(id));
         washTimers.current.set(
@@ -267,6 +283,13 @@ export function useListMotion<A extends Aisle>({
       const key = aisleStorageKey(saved.planId);
       if (Object.keys(saved.state).length) localStorage.setItem(key, JSON.stringify(saved.state));
       else localStorage.removeItem(key);
+      // Done aisles fold themselves, so most weeks leave a key behind.
+      // ponytail: no dates in the key, so past MAX_AISLE_KEYS everything but
+      // this week goes; store a timestamp if the neighbouring weeks ever matter.
+      const stale = Object.keys(localStorage).filter(
+        (k) => k.startsWith(aisleStorageKey('')) && k !== key,
+      );
+      if (stale.length >= MAX_AISLE_KEYS) stale.forEach((k) => localStorage.removeItem(k));
     } catch {
       // Private mode or a full disk: the aisles still fold for this visit.
     }

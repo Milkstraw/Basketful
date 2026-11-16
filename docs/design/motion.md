@@ -94,10 +94,12 @@ the timing.
   first keyframe (`data-motion-hold`, `animation-play-state: paused`) and
   lets it go two animation frames later, so the rise starts on the first
   painted frame rather than partway through a long render. Once a screen has
-  shown a placeholder (`Skeleton`, `data-slot="skeleton"`), anything that
-  arrives after it is marked `data-motion-item="fade"` and fades in place
-  over 200 ms instead of rising a second time; a redirect off a placeholder
-  (`/shop` to `/plan/:week/shop`) counts as the same entrance. And a screen
+  shown a placeholder (`Skeleton`, `data-slot="skeleton"`), what arrives
+  while it is up, and what replaces it, is marked `data-motion-item="fade"`
+  and fades in place over 200 ms instead of rising a second time; a redirect
+  off a placeholder (`/shop` to `/plan/:week/shop`) counts as the same
+  entrance. The rule ends when the last placeholder leaves the stage
+  (`data-motion-skeleton` comes off), so later arrivals rise as before. And a screen
   told to leave has each item's current opacity and transform recorded
   (`--motion-from-opacity`, `--motion-from-transform`) before the phase
   flips, which `motion-depart` starts from, so an item caught mid-rise does

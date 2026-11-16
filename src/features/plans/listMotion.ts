@@ -5,7 +5,11 @@
 // timers and the elements.
 import type { ShopItem } from './shop';
 
-/** Milliseconds. The spec's "Durations" line is the authority; index.css repeats a few. */
+/**
+ * Milliseconds. index.css repeats `wash`, `highlight` and `initial` for its
+ * keyframes, and `src/app/inSync.test.ts` fails if the two drift. The fold
+ * (460 ms) is CSS only: nothing in script waits for it.
+ */
 export const LIST_MOTION = {
   /** How long a row stays put after its state changes, before it is carried off. */
   holdOwn: 550,
@@ -19,7 +23,6 @@ export const LIST_MOTION = {
   highlight: 2600,
   initial: 3000,
   message: 3000,
-  fold: 460,
   /** After its last row has settled, a done aisle waits this long and folds itself. */
   autoMinimize: 500,
 } as const;

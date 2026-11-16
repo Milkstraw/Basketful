@@ -61,9 +61,9 @@ test('a check-off reorders the list while another row is tapped mid-animation', 
   const banana = page.getByRole('checkbox', { name: 'Mark Qbanana bought' });
 
   await apple.click();
-  // Ticked at once, and still where it was: the row is held before it moves.
   await expect(apple).toBeChecked();
-  expect(await rows(page)).toEqual(['Qapple', 'Qbanana', 'Qcarrot']);
+  // The row is held about half a second before it moves. That window is too
+  // short to assert on from here; ShoppingPage.test.tsx holds it with a clock.
 
   // A second row, tapped while the first is still held or in flight, answers
   // straight away. Nothing is queued behind the animation.
