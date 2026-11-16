@@ -167,6 +167,18 @@
   animation-duration: var(--motion-enter-dur);
   animation-timing-function: var(--motion-enter-ease);
 }
+/* Held at the first keyframe until the screen's first frame has painted (#142):
+   the stage lifts this two frames after it marks a new screen. */
+[data-motion-hold] [data-motion-item] {
+  animation-play-state: paused;
+}
+/* Content taking a placeholder's place fades where it stands (#142). */
+[data-page-phase='in'] [data-motion-item='fade'] {
+  animation-name: motion-appear;
+  animation-duration: 200ms;
+  animation-timing-function: ease;
+  animation-delay: 0ms;
+}
 [data-page-phase='out'] {
   /* A screen on its way out stops taking taps, so a double tap cannot queue a
      second navigation. */
@@ -187,10 +199,12 @@
     transform: none;
   }
 }
+/* Leaves from wherever the item is: the stage records an item caught
+   mid-rise before it swaps the animation (#142). */
 @keyframes motion-depart {
   from {
-    opacity: 1;
-    transform: none;
+    opacity: var(--motion-from-opacity, 1);
+    transform: var(--motion-from-transform, none);
   }
   to {
     opacity: 0;

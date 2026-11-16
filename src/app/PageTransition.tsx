@@ -212,6 +212,9 @@ function motionItems(node: Element): HTMLElement[] {
   });
 }
 
+/** A screen's loading placeholder: `Skeleton` from components/ui carries the slot. */
+const SKELETON = '[data-slot="skeleton"]';
+
 export function TransitionStage({ children }: { children: ReactNode }) {
   const transition = useContext(TransitionContext);
   const phase = transition?.phase ?? 'in';
@@ -219,27 +222,81 @@ export function TransitionStage({ children }: { children: ReactNode }) {
   const report = transition?.report;
   const ref = useRef<HTMLDivElement>(null);
   const mark = useRef(() => {});
+  /** The two frames an entrance is held for (#142). 0 when none is pending. */
+  const release = useRef(0);
 
   // Delays count through the items that are not marked yet, so a screen mounting
   // whole staggers from the top, and a batch of recipes landing from the network
   // later staggers among itself instead of inheriting the delay of wherever it
   // sits on the page. Items already marked are left alone, so a settled
   // animation is never restarted.
+  //
+  // The phase is written here rather than in the JSX so that a screen told to
+  // leave can be read first (#142): once `data-page-phase` says `out` the
+  // browser has already swapped the rise for the departure, and an item caught
+  // mid-rise would have jumped to its resting spot.
   useLayoutEffect(() => {
     mark.current = () => {
       const root = ref.current;
       if (!root) return;
       if (root.dataset.motionKey !== stageKey) {
+        // A redirect off a placeholder (/shop -> /plan/:week/shop) is the same
+        // entrance still arriving, not a second one.
+        const sameEntrance =
+          phase === 'in' && root.dataset.pagePhase === 'in' && 'motionSkeleton' in root.dataset;
         root.dataset.motionKey = stageKey;
-        for (const marked of root.querySelectorAll<HTMLElement>('[data-motion-item]')) {
-          marked.removeAttribute('data-motion-item');
-          marked.style.removeProperty('--motion-delay');
+        if (!sameEntrance) {
+          const marked = [...root.querySelectorAll<HTMLElement>('[data-motion-item]')];
+          // Where each item is right now, read before anything changes.
+          const from =
+            phase === 'out'
+              ? marked.map((el) => {
+                  const { opacity, transform } = getComputedStyle(el);
+                  return { opacity, transform };
+                })
+              : [];
+          for (const el of marked) {
+            el.removeAttribute('data-motion-item');
+            el.style.removeProperty('--motion-delay');
+            el.style.removeProperty('--motion-from-opacity');
+            el.style.removeProperty('--motion-from-transform');
+          }
+          from.forEach(({ opacity, transform }, i) => {
+            if (opacity) marked[i].style.setProperty('--motion-from-opacity', opacity);
+            if (transform) marked[i].style.setProperty('--motion-from-transform', transform);
+          });
+          delete root.dataset.motionSkeleton;
+          cancelAnimationFrame(release.current);
+          release.current = 0;
+          delete root.dataset.motionHold;
+          // The whole screen renders in one long frame, and the rise's clock
+          // would be running through it. Held at its first keyframe until that
+          // frame has painted, the rise starts where the eye can see it.
+          if (phase === 'in') {
+            root.dataset.motionHold = '';
+            release.current = requestAnimationFrame(() => {
+              release.current = requestAnimationFrame(() => {
+                release.current = 0;
+                delete root.dataset.motionHold;
+              });
+            });
+          }
         }
       }
+      root.dataset.pagePhase = phase;
+      // Content that takes a placeholder's place fades where it stands: the
+      // screen has already risen once.
+      const late = 'motionSkeleton' in root.dataset;
       const items = motionItems(root);
       let fresh = 0;
       for (const el of items) {
         if (el.hasAttribute('data-motion-item')) continue;
+        const placeholder = el.matches(SKELETON) || !!el.querySelector(SKELETON);
+        if (placeholder) root.dataset.motionSkeleton = '';
+        if (late && !placeholder && phase === 'in') {
+          el.setAttribute('data-motion-item', 'fade');
+          continue;
+        }
         el.style.setProperty('--motion-delay', `${itemDelay(fresh, phase)}ms`);
         el.setAttribute('data-motion-item', '');
         fresh += 1;
@@ -258,15 +315,14 @@ export function TransitionStage({ children }: { children: ReactNode }) {
     if (!root) return;
     const observer = new MutationObserver(() => mark.current());
     observer.observe(root, { childList: true, subtree: true });
-    return () => observer.disconnect();
+    return () => {
+      observer.disconnect();
+      cancelAnimationFrame(release.current);
+    };
   }, []);
 
   return (
-    <div
-      ref={ref}
-      data-page-phase={phase}
-      style={{ '--motion-dir': transition?.direction ?? -1 } as CSSProperties}
-    >
+    <div ref={ref} style={{ '--motion-dir': transition?.direction ?? -1 } as CSSProperties}>
       {children}
     </div>
   );
