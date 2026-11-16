@@ -523,3 +523,50 @@ test('an item caught mid-rise leaves from where it is', async () => {
     restore();
   }
 });
+
+test('once the placeholder is gone, the next screen is an entrance of its own', async () => {
+  const frames = manualFrames();
+  try {
+    // One stage across both screens, as AppShell has it.
+    function Shell({ path, ready }: { path: string; ready: boolean }) {
+      return (
+        <MemoryRouter initialEntries={['/edit']}>
+          <PageTransitions>
+            <Route
+              path="*"
+              element={
+                <TransitionStage>
+                  {path === '/edit' ? (
+                    ready ? (
+                      <p>form</p>
+                    ) : (
+                      <div data-slot="skeleton" />
+                    )
+                  ) : (
+                    <h1>Recipe</h1>
+                  )}
+                </TransitionStage>
+              }
+            />
+          </PageTransitions>
+        </MemoryRouter>
+      );
+    }
+    const view = render(<Shell path="/edit" ready={false} />);
+    expect('motionSkeleton' in stage().dataset).toBe(true);
+    view.rerender(<Shell path="/edit" ready />);
+    await act(async () => {});
+    // The form faded in over the placeholder, and that entrance is over.
+    expect(items().map((el) => el.getAttribute('data-motion-item'))).toEqual(['fade']);
+    expect('motionSkeleton' in stage().dataset).toBe(false);
+
+    // Whatever the screen shows next is not "late" any more: it rises.
+    view.rerender(<Shell path="/recipe" ready />);
+    await act(async () => {});
+    expect(items().map((el) => [el.tagName, el.getAttribute('data-motion-item')])).toEqual([
+      ['H1', ''],
+    ]);
+  } finally {
+    frames.restore();
+  }
+});

@@ -198,6 +198,9 @@ function ItemRow({
       data-wash={fx?.wash}
       data-lift={fx?.lift ? '' : undefined}
       data-ticked={ticked ? '' : undefined}
+      // Once drawn, the mark comes off: React moves the row's node when it is
+      // carried to its slot, and a moved node would play the pop again.
+      onAnimationEnd={(e) => e.animationName === 'list-tick' && setTicked(false)}
       className={cn(
         'list-row flex min-h-13 items-center gap-3.5 py-1.5',
         item.is_skipped && 'opacity-50',

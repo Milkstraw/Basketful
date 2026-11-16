@@ -293,7 +293,7 @@ export function TransitionStage({ children }: { children: ReactNode }) {
         if (el.hasAttribute('data-motion-item')) continue;
         const placeholder = el.matches(SKELETON) || !!el.querySelector(SKELETON);
         if (placeholder) root.dataset.motionSkeleton = '';
-        if (late && !placeholder && phase === 'in') {
+        if (late && phase === 'in') {
           el.setAttribute('data-motion-item', 'fade');
           continue;
         }
@@ -301,6 +301,9 @@ export function TransitionStage({ children }: { children: ReactNode }) {
         el.setAttribute('data-motion-item', '');
         fresh += 1;
       }
+      // The placeholder has been replaced: what happens on this screen from
+      // here on, a redirect included, is no longer part of that entrance.
+      if (late && !root.querySelector(SKELETON)) delete root.dataset.motionSkeleton;
       report?.(items.length);
     };
     mark.current();

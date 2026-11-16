@@ -2,7 +2,8 @@
 import { StrictMode } from 'react';
 import { render } from '@testing-library/react';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
-import { holdSplash, resetSplash, SplashHold, splashReady } from './splash';
+import { holdSplash, resetSplash, splashReady } from './splash';
+import { SplashHold } from './SplashHold';
 
 const splash = () => document.getElementById('splash');
 const tick = () => Promise.resolve();

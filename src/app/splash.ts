@@ -5,8 +5,6 @@
 // and the profile are still loading, which used to be a blank page.
 //
 // A browser helper, not pure logic: it owns one DOM node for one page load.
-import { useLayoutEffect } from 'react';
-
 let holds = 0;
 /** The app has committed once. Before that nothing can dismiss the splash. */
 let ready = false;
@@ -53,12 +51,6 @@ export function holdSplash(): () => void {
 export function splashReady() {
   ready = true;
   check();
-}
-
-/** Rendered in place of nothing, by a screen that is not ready to show itself. */
-export function SplashHold() {
-  useLayoutEffect(() => holdSplash(), []);
-  return null;
 }
 
 /** Tests only: a fresh page load. */

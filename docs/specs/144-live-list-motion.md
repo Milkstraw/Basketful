@@ -7,7 +7,7 @@
 | **Migration**  | none                                   |
 | **Depends on** | #142 (same branch): content arriving after a skeleton fades, it does not rise |
 | **Blocks**     | nothing                                |
-| **Status**     | In progress                            |
+| **Status**     | Done                                   |
 
 ## Context
 

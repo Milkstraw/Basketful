@@ -22,6 +22,7 @@ import {
   slotMoves,
   type Aisle,
   type AisleState,
+  type Toggle,
 } from './listMotion';
 import type { ShopItem, SortChecked } from './shop';
 import { pendingMutations } from './shopApi';
@@ -36,8 +37,20 @@ export interface RowFx {
   lift?: boolean;
 }
 
-/** How long a write this device marked as its own stays its own. */
-const OWN_MARK_MS = 15_000;
+/**
+ * Rows this device is about to change by a write that comes back as a refetch
+ * rather than a tap (a quick-add that un-ticks a row, an undo). Kept beside
+ * shopApi's `pendingMutations`, which answers the same question for taps, and
+ * cleared when the change arrives.
+ */
+const ownMarks = new Set<string>();
+
+/** One toggle and what the row does about it. */
+type Step = Toggle & { step: 'hold' | 'stay' | 'turn' };
+interface News {
+  steps: Step[];
+  partnerAdds: ShopItem[];
+}
 /** How often a done aisle looks to see whether its rows have come to rest. */
 const SETTLE_POLL_MS = 150;
 
@@ -94,7 +107,7 @@ export function useListMotion<A extends Aisle>({
   const timers = useRef(new Set<ReturnType<typeof setTimeout>>());
   const holdTimers = useRef(new Map<string, ReturnType<typeof setTimeout>>());
   const liftTimers = useRef(new Map<string, ReturnType<typeof setTimeout>>());
-  const ownMarks = useRef(new Map<string, number>());
+  const washTimers = useRef(new Map<string, ReturnType<typeof setTimeout>>());
 
   const later = useCallback((fn: () => void, ms: number) => {
     const timer = setTimeout(() => {
@@ -126,12 +139,12 @@ export function useListMotion<A extends Aisle>({
 
   /** A write this device is about to make that will arrive as a refetch, not a tap. */
   const markOwn = useCallback((id: string | null | undefined) => {
-    if (id) ownMarks.current.set(id, Date.now() + OWN_MARK_MS);
+    if (id) ownMarks.add(id);
   }, []);
 
-  const lift = useCallback(
+  /** Sets a carried row down once its trip is over, counting from now. */
+  const settle = useCallback(
     (id: string) => {
-      patchFx(id, { lift: true });
       clearTimeout(liftTimers.current.get(id));
       liftTimers.current.set(
         id,
@@ -144,6 +157,14 @@ export function useListMotion<A extends Aisle>({
     [patchFx],
   );
 
+  const lift = useCallback(
+    (id: string) => {
+      patchFx(id, { lift: true });
+      settle(id);
+    },
+    [patchFx, settle],
+  );
+
   const sortChecked = useCallback<SortChecked>(
     (item) => held.get(item.id) ?? item.is_checked,
     [held],
@@ -151,46 +172,62 @@ export function useListMotion<A extends Aisle>({
   const groups = aisles(sortChecked);
 
   // The newest of everything, for timers that fire long after the render that set them.
-  const latest = useRef({ held, fx, groups, folded });
+  const latest = useRef({ held, fx, groups, folded, names });
   useLayoutEffect(() => {
-    latest.current = { held, fx, groups, folded };
+    latest.current = { held, fx, groups, folded, names };
   });
 
-  // What changed since the list was last seen, and whose change it was. A
-  // layout effect, so a row is held before the browser can paint it in its
-  // new slot.
-  const seen = useRef<{ planId: string | undefined; items: ShopItem[] | undefined }>({
-    planId,
-    items,
-  });
-  useLayoutEffect(() => {
-    const before = seen.current;
-    seen.current = { planId, items };
-    if (!items || !before.items || before.planId !== planId || before.items === items) return;
-
-    const now = Date.now();
-    const isOwn = (id: string) => pendingMutations.has(id) || (ownMarks.current.get(id) ?? 0) > now;
-    const { toggles, partnerAdds } = listChanges(before.items, items, isOwn, me);
-
-    for (const { id, checked, own } of toggles) {
-      if (!own) {
-        patchFx(id, { wash: 'olive' });
-        later(() => patchFx(id, { wash: undefined }), LIST_MOTION.wash);
-      }
-      const holding = holdTimers.current.get(id);
-      if (holding) {
+  // What changed since the list was last rendered, and whose change it was.
+  // Worked out during render, not in an effect: a row has to be held in the
+  // same pass that would otherwise re-sort it, or every aisle plays the move
+  // and then takes it back.
+  const [seen, setSeen] = useState({ planId, items });
+  const [news, setNews] = useState<News | null>(null);
+  if (seen.planId !== planId || seen.items !== items) {
+    setSeen({ planId, items });
+    if (items && seen.items && seen.planId === planId) {
+      const isOwn = (id: string) => pendingMutations.has(id) || ownMarks.has(id);
+      const { toggles, partnerAdds } = listChanges(seen.items, items, isOwn, me);
+      const holding = new Map(held);
+      const steps = toggles.map((toggle): Step => {
         // Tapped again before it moved: it is back where it sorts, so it stays.
-        clearTimeout(holding);
-        holdTimers.current.delete(id);
-        setHeld((current) => new Map([...current].filter(([key]) => key !== id)));
-        continue;
-      }
-      if (liftTimers.current.has(id)) {
+        if (holding.delete(toggle.id)) return { ...toggle, step: 'stay' };
         // Tapped again mid-flight: the new state wins now, from where the row is.
-        lift(id);
-        continue;
+        if (fx[toggle.id]?.lift) return { ...toggle, step: 'turn' };
+        holding.set(toggle.id, !toggle.checked);
+        return { ...toggle, step: 'hold' };
+      });
+      // The other phone's doing shows from the first frame.
+      const marks: Record<string, RowFx> = {};
+      for (const { id, own } of steps) if (!own) marks[id] = { ...fx[id], wash: 'olive' };
+      for (const item of partnerAdds) {
+        const initial = nameInitial(item.added_by ? names?.[item.added_by] : undefined);
+        marks[item.id] = { wash: 'blush', initial: initial || undefined };
       }
-      setHeld((current) => new Map(current).set(id, !checked));
+      if (steps.length) setHeld(holding);
+      if (steps.length || partnerAdds.length) {
+        setFx({ ...fx, ...marks });
+        setNews({ steps, partnerAdds });
+      }
+    }
+  }
+
+  // The timers and the messages that go with that news.
+  useLayoutEffect(() => {
+    if (!news) return;
+    for (const { id, own, step } of news.steps) {
+      ownMarks.delete(id);
+      if (!own) {
+        clearTimeout(washTimers.current.get(id));
+        washTimers.current.set(
+          id,
+          later(() => patchFx(id, { wash: undefined }), LIST_MOTION.wash),
+        );
+      }
+      clearTimeout(holdTimers.current.get(id));
+      holdTimers.current.delete(id);
+      if (step === 'turn') settle(id);
+      if (step !== 'hold') continue;
       holdTimers.current.set(
         id,
         setTimeout(
@@ -204,9 +241,8 @@ export function useListMotion<A extends Aisle>({
       );
     }
 
-    for (const item of partnerAdds) {
-      const name = item.added_by ? names?.[item.added_by] : undefined;
-      patchFx(item.id, { wash: 'blush', initial: nameInitial(name) || undefined });
+    for (const item of news.partnerAdds) {
+      const name = item.added_by ? latest.current.names?.[item.added_by] : undefined;
       later(() => patchFx(item.id, { wash: undefined }), LIST_MOTION.highlight);
       later(() => patchFx(item.id, { initial: undefined }), LIST_MOTION.initial);
       // The row is already in the document if it is on this store's tab. In a
@@ -221,7 +257,7 @@ export function useListMotion<A extends Aisle>({
         position: 'top-center',
       });
     }
-  }, [items, planId, me, names, patchFx, later, lift]);
+  }, [news, patchFx, later, lift, settle]);
 
   // ---- Aisles ----
 

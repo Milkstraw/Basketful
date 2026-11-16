@@ -2,7 +2,7 @@ import { useEffect } from 'react';
 import { Outlet, useLocation, useNavigate } from 'react-router';
 import { RefreshCw } from 'lucide-react';
 import { Button } from '@/components/ui/button';
-import { SplashHold } from '@/app/splash';
+import { SplashHold } from '@/app/SplashHold';
 import { supabase } from '@/lib/supabase';
 import { signOut, useHousehold, useSession, useSessionLost } from './AuthProvider';
 import { NameForm } from './NameForm';
