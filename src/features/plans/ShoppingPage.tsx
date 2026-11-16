@@ -2,7 +2,8 @@
 // summary, quick-add, and the long-press sheet whose category and store
 // pickers write back to the catalog through the `set_item_placement` RPC.
 // Quick-add files by the catalog, and an item it does not know gets a
-// "Pick aisle" chip that teaches it (#73).
+// "Pick aisle" chip that teaches it (#73). Check-offs, the other phone's
+// changes and aisles that fold away are #144 (docs/specs/144-live-list-motion.md).
 import { useEffect, useRef, useState } from 'react';
 import {
   CalendarCheck,
@@ -35,7 +36,7 @@ import {
   SheetTitle,
 } from '@/components/ui/sheet';
 import { Skeleton } from '@/components/ui/skeleton';
-import { useHousehold } from '@/features/auth/AuthProvider';
+import { useHousehold, useSession } from '@/features/auth/AuthProvider';
 import { usePlanDefaults } from '@/features/recipes/detailApi';
 import { reportError } from '@/lib/report';
 import { weekStart as weekStartOf } from '@/lib/servings';
@@ -43,6 +44,8 @@ import type { UnitSystem } from '@/lib/units';
 import { cn } from '@/lib/utils';
 import { usePlan } from './api';
 import { FinishShoppingDialog } from './FinishShoppingDialog';
+import { aisleKey, aisleSummary, badgeCount } from './listMotion';
+import { useListMotion, useRowMoves, type RowFx } from './useListMotion';
 import {
   DEFAULT_AISLE_ORDER,
   aisleGroups,
@@ -59,6 +62,7 @@ import {
 import {
   useCatalogLookup,
   useDeleteItem,
+  useMemberNames,
   usePlanItems,
   usePlanItemsRealtime,
   useQuickAddItem,
@@ -164,9 +168,12 @@ function ItemRow({
   onPickAisle,
   sourcesHref,
   system,
+  fx,
 }: {
   item: ShopItem;
   planId: string;
+  /** What the row is showing on top of its own state (#144). */
+  fx?: RowFx;
   onOpenSheet: () => void;
   /** Set when the catalog does not know the item: shows the "Pick aisle" chip (#73). */
   onPickAisle?: () => void;
@@ -176,10 +183,25 @@ function ItemRow({
   const toggleChecked = useToggleChecked(planId);
   const longPress = useLongPress(onOpenSheet);
   const toggle = () => toggleChecked.mutate({ id: item.id, value: !item.is_checked });
+  // The pop and the tick play for a row ticked while it is on screen, by
+  // either phone, and never for one that was already ticked when it mounted.
+  const [was, setWas] = useState(item.is_checked);
+  const [ticked, setTicked] = useState(false);
+  if (was !== item.is_checked) {
+    setWas(item.is_checked);
+    setTicked(item.is_checked);
+  }
 
   return (
     <div
-      className={cn('flex min-h-13 items-center gap-3.5 py-1.5', item.is_skipped && 'opacity-50')}
+      data-row-id={item.id}
+      data-wash={fx?.wash}
+      data-lift={fx?.lift ? '' : undefined}
+      data-ticked={ticked ? '' : undefined}
+      className={cn(
+        'list-row flex min-h-13 items-center gap-3.5 py-1.5',
+        item.is_skipped && 'opacity-50',
+      )}
       {...longPress}
     >
       <Checkbox
@@ -192,10 +214,20 @@ function ItemRow({
         <span
           className={cn(
             'flex items-center gap-2 text-row font-medium',
-            item.is_checked && 'text-muted line-through',
+            item.is_checked && 'text-muted',
           )}
         >
-          <span className="truncate">{item.name}</span>
+          <span className="list-strike truncate" data-checked={item.is_checked ? '' : undefined}>
+            {item.name}
+          </span>
+          {fx?.initial && (
+            <span
+              aria-hidden="true"
+              className="list-initial grid size-5 shrink-0 place-items-center rounded-full bg-surface text-[11px] font-bold text-ink"
+            >
+              {fx.initial}
+            </span>
+          )}
           {sourcesHref && (
             <Link
               to={sourcesHref}
@@ -264,6 +296,7 @@ function ItemSheet({
   system,
   lookup,
   onClose,
+  onOwnWrite,
 }: {
   item: ShopItem | null;
   stores: Store[];
@@ -271,6 +304,8 @@ function ItemSheet({
   system: UnitSystem;
   lookup: CatalogLookup | undefined;
   onClose: () => void;
+  /** A row about to come back by refetch that is this phone's doing (#144). */
+  onOwnWrite: (id: string) => void;
 }) {
   // Local overrides, null until touched; the parent remounts this (key={editing?.id})
   // whenever the open item changes, so these never need resetting from an effect.
@@ -338,7 +373,10 @@ function ItemSheet({
           duration: 5000,
           action: {
             label: 'Undo',
-            onClick: () => restoreItem.mutate(item),
+            onClick: () => {
+              onOwnWrite(item.id);
+              restoreItem.mutate(item);
+            },
           },
         });
       },
@@ -469,20 +507,25 @@ function QuickAdd({
   week,
   items,
   lookup,
+  onOwnWrite,
 }: {
   store: Store;
   householdId: string | undefined;
   week: string;
   items: ShopItem[];
   lookup: CatalogLookup;
+  /** A row this add is about to un-tick, so it is not taken for the partner's (#144). */
+  onOwnWrite: (id: string | null | undefined) => void;
 }) {
   const [text, setText] = useState('');
   const add = useQuickAddItem();
   const submit = (e: React.FormEvent) => {
     e.preventDefault();
     if (!text.trim()) return;
+    const placement = quickAddPlacement(text, items, store.id, lookup);
+    onOwnWrite(placement.mergeItemId);
     add.mutate(
-      { householdId, week, storeId: store.id, ...quickAddPlacement(text, items, store.id, lookup) },
+      { householdId, week, storeId: store.id, ...placement },
       { onError: () => toast.error('Could not add that item. Try again.') },
     );
     setText('');
@@ -507,6 +550,68 @@ function QuickAdd({
         <Plus className="size-[18px]" />
       </button>
     </form>
+  );
+}
+
+/**
+ * One aisle (#144): a header that folds the rows away, and the rows, which
+ * are carried between slots rather than jumping. Folded, the header says how
+ * many are left and flags anything that has needed buying since.
+ */
+function AisleCard({
+  category,
+  tint,
+  rows,
+  folded,
+  onToggle,
+  children,
+}: {
+  category: string;
+  tint: string;
+  rows: ShopItem[];
+  /** The ids that were to buy when it was folded; undefined while it is open. */
+  folded: string[] | undefined;
+  onToggle: () => void;
+  children: React.ReactNode;
+}) {
+  const list = useRef<HTMLDivElement>(null);
+  useRowMoves(
+    list,
+    rows.map((item) => item.id),
+  );
+  const flagged = folded ? badgeCount(folded, rows) : 0;
+  return (
+    <div
+      data-aisle={category}
+      data-aisle-folded={folded ? '' : undefined}
+      className={cn('flex flex-col rounded-card px-4.5 pt-1 pb-1.5', tint)}
+    >
+      <button
+        type="button"
+        aria-expanded={!folded}
+        onClick={onToggle}
+        className="flex min-h-12 w-full items-center gap-2 text-left text-[13px] font-semibold text-ink/60"
+      >
+        <span className="tracking-[0.6px] uppercase">{category}</span>
+        {folded && <span className="font-medium">· {aisleSummary(rows)}</span>}
+        {flagged > 0 && (
+          <span className="grid h-6 min-w-6 place-items-center rounded-pill bg-surface px-1.5 text-[13px] font-bold text-ink ring-2 ring-olive">
+            <span aria-hidden="true">{flagged}</span>
+            <span className="sr-only">
+              {flagged} new {flagged === 1 ? 'item' : 'items'}
+            </span>
+          </span>
+        )}
+        <ChevronDown
+          className={cn('ml-auto size-4 transition-transform', !folded && 'rotate-180')}
+        />
+      </button>
+      <div className="aisle-fold" data-folded={folded ? '' : undefined}>
+        <div ref={list} className="relative flex flex-col divide-y divide-ink/8">
+          {children}
+        </div>
+      </div>
+    </div>
   );
 }
 
@@ -566,6 +671,7 @@ export function ShoppingPage() {
   const [searchParams, setSearchParams] = useSearchParams();
   const household = useHousehold();
   const householdId = household.data?.household_id;
+  const me = useSession()?.user.id;
   const week = params.weekStart ?? '';
   const valid = isDateString(week);
   const plan = usePlan(valid ? householdId : undefined, week);
@@ -590,6 +696,21 @@ export function ShoppingPage() {
     ) ??
     storeList.find((s) => s.is_default) ??
     storeList[0];
+
+  // #144: rows held in place after a tick, the other phone's changes, and
+  // which aisles are folded away on this phone.
+  const motion = useListMotion({
+    planId,
+    items: items.data,
+    me,
+    names: useMemberNames(householdId).data,
+    aisles: (sortChecked) =>
+      selected
+        ? aisleGroups(items.data ?? [], selected.id, selected.aisle_order, sortChecked).map(
+            (group) => ({ ...group, key: aisleKey(selected.id, group.category) }),
+          )
+        : [],
+  });
 
   // Only while this list is where the history is. A list on its way out is
   // still mounted, and its stores can arrive mid-exit or in the moment after
@@ -661,7 +782,18 @@ export function ShoppingPage() {
       */}
       <div className="flex flex-col gap-5" data-motion-group>
         <div className="flex flex-col gap-2">
-          <p className="text-eyebrow text-muted">Shopping · {weekRangeLabel(week)}</p>
+          <div className="flex items-center justify-between gap-3">
+            <p className="text-eyebrow text-muted">Shopping · {weekRangeLabel(week)}</p>
+            {motion.groups.length > 0 && (
+              <button
+                type="button"
+                onClick={motion.toggleAll}
+                className="-my-3.5 min-h-12 shrink-0 text-[14px] font-semibold text-olive-ink"
+              >
+                {motion.allFolded ? 'Open all' : 'Minimize all'}
+              </button>
+            )}
+          </div>
           <h1 className="text-heading">
             {totalRemaining} {totalRemaining === 1 ? 'thing' : 'things'}{' '}
             <b className="font-bold">to buy</b>
@@ -718,6 +850,7 @@ export function ShoppingPage() {
               week={week}
               items={allItems}
               lookup={catalog.data ?? NO_CATALOG}
+              onOwnWrite={motion.markOwn}
             />
 
             {/*
@@ -753,35 +886,32 @@ export function ShoppingPage() {
                   system={system}
                 />
                 <div className="flex flex-col gap-3 pb-6" data-motion-group>
-                  {aisleGroups(allItems, selected.id, selected.aisle_order).map((group) => (
-                    <div
+                  {motion.groups.map((group) => (
+                    <AisleCard
                       key={group.category}
-                      className={cn(
-                        'flex flex-col gap-1 rounded-card px-4.5 pt-4 pb-1.5',
-                        group.tint,
-                      )}
+                      category={group.category}
+                      tint={group.tint}
+                      rows={group.items}
+                      folded={motion.folded[group.key]}
+                      onToggle={() => motion.toggleAisle(group)}
                     >
-                      <p className="pb-1 text-[13px] font-semibold tracking-[0.6px] text-ink/60 uppercase">
-                        {group.category}
-                      </p>
-                      <div className="flex flex-col divide-y divide-ink/8">
-                        {group.items.map((item) => (
-                          <ItemRow
-                            key={item.id}
-                            item={item}
-                            planId={planId!}
-                            onOpenSheet={() => setEditing(item)}
-                            onPickAisle={
-                              catalog.data && needsAisle(item, catalog.data)
-                                ? () => setPicking(item)
-                                : undefined
-                            }
-                            sourcesHref={sourcesHref(item)}
-                            system={system}
-                          />
-                        ))}
-                      </div>
-                    </div>
+                      {group.items.map((item) => (
+                        <ItemRow
+                          key={item.id}
+                          item={item}
+                          planId={planId!}
+                          fx={motion.fx[item.id]}
+                          onOpenSheet={() => setEditing(item)}
+                          onPickAisle={
+                            catalog.data && needsAisle(item, catalog.data)
+                              ? () => setPicking(item)
+                              : undefined
+                          }
+                          sourcesHref={sourcesHref(item)}
+                          system={system}
+                        />
+                      ))}
+                    </AisleCard>
                   ))}
                 </div>
               </>
@@ -822,6 +952,7 @@ export function ShoppingPage() {
         system={system}
         lookup={catalog.data}
         onClose={() => setEditing(null)}
+        onOwnWrite={motion.markOwn}
       />
       {planId && (
         <FinishShoppingDialog planId={planId} open={finishing} onOpenChange={setFinishing} />

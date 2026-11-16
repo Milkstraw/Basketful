@@ -233,6 +233,129 @@
   }
 }
 
+/*
+ * The shopping list (#144, docs/specs/144-live-list-motion.md). The carry
+ * between slots is played from src/features/plans/useListMotion.ts; this is
+ * everything that needs no measuring. The durations repeat LIST_MOTION in
+ * src/features/plans/listMotion.ts.
+ */
+.list-row {
+  border-radius: 14px;
+}
+.list-row[data-lift] {
+  position: relative;
+  z-index: 1;
+}
+/* A row ticked while on screen: the circle pops and the tick draws itself. */
+.list-row[data-ticked] [data-slot='checkbox'] {
+  animation: list-pop 360ms cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+.list-row[data-ticked] [data-slot='checkbox-indicator'] path {
+  stroke-dasharray: 24;
+  animation: list-tick 260ms ease-out 100ms both;
+}
+/* The strike-through is a line that draws across the name, not text-decoration. */
+.list-strike {
+  position: relative;
+}
+.list-strike::after {
+  content: '';
+  position: absolute;
+  inset-inline: 0;
+  top: 50%;
+  height: 1.5px;
+  background: currentColor;
+  transform: scaleX(0);
+  transform-origin: left;
+  transition: transform 300ms ease-out;
+}
+.list-strike[data-checked]::after {
+  transform: scaleX(1);
+}
+/* The other phone's doing. These carry information, so reduced motion keeps them. */
+.list-row[data-wash='olive'] {
+  animation: list-wash-olive 1300ms ease-out;
+}
+.list-row[data-wash='blush'] {
+  animation:
+    list-wash-blush 2600ms ease-out,
+    motion-appear 300ms ease;
+}
+.list-initial {
+  animation: list-initial 3000ms ease-out both;
+}
+@keyframes list-pop {
+  from {
+    transform: scale(0.7);
+  }
+}
+@keyframes list-tick {
+  from {
+    stroke-dashoffset: 24;
+  }
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+@keyframes list-wash-olive {
+  from {
+    background-color: color-mix(in srgb, var(--color-olive) 32%, transparent);
+    box-shadow: 0 0 0 8px color-mix(in srgb, var(--color-olive) 32%, transparent);
+  }
+  to {
+    background-color: transparent;
+    box-shadow: 0 0 0 8px transparent;
+  }
+}
+@keyframes list-wash-blush {
+  from,
+  40% {
+    background-color: var(--color-blush);
+    box-shadow: 0 0 0 8px var(--color-blush);
+  }
+  to {
+    background-color: transparent;
+    box-shadow: 0 0 0 8px transparent;
+  }
+}
+@keyframes list-initial {
+  from,
+  80% {
+    opacity: 1;
+  }
+  to {
+    opacity: 0;
+  }
+}
+/* An aisle folding away. Hidden once shut, so its rows leave the tab order
+   and the accessibility tree. Clipped on one axis only: a row being carried
+   keeps the edges of its card. */
+.aisle-fold {
+  display: grid;
+  grid-template-rows: 1fr;
+  transition:
+    grid-template-rows 460ms cubic-bezier(0.4, 0, 0.2, 1),
+    visibility 460ms;
+}
+.aisle-fold[data-folded] {
+  grid-template-rows: 0fr;
+  visibility: hidden;
+}
+.aisle-fold > * {
+  min-height: 0;
+  overflow-y: clip;
+}
+@media (prefers-reduced-motion: reduce) {
+  .list-row[data-ticked] [data-slot='checkbox'],
+  .list-row[data-ticked] [data-slot='checkbox-indicator'] path {
+    animation: none;
+  }
+  .list-strike::after,
+  .aisle-fold {
+    transition: none;
+  }
+}
+
 /* shadcn/ui semantic names mapped onto the section 12 tokens above, so the
    generated components pick up the palette without per-file edits. Each
    token above already carries its own dark value via light-dark(), so these
