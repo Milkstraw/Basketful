@@ -28,6 +28,7 @@ function handler(overrides: Partial<Deps> = {}) {
         '<script type="application/ld+json">{"@type":"Recipe","name":"Soup","recipeIngredient":["1 cup stock"]}</script>',
       ),
     ),
+    importAllowed: async () => true,
     ...overrides,
   };
   return { deps, run: createHandler(deps) };
@@ -41,6 +42,17 @@ const post = (body: unknown, token: string | null = 'good') =>
   });
 
 describe('import-recipe', () => {
+  test('#146: refuses a household with no imports left, before fetching or reading text', async () => {
+    const importAllowed = vi.fn(async () => false);
+    const { deps, run } = handler({ importAllowed });
+    const byLink = await run(post({ url: 'https://example.com/soup' }));
+    expect(byLink.status).toBe(402);
+    expect(await byLink.json()).toEqual({ error: 'import_limit' });
+    expect((await run(post({ text: 'Soup, 1 cup stock' }))).status).toBe(402);
+    expect(importAllowed).toHaveBeenCalledWith('user-1');
+    expect(deps.fetchPage).not.toHaveBeenCalled();
+  });
+
   test('rejects a request without a JWT, and with an invalid one, before fetching', async () => {
     const { deps, run } = handler();
     expect((await run(post({ url: 'https://example.com' }, null))).status).toBe(401);
