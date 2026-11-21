@@ -248,6 +248,25 @@ export function useCreateHouseholdFor() {
   );
 }
 
+/** #146: every household's plan, through the admin select policy on households. */
+export function useHouseholdPlans(enabled: boolean) {
+  return useQuery({
+    queryKey: ['admin', 'plans'],
+    enabled,
+    queryFn: async (): Promise<Map<string, string>> => {
+      const { data, error } = await supabase.from('households').select('id, plan');
+      if (error) throw error;
+      return new Map(data.map((h) => [h.id, h.plan]));
+    },
+  });
+}
+
+export function useSetPlan() {
+  return useAdminMutation<{ householdId: string; plan: string }>(['plans'], (v) =>
+    supabase.rpc('admin_set_plan', { p_household_id: v.householdId, p_plan: v.plan }),
+  );
+}
+
 export function useSetRole() {
   return useAdminMutation<MemberVars>(['members'], (v) =>
     supabase.rpc('admin_set_role', {

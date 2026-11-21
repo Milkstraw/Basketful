@@ -7,6 +7,7 @@ import { signOut } from '@/features/auth/AuthProvider';
 import { CatalogSection } from '@/features/settings/CatalogSection';
 import { DisplayNameSection } from '@/features/settings/DisplayNameSection';
 import { NotificationsSection } from '@/features/notifications/NotificationsSection';
+import { PlanSection } from '@/features/settings/PlanSection';
 import { ExportSection } from '@/features/settings/ExportSection';
 import { InstallSection } from '@/features/settings/InstallSection';
 import { RecipesToCheckSection } from '@/features/settings/RecipesToCheckSection';
@@ -45,6 +46,7 @@ export function SettingsPage() {
       </Heading>
       <div className="flex flex-col gap-5" data-motion-group>
         <DisplayNameSection />
+        <PlanSection />
         <NotificationsSection />
         <WeekStartSection />
         <UnitsSection />
