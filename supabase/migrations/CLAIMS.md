@@ -59,7 +59,7 @@ migration that has been applied anywhere.
 | 0038   | #73   | quick add categorize             | merged  |
 | 0039   | #130  | list milestone notifications     | merged  |
 | 0040   | #133  | finish and cooked                | merged  |
-| 0041   | #146  | plan tiers                       | claimed |
+| 0041   | #146  | plan tiers                       | merged  |
 
 Notes:
 
