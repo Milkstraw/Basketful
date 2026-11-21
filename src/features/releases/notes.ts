@@ -10,6 +10,16 @@ import type { Release } from '@/lib/releases';
 
 export const RELEASE_NOTES: Release[] = [
   {
+    version: '1.8.0',
+    date: '2026-11-21',
+    new: [
+      'Settings now shows your household’s plan, free or premium, and what a free household has used.',
+      'A free household keeps up to 20 recipes, imports 5 a month, and has 2 stores and 2 members. Recipes added from Basketful’s own collection do not count.',
+      'Cook mode is part of premium.',
+    ],
+    fixed: [],
+  },
+  {
     version: '1.7.1',
     date: '2026-10-19',
     new: [],

@@ -1520,6 +1520,12 @@ Nothing is open in this section.
 
 ## 13. Future: paying for itself (LATER, do not build)
 
+> **Update (#146):** the plan half of option 2 is built: `households.plan`,
+> the free-tier limits, and the Plan screen, per
+> `docs/specs/146-plan-tiers.md`. Its limits replace the feature list below.
+> Stripe is the next issue. Everything else in this section is still not to
+> be built.
+
 Recorded so the public release can pick it up without redesign. Nothing
 here is in scope for phases 0–3, and nothing in phases 0–3 should make it
 harder.

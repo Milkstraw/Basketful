@@ -18,7 +18,8 @@ for a two-person household.
   | Where a file goes                  | §9 repo layout                                       |
   | The admin portal or the home page  | §14, §15                                             |
 
-  §8 is the finished phase plan and §13 is not to be built.
+  §8 is the finished phase plan. Of §13, only the premium tier is built
+  (#146, `docs/specs/146-plan-tiers.md`); the rest is not to be built.
   When `PLAN.md` and your instinct disagree, `PLAN.md` wins.
   When it is silent on a detail the acceptance criteria leave open, pick the
   simplest option, note it in your final message, and keep going. Ambiguous
