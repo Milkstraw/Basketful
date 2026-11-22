@@ -2,7 +2,7 @@
 -- member a), I (free, member b, for imports), P (premium, member p).
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(27);
+select plan(29);
 
 insert into auth.users (id, email) values
   ('00000000-0000-0000-0000-0000000014a1', 'plan-a@example.com'),
@@ -151,6 +151,21 @@ select public.create_household('Plan Test New Home');
 reset role;
 select is((select plan from public.households where name = 'Plan Test New Home'),
   'free', 'create_household makes a free household');
+
+-- A settings restore over a limit is refused whole: three stores on free.
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-0000000014c1","role":"authenticated"}', true);
+set local role authenticated;
+select throws_ok(
+  format($$ select public.import_household(%L, '{"format":"basketful-export","version":"2",
+    "stores":[{"id":"s1","name":"One"},{"id":"s2","name":"Two"},{"id":"s3","name":"Three"}],
+    "tags":[],"recipes":[],"recipe_versions":[],"recipe_ingredients":[],"recipe_tags":[],
+    "ingredient_catalog":[],"plans":[],"plan_days":[],"plan_recipes":[],"plan_items":[]}') $$,
+    (select id from public.households where name = 'Plan Test New Home')),
+  'BF402', null, 'a restore past the store limit is refused');
+reset role;
+select is((select count(*) from public.stores s join public.households h on h.id = s.household_id
+           where h.name = 'Plan Test New Home'),
+  1::bigint, 'the refused restore changed nothing');
 
 -- The admin sets the plan, and it is logged.
 reset role;
