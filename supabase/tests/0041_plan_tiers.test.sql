@@ -20,8 +20,8 @@ insert into public.household_members (household_id, user_id, role) values
   ('14000000-0000-0000-0000-00000000000f', '00000000-0000-0000-0000-0000000014a1', 'owner'),
   ('14000000-0000-0000-0000-00000000000e', '00000000-0000-0000-0000-0000000014b1', 'owner'),
   ('14000000-0000-0000-0000-00000000000a', '00000000-0000-0000-0000-0000000014e1', 'owner');
-insert into public.account_approvals (user_id, email, approved_at) values
-  ('00000000-0000-0000-0000-0000000014c1', 'plan-c@example.com', now());
+update public.account_approvals set approved_at = now()
+where user_id = '00000000-0000-0000-0000-0000000014c1';
 insert into public.platform_admins (user_id) values ('00000000-0000-0000-0000-0000000014d1');
 
 -- A curated recipe to add at the limit.
@@ -147,7 +147,9 @@ select lives_ok($$ insert into public.stores (household_id, name, position) valu
 reset role;
 select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-0000000014c1","role":"authenticated"}', true);
 set local role authenticated;
-select is((select plan from public.households where id = public.create_household('New Home')),
+select public.create_household('Plan Test New Home');
+reset role;
+select is((select plan from public.households where name = 'Plan Test New Home'),
   'free', 'create_household makes a free household');
 
 -- The admin sets the plan, and it is logged.

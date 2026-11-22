@@ -79,6 +79,32 @@ export type Database = {
         };
         Relationships: [];
       };
+      household_imports: {
+        Row: {
+          count: number;
+          household_id: string;
+          month: string;
+        };
+        Insert: {
+          count?: number;
+          household_id: string;
+          month: string;
+        };
+        Update: {
+          count?: number;
+          household_id?: string;
+          month?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: 'household_imports_household_id_fkey';
+            columns: ['household_id'];
+            isOneToOne: false;
+            referencedRelation: 'households';
+            referencedColumns: ['id'];
+          },
+        ];
+      };
       household_members: {
         Row: {
           created_at: string;
@@ -117,6 +143,7 @@ export type Database = {
           default_servings: number;
           id: string;
           name: string;
+          plan: string;
           updated_at: string;
         };
         Insert: {
@@ -124,6 +151,7 @@ export type Database = {
           default_servings?: number;
           id?: string;
           name: string;
+          plan?: string;
           updated_at?: string;
         };
         Update: {
@@ -131,6 +159,7 @@ export type Database = {
           default_servings?: number;
           id?: string;
           name?: string;
+          plan?: string;
           updated_at?: string;
         };
         Relationships: [];
@@ -744,6 +773,7 @@ export type Database = {
           import_snapshot: Json | null;
           imported_at: string | null;
           is_archived: boolean;
+          is_curated: boolean;
           is_favorite: boolean;
           last_cooked_at: string | null;
           promoted_from_recipe_id: string | null;
@@ -766,6 +796,7 @@ export type Database = {
           import_snapshot?: Json | null;
           imported_at?: string | null;
           is_archived?: boolean;
+          is_curated?: boolean;
           is_favorite?: boolean;
           last_cooked_at?: string | null;
           promoted_from_recipe_id?: string | null;
@@ -788,6 +819,7 @@ export type Database = {
           import_snapshot?: Json | null;
           imported_at?: string | null;
           is_archived?: boolean;
+          is_curated?: boolean;
           is_favorite?: boolean;
           last_cooked_at?: string | null;
           promoted_from_recipe_id?: string | null;
@@ -1035,6 +1067,10 @@ export type Database = {
         Returns: undefined;
       };
       admin_revoke_account: { Args: { p_user_id: string }; Returns: undefined };
+      admin_set_plan: {
+        Args: { p_household_id: string; p_plan: string };
+        Returns: undefined;
+      };
       admin_set_role: {
         Args: { p_household_id: string; p_role: string; p_user_id: string };
         Returns: undefined;
@@ -1044,6 +1080,10 @@ export type Database = {
       copy_last_week: {
         Args: { p_household_id: string; p_week_start: string };
         Returns: string;
+      };
+      count_household_import: {
+        Args: { p_household_id: string };
+        Returns: undefined;
       };
       create_household: { Args: { p_name: string }; Returns: string };
       delete_store: { Args: { p_store_id: string }; Returns: undefined };
@@ -1063,6 +1103,7 @@ export type Database = {
         Args: { p_items: Json; p_plan_id: string };
         Returns: undefined;
       };
+      household_plan: { Args: { p_household_id: string }; Returns: Json };
       import_household: {
         Args: { p_data: Json; p_household_id: string };
         Returns: Json;
@@ -1071,6 +1112,7 @@ export type Database = {
       is_household_member: { Args: { household_id: string }; Returns: boolean };
       is_platform_admin: { Args: never; Returns: boolean };
       list_pending_list_additions: { Args: never; Returns: Json };
+      lock_household_plan: { Args: { p_household_id: string }; Returns: string };
       mark_common_liquids: { Args: never; Returns: number };
       merge_size_variant_catalog_entries: { Args: never; Returns: number };
       move_plan_recipe: {
@@ -1086,6 +1128,7 @@ export type Database = {
         Args: { p_direction: string; p_store_id: string };
         Returns: undefined;
       };
+      plan_limits: { Args: never; Returns: Json };
       plan_visible: { Args: { plan_id: string }; Returns: boolean };
       quick_add_item: {
         Args: {
