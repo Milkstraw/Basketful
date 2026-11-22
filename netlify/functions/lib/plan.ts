@@ -2,10 +2,15 @@
 // The database holds the save to the same limit; this answers first so a free
 // household that has used its imports is told before any page is fetched.
 import { createClient } from '@supabase/supabase-js';
+import { normalizeSourceUrl } from '../../../src/lib/urls';
 import { reportError } from './report';
 
-/** True when the user's household may start another import. */
-export type ImportAllowed = (userId: string) => Promise<boolean>;
+/**
+ * True when the user's household may start another import. A link already in
+ * its library is a re-import, which is not an import, so it is always let
+ * through.
+ */
+export type ImportAllowed = (userId: string, url: string | null) => Promise<boolean>;
 
 interface PlanRow {
   plan: string;
@@ -27,7 +32,7 @@ export function supabaseImportAllowance(event: string): ImportAllowed {
     Netlify.env.get('SUPABASE_SERVICE_ROLE_KEY')!,
     { auth: { persistSession: false, autoRefreshToken: false } },
   );
-  return async (userId) => {
+  return async (userId, url) => {
     const member = await admin
       .from('household_members')
       .select('household_id')
@@ -45,6 +50,19 @@ export function supabaseImportAllowance(event: string): ImportAllowed {
       if (error) reportError(error, { event, outcome: 'plan_lookup_failed' });
       return true;
     }
-    return hasImportsLeft(data as PlanRow);
+    if (hasImportsLeft(data as PlanRow)) return true;
+    const normalized = url ? normalizeSourceUrl(url) : null;
+    if (!normalized) return false;
+    const existing = await admin
+      .from('recipes')
+      .select('id')
+      .eq('household_id', member.data.household_id)
+      .eq('source_url_normalized', normalized)
+      .limit(1);
+    if (existing.error) {
+      reportError(existing.error, { event, outcome: 'plan_lookup_failed' });
+      return true;
+    }
+    return existing.data.length > 0;
   };
 }

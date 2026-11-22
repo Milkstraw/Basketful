@@ -7,7 +7,7 @@
 | **Migration**  | `0041` — claimed in `supabase/migrations/CLAIMS.md` |
 | **Depends on** | nothing                                |
 | **Blocks**     | the Stripe issue (it flips `households.plan` from a webhook) |
-| **Status**     | In progress                            |
+| **Status**     | Done                                   |
 
 ## Context
 

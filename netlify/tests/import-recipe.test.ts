@@ -49,7 +49,10 @@ describe('import-recipe', () => {
     expect(byLink.status).toBe(402);
     expect(await byLink.json()).toEqual({ error: 'import_limit' });
     expect((await run(post({ text: 'Soup, 1 cup stock' }))).status).toBe(402);
-    expect(importAllowed).toHaveBeenCalledWith('user-1');
+    // The link goes to the check so a re-import of a recipe already in the
+    // library is let through; pasted text without a link has none.
+    expect(importAllowed).toHaveBeenNthCalledWith(1, 'user-1', 'https://example.com/soup');
+    expect(importAllowed).toHaveBeenNthCalledWith(2, 'user-1', null);
     expect(deps.fetchPage).not.toHaveBeenCalled();
   });
 

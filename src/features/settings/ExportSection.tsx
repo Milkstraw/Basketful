@@ -81,7 +81,7 @@ export function ExportSection() {
     },
     onError: (error) => {
       const limit = planLimitMessage(error);
-      if (!limit) reportError(error, { action: 'import' });
+      reportError(error, { action: 'import' });
       toast.error(
         limit ? `${limit} Nothing was changed.` : 'Could not import. Nothing was changed.',
       );

@@ -101,7 +101,7 @@ export function StoresSection() {
 
   const fail = (message: string) => (error: unknown) => {
     const limit = planLimitMessage(error);
-    if (!limit) reportError(error, { action: 'edit stores' });
+    reportError(error, { action: 'edit stores' });
     toast.error(limit ?? message);
   };
 

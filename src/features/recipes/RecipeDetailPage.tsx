@@ -436,7 +436,7 @@ export function RecipeDetailPage() {
       },
       onError: (error) => {
         const limit = planLimitMessage(error);
-        if (!limit) reportError(error, { action: 'archive recipe' });
+        reportError(error, { action: 'archive recipe' });
         toast.error(limit ?? 'Could not update the recipe. Try again.');
       },
     });

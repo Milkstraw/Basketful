@@ -90,12 +90,12 @@ export function createHandler(deps: Deps) {
     if (req.method !== 'POST') return json(405, { error: 'method_not_allowed' });
     const auth = await authenticateRequest(req, deps.authenticate);
     if ('failure' in auth) return unauthorized('import_recipe', auth.failure);
-    if (!(await deps.importAllowed(auth.userId))) {
+    const body = (await req.json().catch(() => null)) as { url?: unknown; text?: unknown } | null;
+    const link = typeof body?.url === 'string' && body.url.trim() ? body.url.trim() : null;
+    if (!(await deps.importAllowed(auth.userId, link))) {
       logEvent('import_recipe', { outcome: 'import_limit' });
       return json(402, { error: 'import_limit' });
     }
-
-    const body = (await req.json().catch(() => null)) as { url?: unknown; text?: unknown } | null;
     if (typeof body === 'object' && body !== null && 'text' in body) return pasted(body);
     if (typeof body?.url !== 'string' || !body.url.trim()) {
       return json(400, { error: 'bad_request', message: 'Body must be { "url": string }' });
