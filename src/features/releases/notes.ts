@@ -10,15 +10,6 @@ import type { Release } from '@/lib/releases';
 
 export const RELEASE_NOTES: Release[] = [
   {
-    version: '1.8.1',
-    date: '2026-11-28',
-    new: [],
-    fixed: [
-      'Long item names on the shopping list no longer push the amount and the options button past the edge of their aisle.',
-      'A staple with a buying hint, like milk, no longer squeezes the hint into one word per line on top of its amount.',
-    ],
-  },
-  {
     version: '1.8.0',
     date: '2026-11-16',
     new: [
@@ -30,6 +21,8 @@ export const RELEASE_NOTES: Release[] = [
     ],
     fixed: [
       'Moving between screens is smoother: a new screen no longer skips at the start or appears twice, and tapping away mid-way no longer makes it jump.',
+      'Long item names on the shopping list no longer push the amount and the options button past the edge of their aisle.',
+      'A staple with a buying hint, like milk, no longer squeezes the hint into one word per line on top of its amount.',
     ],
   },
   {
