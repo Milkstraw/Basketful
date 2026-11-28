@@ -34,7 +34,7 @@ vi.mock('@/lib/supabase', () => ({
     removeChannel: (...args: unknown[]) => removeChannel(...args),
     from: () => ({
       update: () => ({ eq: () => update() }),
-      select: () => ({ eq: () => ({ order: () => selectItems() }) }),
+      select: () => ({ eq: () => ({ order: () => ({ order: () => selectItems() }) }) }),
     }),
     rpc: (...args: unknown[]) => rpc(...args),
   },

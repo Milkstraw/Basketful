@@ -60,7 +60,10 @@ async function fetchPlanItems(planId: string): Promise<ShopItem[]> {
        added_by`,
     )
     .eq('plan_id', planId)
-    .order('position');
+    // Quick-added rows all share position 0; without a tie-break Postgres
+    // returns them in any order, and the list shuffles on a refetch (#144).
+    .order('position')
+    .order('created_at');
   if (error) throw error;
   return data as unknown as ShopItem[];
 }
