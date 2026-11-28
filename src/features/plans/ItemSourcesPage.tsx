@@ -55,7 +55,7 @@ export function ItemSourcesPage() {
       <>
         <TopBar back />
         <LoadError
-          code="E1602"
+          code={plan.isError ? 'E1501' : 'E1602'}
           className="my-5"
           onRetry={() => (plan.isError ? plan.refetch() : item.refetch())}
         >

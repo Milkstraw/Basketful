@@ -54,6 +54,7 @@ export const recipeKey = (id: string) => ['recipes', id] as const;
 export function useRecipe(id: string) {
   return useQuery({
     queryKey: recipeKey(id),
+    meta: { errorCode: 'E1210' },
     queryFn: async (): Promise<RecipeDetail | null> => {
       const { data, error } = await supabase
         .from('recipes')
@@ -75,6 +76,7 @@ export function useRecipe(id: string) {
 export function useIngredients(versionId: string | undefined) {
   return useQuery({
     queryKey: ['recipe_ingredients', versionId],
+    meta: { errorCode: 'E1210' },
     enabled: !!versionId,
     queryFn: async (): Promise<IngredientRow[]> => {
       const { data, error } = await supabase

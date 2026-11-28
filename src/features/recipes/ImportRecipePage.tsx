@@ -339,10 +339,14 @@ export function ImportRecipePage({ mode }: { mode: ImportMode }) {
       }
     } catch (error) {
       const duplicate = (error as { code?: string }).code === '23505';
-      const code = error instanceof FunctionError ? importErrorCode(error) : saveErrorCode(error);
+      const fromFunction = error instanceof FunctionError;
       toastError(
-        duplicate ? 'E1206' : code,
-        duplicate ? 'This link is already in your library.' : saveErrorMessage(error),
+        duplicate ? 'E1206' : fromFunction ? importErrorCode(error) : saveErrorCode(error),
+        duplicate
+          ? 'This link is already in your library.'
+          : fromFunction
+            ? importErrorMessage(error)
+            : saveErrorMessage(error),
         error,
         { action: reimport ? 'reimport recipe' : 'save imported recipe' },
       );

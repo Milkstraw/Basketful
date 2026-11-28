@@ -24,7 +24,10 @@ test('every alert shows its code', () => {
   const offenders: string[] = [];
   for (const [path, text] of Object.entries(sources)) {
     if (INPUT_HINTS.has(path)) continue;
-    for (const open of text.matchAll(/<(\w+)\b[^<]*?role="alert"/g)) {
+    // The tag that holds role="alert": no other tag may open between the two.
+    const opens = [...text.matchAll(/<(\w+)\b(?:=>|[^<>])*?role="alert"/g)];
+    if (opens.length !== text.split('role="alert"').length - 1) offenders.push(`${path} (unread)`);
+    for (const open of opens) {
       const tag = open[1]!;
       // Opening and closing tags of the same name; a self-closing one never nests.
       const tags = new RegExp(`<(/?)${tag}\\b(?:=>|[^>])*?(/?)>`, 'g');

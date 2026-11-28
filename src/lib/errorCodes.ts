@@ -29,6 +29,7 @@ export const ERROR_CODES = {
   E1103: 'The household could not be created.',
   E1104: 'Saving the person’s name failed.',
   E1105: 'The connection dropped before the household could load.',
+  E1106: 'The sign-in lapsed and has not been renewed yet.',
 
   E1201: 'Someone else saved the recipe first.',
   E1202: 'That version of the recipe is not this person’s to edit.',
@@ -65,7 +66,7 @@ export const ERROR_CODES = {
   E1314: 'The import service refused the sign-in (unauthorized).',
   E1315: 'The account is not in a household yet (no_household).',
   E1316: 'The import service is missing its Supabase keys (misconfigured).',
-  E1317: 'The import service failed while reading the page (internal).',
+  E1317: 'The import service failed on its side (internal).',
   E1318: 'The import service was called the wrong way (method_not_allowed).',
   E1319: 'The recipe to re-import is gone, or this account cannot edit it (not_found).',
   E1399: 'Something else went wrong while importing.',
@@ -130,6 +131,7 @@ export const ERROR_CODES = {
   E1802: 'An admin action clashed with how things stand now.',
   E1803: 'An admin action’s target no longer exists.',
   E1804: 'An admin action was sent a value it could not use.',
+  E1805: 'The admin portal could not read the system state.',
   E1899: 'Something else went wrong in the admin portal.',
 } as const satisfies Record<string, string>;
 
@@ -146,23 +148,19 @@ export const errorArea = (code: string) => Number(code.slice(1, 3));
  * then, for an unforeseen failure, what the error itself said, so a report
  * from a phone with no console still says what broke.
  */
-/** A thrown plain object says more as JSON than as "[object Object]". */
-function describe(cause: unknown): string {
-  if (typeof cause !== 'object') return String(cause);
-  try {
-    return JSON.stringify(cause);
-  } catch {
-    return String(cause);
-  }
-}
-
 export function errorCodeCopy(code: ErrorCode, version: string, cause?: unknown): string {
   const copied = `${code} · ${version}`;
   if (cause === undefined || cause === null) return copied;
-  const { name, message } = cause as { name?: unknown; message?: unknown };
-  const detail = [name, message].filter((part) => typeof part === 'string' && part).join(': ');
+  const {
+    name,
+    message,
+    code: own,
+  } = cause as { name?: unknown; message?: unknown; code?: unknown };
+  // A plain object is never stringified whole: its fields could hold a secret.
+  const parts = typeof cause === 'object' ? [name, message || own] : [String(cause)];
+  const detail = parts.filter((part) => typeof part === 'string' && part).join(': ');
   // ponytail: one line, cut at 300 characters; a stack trace if that proves too little.
-  const line = (detail || describe(cause))
+  const line = detail
     // A sign-in token must not ride along into a message or an issue. ponytail:
     // report.ts's JWT pattern, copied so this file stays pure and mock-free.
     .replace(/\beyJ[\w-]{8,}\.[\w-]+\.[\w-]+/g, '[redacted]')

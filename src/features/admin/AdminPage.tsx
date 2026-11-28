@@ -213,7 +213,9 @@ export function AdminPage() {
               {heartbeat(state.data.keepalive_last_run)}
             </>
           ) : (
-            <Note>Could not read the system state.</Note>
+            <Note>
+              Could not read the system state. <ErrorCode code="E1805" />
+            </Note>
           )}
         </Section>
 

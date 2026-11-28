@@ -21,7 +21,8 @@ export class ErrorBoundary extends Component<{ children: ReactNode }, State> {
   }
 
   componentDidCatch(error: Error, info: ErrorInfo) {
-    reportError(error, { componentStack: info.componentStack, code: 'E1001' });
+    const code = isProjectPaused(error) ? 'E1003' : 'E1001';
+    reportError(error, { componentStack: info.componentStack, code });
   }
 
   render() {

@@ -188,6 +188,7 @@ export const HEARTBEAT_STALE_MS = 3 * 24 * 60 * 60 * 1000;
 export function useSystemState(enabled: boolean) {
   return useQuery({
     queryKey: ['admin', 'state'],
+    meta: { errorCode: 'E1805' },
     enabled,
     queryFn: async (): Promise<SystemState> => {
       const { data, error } = await supabase.rpc('admin_system_state');

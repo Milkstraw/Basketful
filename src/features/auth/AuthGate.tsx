@@ -2,6 +2,7 @@ import { useEffect } from 'react';
 import { Outlet, useLocation, useNavigate } from 'react-router';
 import { RefreshCw } from 'lucide-react';
 import { ErrorCode } from '@/components/ErrorCode';
+import type { ErrorCode as Code } from '@/lib/errorCodes';
 import { Button } from '@/components/ui/button';
 import { supabase } from '@/lib/supabase';
 import { signOut, useHousehold, useSession, useSessionLost } from './AuthProvider';
@@ -19,7 +20,7 @@ import { isTransientFailure } from './transientFailure';
  * instead of this. Everything else waits here for as long as it takes, with a
  * way out for anyone who would rather just sign in again.
  */
-function ReconnectingPage({ onRetry }: { onRetry: () => void }) {
+function ReconnectingPage({ code, onRetry }: { code: Code; onRetry: () => void }) {
   // One refresh on arrival, so the common case heals itself: the access token
   // was rejected but the refresh token is still good, and nothing else would
   // ever ask. The query it failed on has staleTime Infinity and auth-js's own
@@ -43,7 +44,7 @@ function ReconnectingPage({ onRetry }: { onRetry: () => void }) {
           back on its own once there is signal again.
         </p>
       </div>
-      <ErrorCode code="E1105" />
+      <ErrorCode code={code} />
       <div className="flex flex-wrap gap-2">
         <Button
           onClick={() => {
@@ -111,7 +112,11 @@ export function AuthGate() {
 
   if (session === undefined) return null;
   if (session === null) {
-    return lost ? <ReconnectingPage onRetry={() => void household.refetch()} /> : <SignInPage />;
+    return lost ? (
+      <ReconnectingPage code="E1106" onRetry={() => void household.refetch()} />
+    ) : (
+      <SignInPage />
+    );
   }
   if (household.isPending) return null;
   // This used to be a bare `throw`, which meant the error boundary's "Something
@@ -120,7 +125,7 @@ export function AuthGate() {
   // here instead. A real fault still throws - that is worth surfacing.
   if (household.isError) {
     if (isTransientFailure(household.error)) {
-      return <ReconnectingPage onRetry={() => void household.refetch()} />;
+      return <ReconnectingPage code="E1105" onRetry={() => void household.refetch()} />;
     }
     throw household.error;
   }

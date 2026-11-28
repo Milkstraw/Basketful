@@ -46,6 +46,13 @@ test('with what an unforeseen failure threw, on one line, cut short', () => {
   expect(errorCodeCopy('E1413', '1.3.0', null)).toBe('E1413 · 1.3.0');
 });
 
+test('a thrown plain object gives its message or code, never the whole object', () => {
+  const failure = { message: 'denied', code: '42501', hint: 'eyJabc', details: { key: 'x' } };
+  expect(errorCodeCopy('E1801', '1.8.0', failure)).toBe('E1801 · 1.8.0 · denied');
+  expect(errorCodeCopy('E1801', '1.8.0', { code: 'PGRST301' })).toBe('E1801 · 1.8.0 · PGRST301');
+  expect(errorCodeCopy('E1801', '1.8.0', { secret: 'x' })).toBe('E1801 · 1.8.0');
+});
+
 test('never copies a sign-in token', () => {
   const token = 'eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiJ1c2VyIn0.c2lnbmF0dXJl';
   const copied = errorCodeCopy('E1001', '1.8.0', new Error(`refresh failed for ${token}`));

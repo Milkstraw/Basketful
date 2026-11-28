@@ -74,6 +74,7 @@ async function fetchPlanItems(planId: string): Promise<ShopItem[]> {
 export function usePlanItems(planId: string | undefined, syncDown = false) {
   return useQuery({
     queryKey: itemsKey(planId),
+    meta: { errorCode: 'E1601' },
     enabled: !!planId,
     refetchInterval: () => (syncDown && pendingMutations.size === 0 ? SYNC_DOWN_POLL_MS : false),
     queryFn: () => fetchPlanItems(planId!),
@@ -429,6 +430,7 @@ export function useRestoreItem(planId: string | undefined) {
 export function usePlanItem(planId: string | undefined, itemId: string | undefined) {
   return useQuery({
     queryKey: ['plans', 'item', itemId],
+    meta: { errorCode: 'E1602' },
     enabled: !!planId && !!itemId,
     queryFn: async (): Promise<(ShopItem & { store: { name: string } | null }) | null> => {
       const { data, error } = await supabase
