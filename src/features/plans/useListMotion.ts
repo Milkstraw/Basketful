@@ -51,7 +51,7 @@ const ownMarks = new Map<string, ReturnType<typeof setTimeout>>();
 /** Long enough for a slow write and its refetch; short enough not to hide the partner. */
 const OWN_MARK_MS = 15_000;
 
-function markOwn(id: string | null | undefined) {
+export function markOwn(id: string | null | undefined) {
   if (!id) return;
   clearTimeout(ownMarks.get(id));
   ownMarks.set(
@@ -189,9 +189,9 @@ export function useListMotion<A extends Aisle>({
   const groups = aisles(sortChecked);
 
   // The newest of everything, for timers that fire long after the render that set them.
-  const latest = useRef({ held, fx, groups, folded, names });
+  const latest = useRef({ planId, held, fx, groups, folded, names });
   useLayoutEffect(() => {
-    latest.current = { held, fx, groups, folded, names };
+    latest.current = { planId, held, fx, groups, folded, names };
   });
 
   // What changed since the list was last rendered, and whose change it was.
@@ -320,18 +320,25 @@ export function useListMotion<A extends Aisle>({
     [updateAisles],
   );
 
-  // A done aisle folds itself, once its rows have come to rest.
-  const counts = useRef<Record<string, number>>({});
+  // A done aisle folds itself, once its rows have come to rest. Only a change
+  // on this week counts: aisle keys are the same every week, and arriving on a
+  // week whose aisle is already done is not finishing it.
+  const counts = useRef<{ planId: string | undefined; left: Record<string, number> }>({
+    planId,
+    left: {},
+  });
   const closing = useRef(new Set<string>());
   const countsNow = Object.fromEntries(groups.map((group) => [group.key, remaining(group.items)]));
   const countsKey = JSON.stringify(countsNow);
   useEffect(() => {
-    const done = newlyDone(counts.current, countsNow);
-    counts.current = countsNow;
+    const before = counts.current;
+    counts.current = { planId, left: countsNow };
+    const done = before.planId === planId ? newlyDone(before.left, countsNow) : [];
     for (const key of done) {
       if (closing.current.has(key)) continue;
       closing.current.add(key);
       const stillDone = () => {
+        if (latest.current.planId !== planId) return undefined;
         const aisle = latest.current.groups.find((group) => group.key === key);
         return aisle && remaining(aisle.items) === 0 && !(key in latest.current.folded)
           ? aisle
@@ -356,7 +363,7 @@ export function useListMotion<A extends Aisle>({
     }
     // countsNow is rebuilt every render; its serialised form is what changes.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [countsKey, later, updateAisles]);
+  }, [countsKey, planId, later, updateAisles]);
 
   return { groups, fx, folded, toggleAisle, toggleAll, allFolded, markOwn };
 }

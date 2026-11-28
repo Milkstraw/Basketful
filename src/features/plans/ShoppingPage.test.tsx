@@ -230,7 +230,10 @@ test('items are grouped by aisle in the store order, with a link icon only when 
 test('tapping a row toggles checked', () => {
   renderAt('/plan/2026-09-13/shop?store=winco');
   fireEvent.click(screen.getByText('Yellow onion'));
-  expect(mutations.toggleChecked).toHaveBeenCalledWith({ id: 'onion', value: true });
+  expect(mutations.toggleChecked).toHaveBeenCalledWith(
+    { id: 'onion', value: true },
+    expect.anything(),
+  );
 });
 
 test('quick-add pins the new item to the current store', () => {
@@ -631,6 +634,24 @@ test("a partner's check-off washes the row olive and holds it longer, with no na
   }
 });
 
+test("a check-off that fails to save is put back as yours, not the partner's", () => {
+  vi.useFakeTimers();
+  try {
+    produce();
+    renderAt('/plan/2026-09-13/shop?store=winco');
+    fireEvent.click(within(row('a')).getByRole('checkbox'));
+    tapLands('a', true);
+    // The write fails. The rollback reaches the screen only after the write
+    // has stopped counting as pending.
+    pending.delete('a');
+    mutations.toggleChecked.mock.calls[0]![1].onError();
+    land(setChecked('a', false));
+    expect(row('a').hasAttribute('data-wash')).toBe(false);
+  } finally {
+    vi.useRealTimers();
+  }
+});
+
 test('a row that would land where it already is is never lifted', () => {
   vi.useFakeTimers();
   try {
@@ -653,7 +674,10 @@ test('other rows answer at once while one is held, each on its own clock', () =>
     tapLands('a', true);
     act(() => vi.advanceTimersByTime(300));
     fireEvent.click(screen.getByText('Bananas'));
-    expect(mutations.toggleChecked).toHaveBeenLastCalledWith({ id: 'b', value: true });
+    expect(mutations.toggleChecked).toHaveBeenLastCalledWith(
+      { id: 'b', value: true },
+      expect.anything(),
+    );
     tapLands('b', true);
 
     act(() => vi.advanceTimersByTime(HOLD_OWN - 300));
@@ -876,6 +900,28 @@ test('a done aisle folds itself once its last row has settled, and stays open if
     act(() => vi.advanceTimersByTime(HOLD_OWN + MOVE));
     act(() => vi.advanceTimersByTime(1000));
     expect(header('Dairy & Eggs').getAttribute('aria-expanded')).toBe('false');
+  } finally {
+    vi.useRealTimers();
+  }
+});
+
+test('a week whose aisle is already done does not fold it on arrival', () => {
+  vi.useFakeTimers();
+  try {
+    produce();
+    renderAt('/plan/2026-09-13/shop?store=winco');
+    // Next week has the same aisles, with Dairy already ticked off.
+    state.plan = {
+      id: 'p2',
+      week_start: '2026-09-20',
+      status: 'shopping',
+      generated_at: '2026-09-01T00:00:00Z',
+    };
+    state.items = state.items.map((i) => (i.id === 'milk' ? { ...i, is_checked: true } : i));
+    fireEvent.click(screen.getByRole('button', { name: 'Next week' }));
+    act(() => vi.advanceTimersByTime(HOLD_OWN + MOVE));
+    act(() => vi.advanceTimersByTime(2000));
+    expect(header('Dairy & Eggs').getAttribute('aria-expanded')).toBe('true');
   } finally {
     vi.useRealTimers();
   }
