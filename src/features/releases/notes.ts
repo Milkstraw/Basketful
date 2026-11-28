@@ -11,7 +11,7 @@ import type { Release } from '@/lib/releases';
 export const RELEASE_NOTES: Release[] = [
   {
     version: '1.8.0',
-    date: '2026-11-16',
+    date: '2026-11-28',
     new: [
       'Opening the app now shows a loading screen instead of a blank page.',
       'Checking an item off now shows it happen: the tick draws, the name is struck through, and the item is carried to the bottom of its aisle.',
