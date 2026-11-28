@@ -4,7 +4,7 @@
 // Quick-add files by the catalog, and an item it does not know gets a
 // "Pick aisle" chip that teaches it (#73). Check-offs, the other phone's
 // changes and aisles that fold away are #144 (docs/specs/144-live-list-motion.md).
-import { useEffect, useRef, useState } from 'react';
+import { Fragment, useEffect, useRef, useState } from 'react';
 import {
   CalendarCheck,
   CalendarDays,
@@ -242,7 +242,9 @@ function ItemRow({
             </Link>
           )}
         </span>
-        <span className="flex items-center gap-1.5">
+        {/* Wraps (#110): a hint that does not fit beside the badge takes a line
+            of its own rather than shrinking to one word per line. */}
+        <span className="flex flex-wrap items-center gap-x-1.5 gap-y-0.5">
           {item.is_optional && !item.is_checked && <Badge variant="optional">optional</Badge>}
           {item.is_staple && (
             <Badge variant="pantry">
@@ -255,7 +257,19 @@ function ItemRow({
             </span>
           )}
           {item.purchase_display && !item.is_checked && (
-            <span className="text-meta text-muted">{item.purchase_display}</span>
+            <span className="text-meta text-muted">
+              {/* Breaks between its phrases ("¼ gallon," / "buy 1 half gallon"), and
+                  inside one only when the phrase alone is wider than the column. */}
+              {item.purchase_display.split(', ').map((phrase, i, all) => (
+                <Fragment key={i}>
+                  {i > 0 && ' '}
+                  <span className="inline-block">
+                    {phrase}
+                    {i < all.length - 1 && ','}
+                  </span>
+                </Fragment>
+              ))}
+            </span>
           )}
         </span>
         {onPickAisle && !item.is_checked && (

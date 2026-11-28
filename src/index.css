@@ -332,6 +332,10 @@
    keeps the edges of its card. */
 .aisle-fold {
   display: grid;
+  /* One column exactly the card's width (#150): the implicit column is
+     auto-sized, which let the rows grow to the longest one's min-content and
+     run past the card's edge. */
+  grid-template-columns: minmax(0, 1fr);
   grid-template-rows: 1fr;
   transition:
     grid-template-rows 460ms cubic-bezier(0.4, 0, 0.2, 1),
