@@ -479,5 +479,6 @@ test('a failed quick-add rejects, and the app reports it with reportError', asyn
   expect(reportError).toHaveBeenCalledExactlyOnceWith(failure, {
     scope: 'mutation',
     mutationKey: ['quick-add-item'],
+    code: 'E1604',
   });
 });

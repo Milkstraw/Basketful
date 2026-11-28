@@ -10,6 +10,14 @@ import type { Release } from '@/lib/releases';
 
 export const RELEASE_NOTES: Release[] = [
   {
+    version: '1.8.0',
+    date: '2026-11-28',
+    new: [
+      'Every error now shows a short code under it. Tap it to copy, and send it over so the problem can be found.',
+    ],
+    fixed: [],
+  },
+  {
     version: '1.7.1',
     date: '2026-10-19',
     new: [],

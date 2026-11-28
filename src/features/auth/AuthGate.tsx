@@ -1,6 +1,7 @@
 import { useEffect } from 'react';
 import { Outlet, useLocation, useNavigate } from 'react-router';
 import { RefreshCw } from 'lucide-react';
+import { ErrorCode } from '@/components/ErrorCode';
 import { Button } from '@/components/ui/button';
 import { supabase } from '@/lib/supabase';
 import { signOut, useHousehold, useSession, useSessionLost } from './AuthProvider';
@@ -42,6 +43,7 @@ function ReconnectingPage({ onRetry }: { onRetry: () => void }) {
           back on its own once there is signal again.
         </p>
       </div>
+      <ErrorCode code="E1105" />
       <div className="flex flex-wrap gap-2">
         <Button
           onClick={() => {

@@ -45,6 +45,7 @@ vi.mock('./adminApi', async (importOriginal) => {
     };
   return {
     adminErrorMessage: real.adminErrorMessage,
+    adminErrorCode: real.adminErrorCode,
     usePlatformAdmin: () => ({
       data: state.isAdmin,
       isPending: state.isAdmin === undefined,
@@ -219,7 +220,7 @@ test('a 42501 renders as not permitted, not as a generic retry', () => {
   fireEvent.change(screen.getByLabelText('Copy into'), { target: { value: 'h1' } });
   fireEvent.click(screen.getAllByRole('button', { name: 'Copy' })[0]!);
   const alert = screen.getByRole('alert');
-  expect(alert.textContent).toBe('Not permitted.');
+  expect(alert.textContent).toBe('Not permitted.Error code E1801');
   expect(alert.textContent).not.toMatch(/try again/i);
 });
 

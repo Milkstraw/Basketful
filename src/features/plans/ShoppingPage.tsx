@@ -22,6 +22,8 @@ import { Link, Navigate, useNavigate, useParams, useSearchParams } from 'react-r
 import { toast } from 'sonner';
 import { TopBar } from '@/app/AppShell';
 import { useIsLiveScreen } from '@/app/PageTransition';
+import { LoadError } from '@/components/LoadError';
+import { toastError } from '@/components/toastError';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
@@ -37,7 +39,7 @@ import {
 import { Skeleton } from '@/components/ui/skeleton';
 import { useHousehold } from '@/features/auth/AuthProvider';
 import { usePlanDefaults } from '@/features/recipes/detailApi';
-import { reportError } from '@/lib/report';
+import type { ErrorCode } from '@/lib/errorCodes';
 import { weekStart as weekStartOf } from '@/lib/servings';
 import type { UnitSystem } from '@/lib/units';
 import { cn } from '@/lib/utils';
@@ -290,10 +292,8 @@ function ItemSheet({
   const categoryValue = category ?? item.category;
   const storeIdValue = storeId ?? item.store_id ?? '';
 
-  const fail = (message: string) => (error: Error) => {
-    reportError(error, { action: 'edit plan item' });
-    toast.error(message);
-  };
+  const fail = (code: ErrorCode, message: string) => (error: Error) =>
+    toastError(code, message, error, { action: 'edit plan item' });
 
   const save = async () => {
     setSaving(true);
@@ -318,7 +318,7 @@ function ItemSheet({
       await Promise.all(tasks);
       onClose();
     } catch (error) {
-      fail('Could not save. Try again.')(error as Error);
+      fail('E1608', 'Could not save. Try again.')(error as Error);
     } finally {
       setSaving(false);
     }
@@ -327,7 +327,7 @@ function ItemSheet({
   const skip = () =>
     toggleSkipped.mutate(
       { id: item.id, value: !item.is_skipped },
-      { onSuccess: onClose, onError: fail('Could not skip. Try again.') },
+      { onSuccess: onClose, onError: fail('E1603', 'Could not skip. Try again.') },
     );
 
   const remove = () =>
@@ -342,7 +342,7 @@ function ItemSheet({
           },
         });
       },
-      onError: fail('Could not remove the item. Try again.'),
+      onError: fail('E1609', 'Could not remove the item. Try again.'),
     });
 
   return (
@@ -437,10 +437,8 @@ function AisleSheet({
       },
       {
         onSuccess: onClose,
-        onError: (error) => {
-          reportError(error, { action: 'pick aisle' });
-          toast.error('Could not save. Try again.');
-        },
+        onError: (error) =>
+          toastError('E1605', 'Could not save. Try again.', error, { action: 'pick aisle' }),
       },
     );
   };
@@ -483,7 +481,8 @@ function QuickAdd({
     if (!text.trim()) return;
     add.mutate(
       { householdId, week, storeId: store.id, ...quickAddPlacement(text, items, store.id, lookup) },
-      { onError: () => toast.error('Could not add that item. Try again.') },
+      // Reported by the MutationCache, under meta.errorCode.
+      { onError: () => toastError('E1604', 'Could not add that item. Try again.') },
     );
     setText('');
   };
@@ -669,15 +668,9 @@ export function ShoppingPage() {
         </div>
 
         {items.isError && (
-          <div
-            role="alert"
-            className="flex items-center justify-between gap-3 rounded-card bg-surface p-4 text-row"
-          >
+          <LoadError code="E1601" onRetry={() => items.refetch()}>
             The list could not be loaded.
-            <Button size="sm" variant="surface" onClick={() => items.refetch()}>
-              Retry
-            </Button>
-          </div>
+          </LoadError>
         )}
 
         {!!storeList.length && (

@@ -156,10 +156,13 @@ const pending: Array<[unknown, Record<string, unknown> | undefined]> = [];
 const PENDING_MAX = 20;
 
 function captureToSentry(error: unknown, context?: Record<string, unknown>): void {
-  sentry?.captureException(
-    error,
-    context ? { extra: redact(context) as Record<string, unknown> } : undefined,
-  );
+  if (!context) return void sentry?.captureException(error);
+  const code = typeof context.code === 'string' ? context.code : undefined;
+  sentry?.captureException(error, {
+    extra: redact(context) as Record<string, unknown>,
+    // #115: the code someone reads off their screen is how their report is found.
+    ...(code ? { tags: { code } } : {}),
+  });
 }
 
 /**

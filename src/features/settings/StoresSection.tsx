@@ -4,7 +4,7 @@
 // 0017_store_settings.sql (CLAUDE.md: anything touching more than one row).
 import { useState } from 'react';
 import { ChevronDown, ChevronUp, ListOrdered, MoreVertical, Star, Trash2 } from 'lucide-react';
-import { toast } from 'sonner';
+import { toastError } from '@/components/toastError';
 import { Button } from '@/components/ui/button';
 import {
   Dialog,
@@ -24,7 +24,7 @@ import {
 import { Input } from '@/components/ui/input';
 import { Skeleton } from '@/components/ui/skeleton';
 import { useHousehold } from '@/features/auth/AuthProvider';
-import { reportError } from '@/lib/report';
+import type { ErrorCode } from '@/lib/errorCodes';
 import { AisleOrderSheet } from './AisleOrderSheet';
 import {
   useAddStore,
@@ -91,17 +91,15 @@ export function StoresSection() {
   const [editingAislesId, setEditingAislesId] = useState<string | null>(null);
   const [deleting, setDeleting] = useState<Store | null>(null);
 
-  const fail = (message: string) => (error: unknown) => {
-    reportError(error, { action: 'edit stores' });
-    toast.error(message);
-  };
+  const fail = (code: ErrorCode, message: string) => (error: unknown) =>
+    toastError(code, message, error, { action: 'edit stores' });
 
   const submitAdd = (e: React.FormEvent) => {
     e.preventDefault();
     const name = newName.trim();
     if (!name) return;
     addStore.mutate(name, {
-      onError: fail('Could not add that store. Try again.'),
+      onError: fail('E1706', 'Could not add that store. Try again.'),
       onSuccess: () => setNewName(''),
     });
   };
@@ -113,6 +111,7 @@ export function StoresSection() {
       onError: (error) => {
         const onlyStore = (error as { code?: string }).code === '23514';
         fail(
+          onlyStore ? 'E1707' : 'E1708',
           onlyStore
             ? 'Add another store before removing your only one.'
             : 'Could not delete that store. Try again.',
@@ -190,7 +189,7 @@ export function StoresSection() {
                     <DropdownMenuItem
                       onClick={() =>
                         setDefaultStore.mutate(store.id, {
-                          onError: fail('Could not set the default store. Try again.'),
+                          onError: fail('E1709', 'Could not set the default store. Try again.'),
                         })
                       }
                     >
@@ -238,7 +237,7 @@ export function StoresSection() {
             { id: renaming!.id, name },
             {
               onSuccess: () => setRenaming(null),
-              onError: fail('Could not rename that store. Try again.'),
+              onError: fail('E1710', 'Could not rename that store. Try again.'),
             },
           )
         }

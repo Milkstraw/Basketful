@@ -74,7 +74,7 @@ describe('copyRecipeImage', () => {
     expect(update).not.toHaveBeenCalled();
     expect(reportError).toHaveBeenCalledWith(
       expect.objectContaining({ httpStatus: 502, code: 'http_error', siteStatus: 403 }),
-      { event: 'copy_recipe_image', recipe_id: 'r1' },
+      { event: 'copy_recipe_image', recipe_id: 'r1', code: 'E1222' },
     );
   });
 

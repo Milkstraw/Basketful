@@ -45,3 +45,9 @@ test('with what an unforeseen failure threw, on one line, cut short', () => {
   expect(errorCodeCopy('E1413', '1.3.0', new Error('x'.repeat(500))).length).toBeLessThan(330);
   expect(errorCodeCopy('E1413', '1.3.0', null)).toBe('E1413 · 1.3.0');
 });
+
+test('never copies a sign-in token', () => {
+  const token = 'eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiJ1c2VyIn0.c2lnbmF0dXJl';
+  const copied = errorCodeCopy('E1001', '1.8.0', new Error(`refresh failed for ${token}`));
+  expect(copied).toBe('E1001 · 1.8.0 · Error: refresh failed for [redacted]');
+});

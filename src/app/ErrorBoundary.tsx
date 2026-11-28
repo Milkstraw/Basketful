@@ -1,4 +1,5 @@
 import { Component, type ErrorInfo, type ReactNode } from 'react';
+import { ErrorCode } from '@/components/ErrorCode';
 import { Button } from '@/components/ui/button';
 import { isProjectPaused } from '@/lib/paused';
 import { reportError, serializeError } from '@/lib/report';
@@ -20,7 +21,7 @@ export class ErrorBoundary extends Component<{ children: ReactNode }, State> {
   }
 
   componentDidCatch(error: Error, info: ErrorInfo) {
-    reportError(error, { componentStack: info.componentStack });
+    reportError(error, { componentStack: info.componentStack, code: 'E1001' });
   }
 
   render() {
@@ -37,6 +38,8 @@ export class ErrorBoundary extends Component<{ children: ReactNode }, State> {
           Something <b className="font-bold">broke</b>
         </h1>
         <p className="text-body text-muted">The error was logged. Reloading usually fixes it.</p>
+        {/* A render error is always ours, so the copy carries what it said (#115). */}
+        <ErrorCode code="E1001" cause={this.state.error} />
         <Button onClick={() => window.location.reload()}>Reload</Button>
         <DevDetail error={this.state.error} />
       </main>

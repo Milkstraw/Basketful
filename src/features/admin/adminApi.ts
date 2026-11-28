@@ -10,6 +10,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { supabase } from '@/lib/supabase';
 import { useSession } from '@/features/auth/AuthProvider';
+import type { ErrorCode } from '@/lib/errorCodes';
 
 /** One sentence for a refusal, in one place, so the whole screen reads alike. */
 export function adminErrorMessage(error: unknown): string {
@@ -23,6 +24,22 @@ export function adminErrorMessage(error: unknown): string {
   }
   if (!message) return 'Something went wrong. Try again.';
   return `${message.charAt(0).toUpperCase()}${message.slice(1)}.`;
+}
+
+/** #115: the code beside adminErrorMessage's sentence, by the SQLSTATE the RPC raised. */
+export function adminErrorCode(error: unknown): ErrorCode {
+  switch ((error as { code?: unknown } | null)?.code) {
+    case '42501':
+      return 'E1801';
+    case 'BF409':
+      return 'E1802';
+    case 'P0002':
+      return 'E1803';
+    case '22023':
+      return 'E1804';
+    default:
+      return 'E1899';
+  }
 }
 
 /**
@@ -200,6 +217,7 @@ function useAdminMutation<V>(
       const { error } = await run(variables);
       if (error) throw error;
     },
+    meta: { errorCode: adminErrorCode },
     onSettled: () => {
       for (const key of [...keys, 'audit', 'state']) {
         void queryClient.invalidateQueries({ queryKey: ['admin', key] });

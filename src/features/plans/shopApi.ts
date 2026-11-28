@@ -4,7 +4,7 @@
 // transaction as the item update (multi-table write, per CLAUDE.md).
 import { useEffect, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { toast } from 'sonner';
+import { toastError } from '@/components/toastError';
 import { supabase } from '@/lib/supabase';
 import { randomId } from '@/lib/id';
 import { reportError } from '@/lib/report';
@@ -207,6 +207,7 @@ function useToggleField(planId: string | undefined, field: 'is_checked' | 'is_sk
     // Network errors (dropped connection, not a server rejection) get up to 3 retries with backoff.
     retry: (failureCount, error) => failureCount < 3 && isNetworkError(error),
     retryDelay: (failureCount) => 500 * 2 ** failureCount,
+    meta: { errorCode: 'E1603' },
     onMutate: async ({ id, value }) => {
       markPending(id);
       await queryClient.cancelQueries({ queryKey: key });
@@ -221,7 +222,8 @@ function useToggleField(planId: string | undefined, field: 'is_checked' | 'is_sk
     },
     onError: (_error, _vars, context) => {
       if (context?.previous) queryClient.setQueryData(key, context.previous);
-      toast.error('Could not update that item. Try again.');
+      // Reported by the MutationCache, under meta.errorCode.
+      toastError('E1603', 'Could not update that item. Try again.');
     },
     onSettled: (_data, _error, { id }) => {
       releasePending(id);
@@ -269,6 +271,7 @@ export function useQuickAddItem() {
   const queryClient = useQueryClient();
   return useMutation({
     mutationKey: ['quick-add-item'],
+    meta: { errorCode: 'E1604' },
     mutationFn: async ({
       householdId,
       week,

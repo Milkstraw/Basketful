@@ -10,9 +10,10 @@ import { noteError } from './dbStatus';
 // build the app's own client.
 
 /**
- * A mutation's `meta.reportError`, when it has one, picks the errors worth a
- * report. The rest are the person's own, such as a locked PDF (#102): the
- * screen says why, and there is nothing for anyone to fix.
+ * A mutation's `meta.errorCode` (#115) is the code its failure shows, or a
+ * function from the error to it, so the report carries it too. Its `meta.reportError`, when it has one, picks the
+ * errors worth a report. The rest are the person's own, such as a locked PDF
+ * (#102): the screen says why, and there is nothing for anyone to fix.
  */
 export type ReportErrorFilter = (error: unknown) => boolean;
 
@@ -29,7 +30,15 @@ export function createQueryClient(): QueryClient {
         noteError(error);
         const worthReporting = mutation.meta?.reportError as ReportErrorFilter | undefined;
         if (worthReporting && !worthReporting(error)) return;
-        reportError(error, { scope: 'mutation', mutationKey: mutation.options.mutationKey });
+        const errorCode = mutation.meta?.errorCode;
+        reportError(error, {
+          scope: 'mutation',
+          mutationKey: mutation.options.mutationKey,
+          code:
+            typeof errorCode === 'function'
+              ? (errorCode as (error: unknown) => string)(error)
+              : errorCode,
+        });
       },
     }),
   });

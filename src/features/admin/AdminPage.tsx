@@ -11,6 +11,7 @@ import { Navigate } from 'react-router';
 import { AlertTriangle, Check, Inbox, ScrollText, Trash2, UserPlus, X } from 'lucide-react';
 import { TopBar } from '@/app/AppShell';
 import { EmptyState } from '@/components/EmptyState';
+import { ErrorCode } from '@/components/ErrorCode';
 import { Button } from '@/components/ui/button';
 import {
   Dialog,
@@ -24,7 +25,9 @@ import { Input } from '@/components/ui/input';
 import { Skeleton } from '@/components/ui/skeleton';
 import { FORM_TEXT } from '@/components/formText';
 import { useLibrary } from '@/features/recipes/libraryApi';
+import type { ErrorCode as Code } from '@/lib/errorCodes';
 import {
+  adminErrorCode,
   adminErrorMessage,
   useAddMember,
   useAdminMembers,
@@ -99,14 +102,17 @@ export function AdminPage() {
   const admin = usePlatformAdmin();
   const isAdmin = admin.data === true;
 
-  const [feedback, setFeedback] = useState<{ tone: 'error' | 'ok'; text: string } | null>(null);
+  const [feedback, setFeedback] = useState<
+    { tone: 'ok'; text: string } | { tone: 'error'; text: string; code: Code } | null
+  >(null);
   const [confirming, setConfirming] = useState<{
     title: string;
     body: string;
     run: () => void;
   } | null>(null);
 
-  const fail = (error: unknown) => setFeedback({ tone: 'error', text: adminErrorMessage(error) });
+  const fail = (error: unknown) =>
+    setFeedback({ tone: 'error', text: adminErrorMessage(error), code: adminErrorCode(error) });
   const done = (text: string) => setFeedback({ tone: 'ok', text });
 
   const pending = usePendingAccounts(isAdmin);
@@ -185,6 +191,11 @@ export function AdminPage() {
           }`}
         >
           {feedback.text}
+          {feedback.tone === 'error' && (
+            <div>
+              <ErrorCode code={feedback.code} />
+            </div>
+          )}
         </div>
       )}
 
