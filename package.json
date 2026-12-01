@@ -36,7 +36,7 @@
     "cn": "^0.5.0",
     "fflate": "^0.8.3",
     "lucide-react": "^1.64.0",
-    "parse-ingredient": "^3.1.0",
+    "parse-ingredient": "3.0.0",
     "pdfjs-dist": "^6.4.299",
     "radix-ui": "^1.8.1",
     "react": "^19.3.1",
