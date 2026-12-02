@@ -10,6 +10,14 @@ import type { Release } from '@/lib/releases';
 
 export const RELEASE_NOTES: Release[] = [
   {
+    version: '1.8.0',
+    date: '2026-12-01',
+    new: [],
+    fixed: [
+      'Imported ingredients written like “1/2 cup/113 grams butter” now get their amount and unit, instead of keeping “cup/113 grams” in the name.',
+    ],
+  },
+  {
     version: '1.7.1',
     date: '2026-10-19',
     new: [],
