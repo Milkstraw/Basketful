@@ -205,7 +205,15 @@ async function loadSentry(): Promise<void> {
       environment: import.meta.env.DEV ? 'development' : 'production',
       // No tracing or session replay: two users never approach the free tier,
       // and neither answers a question the stack trace does not (spec 8 phase 0).
-      sendDefaultPii: false,
+      // Sentry 11 replaced sendDefaultPii with dataCollection, which collects
+      // by default; these keep what v10's sendDefaultPii: false left out.
+      dataCollection: {
+        userInfo: false,
+        cookies: false,
+        httpHeaders: false,
+        httpBodies: [],
+        urlQueryParams: false,
+      },
       beforeSend: redactEvent,
     });
     sentry = mod;
