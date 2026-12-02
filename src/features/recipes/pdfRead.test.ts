@@ -77,18 +77,14 @@ describe('readPdfWith, real PDFs', () => {
   });
 
   test('reads where ReadableStream cannot be iterated with for await, as on an iPhone', async () => {
-    // iPhone Safari: pdf.js's own getTextContent() fails there with
+    // iPhone Safari: pdf.js's own getTextContent() failed there with
     // "TypeError: undefined is not a function (near '...e of t...')", E1413.
+    // pdf.js 6.5 no longer needs async iteration, so its own call works now;
+    // the reader must still work without it.
     const proto = ReadableStream.prototype as unknown as Record<symbol, unknown>;
     const iterate = Object.getOwnPropertyDescriptor(proto, Symbol.asyncIterator);
     delete proto[Symbol.asyncIterator];
     try {
-      const page = await (
-        await pdfjs.getDocument({
-          data: new Uint8Array(readFileSync(new URL('../../test/pdf/recipe.pdf', import.meta.url))),
-        }).promise
-      ).getPage(1);
-      await expect(page.getTextContent()).rejects.toThrow(TypeError);
       const { title } = await readPdfWith(pdfjs, fixture('recipe-two-pages.pdf'));
       expect(title).toBe('Big Batch Chili');
     } finally {
