@@ -126,7 +126,30 @@ function isHeader(text: string): boolean {
 }
 
 function one(text: string): Ingredient | undefined {
-  return parseIngredient(text)[0];
+  const ing = parseIngredient(text)[0];
+  if (!ing?.unitOfMeasure) return ing;
+  // From 3.1 the library takes the unit written after a bracket ("1 (14 oz) can
+  // black beans" → can, "(14 oz) black beans"). Put the unit back after the
+  // bracket, as 3.0 returned it, so the package-size rule below sees it.
+  const paren = /^\([^)]*\)/.exec(ing.description);
+  if (!paren) return ing;
+  const unit = ing.unitOfMeasure;
+  // (?!\w), not \b: a unit like "pkg." ends in a full stop.
+  const written = new RegExp(
+    `${escapeRegExp(paren[0])}\\s*(${escapeRegExp(unit)})(?!\\w)`,
+    'i',
+  ).exec(text);
+  if (!written) return ing;
+  return {
+    ...ing,
+    unitOfMeasure: null,
+    unitOfMeasureID: null,
+    description: `${paren[0]} ${written[1]}${ing.description.slice(paren[0].length)}`,
+  };
+}
+
+function escapeRegExp(s: string): string {
+  return s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 }
 
 function unitOf(ing: Ingredient): string | null {
