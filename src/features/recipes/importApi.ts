@@ -1,8 +1,11 @@
 // URL import from the browser (spec 4.4): the import-recipe and
 // reimport-recipe functions, and the dedupe lookup. #99: pasted text goes to
 // the same import-recipe function.
+import type { ErrorCode } from '@/lib/errorCodes';
 import { supabase } from '@/lib/supabase';
+import type { AuthFailure } from '../../../netlify/functions/lib/auth';
 import type { ExtractedRecipe } from '../../../netlify/functions/lib/extract/types';
+import type { FetchErrorCode } from '../../../netlify/functions/lib/safe-fetch';
 
 export type { ExtractedRecipe };
 
@@ -101,6 +104,8 @@ export function importErrorMessage(error: unknown): string {
     case 'no_session':
     case 'unauthorized':
       return 'Your session expired. Sign in again.';
+    case 'import_limit':
+      return 'This month’s imports on the free plan are used. See Settings > Plan.';
     case 'no_household':
       return 'Your account is not in a household yet, so it cannot import recipes.';
     case 'misconfigured':
@@ -108,6 +113,54 @@ export function importErrorMessage(error: unknown): string {
     default:
       return 'The import failed. Try again or add the recipe by hand.';
   }
+}
+
+/** Every error string the import functions answer with; http_error is split by the site's status. */
+type FunctionErrorString =
+  | Exclude<FetchErrorCode, 'http_error'>
+  | AuthFailure
+  | 'bad_request'
+  | 'text_too_large'
+  | 'unauthorized'
+  | 'misconfigured'
+  | 'internal'
+  | 'method_not_allowed'
+  | 'not_found';
+
+/**
+ * #115: each function error string has its own code, so one sentence never
+ * hides two failures. The auth and fetch strings come from the functions'
+ * own unions, so a new one fails the typecheck until it has a code here; the
+ * rest are listed by hand from the functions' `json(…, { error })` replies.
+ */
+export const FUNCTION_ERROR_CODES: Record<FunctionErrorString, ErrorCode> = {
+  bad_url: 'E1302',
+  bad_request: 'E1303',
+  blocked_host: 'E1304',
+  bad_content_type: 'E1305',
+  too_large: 'E1306',
+  text_too_large: 'E1307',
+  timeout: 'E1308',
+  too_many_redirects: 'E1309',
+  network: 'E1310',
+  no_session: 'E1313',
+  unauthorized: 'E1314',
+  no_household: 'E1315',
+  misconfigured: 'E1316',
+  internal: 'E1317',
+  method_not_allowed: 'E1318',
+  not_found: 'E1319',
+};
+
+/** The code an import failure shows beside importErrorMessage's sentence. */
+export function importErrorCode(error: unknown): ErrorCode {
+  if (!(error instanceof FunctionError)) return 'E1301';
+  if (error.code === 'http_error') {
+    return error.siteStatus === 403 || error.siteStatus === 401 ? 'E1311' : 'E1312';
+  }
+  return Object.hasOwn(FUNCTION_ERROR_CODES, error.code)
+    ? FUNCTION_ERROR_CODES[error.code as FunctionErrorString]
+    : 'E1399';
 }
 
 /** #99: errors where the site is the problem, so pasting the page's text can get round it. */

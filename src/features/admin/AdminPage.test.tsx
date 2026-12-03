@@ -45,6 +45,7 @@ vi.mock('./adminApi', async (importOriginal) => {
     };
   return {
     adminErrorMessage: real.adminErrorMessage,
+    adminErrorCode: real.adminErrorCode,
     usePlatformAdmin: () => ({
       data: state.isAdmin,
       isPending: state.isAdmin === undefined,
@@ -71,6 +72,11 @@ vi.mock('./adminApi', async (importOriginal) => {
     useAddMember: mutation('addMember'),
     useCreateHouseholdFor: mutation('createHousehold'),
     useSetRole: mutation('setRole'),
+    useHouseholdPlans: read(
+      () =>
+        new Map(state.members.flatMap((m) => (m.household_id ? [[m.household_id, 'free']] : []))),
+    ),
+    useSetPlan: mutation('setPlan'),
     useRemoveMember: mutation('removeMember'),
     useCopyRecipe: mutation('copyRecipe', refuse),
     usePromoteRecipe: mutation('promote'),
@@ -199,6 +205,14 @@ test('adding a member sends the picked user, household and role', () => {
   expect(state.calls.addMember).toEqual([{ userId: 'n1', householdId: 'h1', role: 'member' }]);
 });
 
+test('#146: the plan picker sends the household and the new plan', () => {
+  show();
+  const picker = screen.getAllByLabelText(/^Plan for /)[0]!;
+  expect((picker as HTMLSelectElement).value).toBe('free');
+  fireEvent.change(picker, { target: { value: 'premium' } });
+  expect(state.calls.setPlan).toEqual([{ householdId: 'h1', plan: 'premium' }]);
+});
+
 test('copying a recipe sends the picked recipe and target', () => {
   show();
   fireEvent.change(screen.getByLabelText('Copy into'), { target: { value: 'h1' } });
@@ -219,7 +233,7 @@ test('a 42501 renders as not permitted, not as a generic retry', () => {
   fireEvent.change(screen.getByLabelText('Copy into'), { target: { value: 'h1' } });
   fireEvent.click(screen.getAllByRole('button', { name: 'Copy' })[0]!);
   const alert = screen.getByRole('alert');
-  expect(alert.textContent).toBe('Not permitted.');
+  expect(alert.textContent).toBe('Not permitted.Error code E1801');
   expect(alert.textContent).not.toMatch(/try again/i);
 });
 

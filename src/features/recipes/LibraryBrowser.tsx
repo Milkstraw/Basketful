@@ -17,6 +17,7 @@ import {
 import { useMemo, useState, type ReactNode } from 'react';
 import { Link, useSearchParams } from 'react-router';
 import { EmptyState } from '@/components/EmptyState';
+import { LoadError } from '@/components/LoadError';
 import { Button } from '@/components/ui/button';
 import {
   DropdownMenu,
@@ -491,15 +492,9 @@ export function LibraryBrowser({
           ))}
         </div>
       ) : library.isError ? (
-        <div
-          role="alert"
-          className="flex items-center justify-between gap-3 rounded-card bg-surface p-4 text-row"
-        >
+        <LoadError code="E1211" onRetry={() => library.refetch()}>
           The library could not be loaded.
-          <Button size="sm" variant="surface" onClick={() => library.refetch()}>
-            Retry
-          </Button>
-        </div>
+        </LoadError>
       ) : libraryEmpty ? (
         <EmptyState
           icon={<BookOpen />}

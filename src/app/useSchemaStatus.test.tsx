@@ -56,7 +56,7 @@ test('a database one behind: behind, with one report naming both numbers', async
   const [error, context] = state.reportError.mock.calls[0]!;
   expect((error as Error).message).toContain('expects 33');
   expect((error as Error).message).toContain('reports 32');
-  expect(context).toEqual({ scope: 'schema-version', expected: 33, database: 32 });
+  expect(context).toEqual({ scope: 'schema-version', expected: 33, database: 32, code: 'E1004' });
 });
 
 test('the report happens once per session, however often it is asked again', async () => {

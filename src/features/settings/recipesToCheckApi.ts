@@ -8,6 +8,7 @@ import type { RecipeWithVersions } from './recipesToCheck';
 export function useRecipesForCheck(householdId: string | undefined, enabled: boolean) {
   return useQuery({
     queryKey: ['recipes-to-check', householdId],
+    meta: { errorCode: 'E1717' },
     enabled: !!householdId && enabled,
     // Not kept once Settings is left: a recipe fixed from this list must not
     // still be on it when the section is opened again.

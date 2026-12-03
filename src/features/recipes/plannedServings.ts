@@ -4,9 +4,8 @@
 // settle, so the page, Cook mode and the grocery list agree. Spec: docs/specs/77-servings-follow-recipe.md.
 import { useQueryClient } from '@tanstack/react-query';
 import { useEffect, useRef, useState } from 'react';
-import { toast } from 'sonner';
+import { toastError } from '@/components/toastError';
 import { planCardKey, useUpdatePlanRecipe, type PlanCard } from '@/features/plans/api';
-import { reportError } from '@/lib/report';
 import { servingsFor, servingsMultiplier, stepServings } from '@/lib/servings';
 
 /** How long the stepper waits for more taps before saving to the plan. */
@@ -68,8 +67,9 @@ export function usePageServings({
             if (queryClient.getQueryData(planCardKey(card.id))) setWanted(null);
           },
           (error: unknown) => {
-            reportError(error, { action: 'update plan servings' });
-            toast.error('Could not change the plan. Try again.');
+            toastError('E1504', 'Could not change the plan. Try again.', error, {
+              action: 'update plan servings',
+            });
           },
         );
     };
