@@ -362,7 +362,10 @@ describe('opened from a plan card (#77)', () => {
       } satisfies Save),
     );
     await vi.waitFor(() =>
-      expect(toast.error).toHaveBeenCalledWith('Could not change the plan. Try again.'),
+      expect(toast.error).toHaveBeenCalledWith(
+        'Could not change the plan. Try again.',
+        expect.anything(),
+      ),
     );
   });
 

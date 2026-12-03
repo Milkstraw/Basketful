@@ -5,8 +5,10 @@
 // where to go.
 import { useSyncExternalStore, type ReactNode } from 'react';
 import { DatabaseZap, KeyRound } from 'lucide-react';
+import { ErrorCode } from '@/components/ErrorCode';
 import { Button } from '@/components/ui/button';
 import { supabaseConfig } from '@/lib/env';
+import type { ErrorCode as Code } from '@/lib/errorCodes';
 import { getSnapshot, subscribe } from './dbStatus';
 
 function Screen({
@@ -14,17 +16,20 @@ function Screen({
   title,
   children,
   action,
+  code,
 }: {
   icon: ReactNode;
   title: ReactNode;
   children: ReactNode;
   action?: ReactNode;
+  code: Code;
 }) {
   return (
     <main role="alert" className="mx-auto flex max-w-[720px] flex-col items-start gap-4 px-6 py-12">
       <div className="text-muted [&_svg]:size-8">{icon}</div>
       <h1 className="text-heading">{title}</h1>
       <div className="flex flex-col gap-2 text-body text-muted">{children}</div>
+      <ErrorCode code={code} />
       {action}
     </main>
   );
@@ -33,6 +38,7 @@ function Screen({
 function NotConfigured({ missing }: { missing: string[] }) {
   return (
     <Screen
+      code="E1002"
       icon={<KeyRound />}
       title={
         <>
@@ -56,6 +62,7 @@ function NotConfigured({ missing }: { missing: string[] }) {
 export function PausedScreen() {
   return (
     <Screen
+      code="E1003"
       icon={<DatabaseZap />}
       title={
         <>

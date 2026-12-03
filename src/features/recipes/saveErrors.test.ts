@@ -1,5 +1,5 @@
 import { expect, test, vi } from 'vitest';
-import { saveErrorMessage } from './saveErrors';
+import { saveErrorCode, saveErrorMessage } from './saveErrors';
 
 vi.mock('./detailApi', () => ({ STALE_SAVE: 'BF409' }));
 
@@ -20,4 +20,11 @@ test('an unmapped code shows its own message', () => {
 test('a non-object falls back to the generic line', () => {
   expect(saveErrorMessage('boom')).toBe('Could not save the recipe. Try again.');
   expect(saveErrorMessage(null)).toBe('Could not save the recipe. Try again.');
+});
+
+test('each SQLSTATE the RPC raises has its own code too (#115)', () => {
+  const codes = ['BF409', '42501', '22023', 'P0002'].map((code) => saveErrorCode({ code }));
+  expect(codes).toEqual(['E1201', 'E1202', 'E1203', 'E1204']);
+  expect(saveErrorCode({ code: '23505' })).toBe('E1205');
+  expect(saveErrorCode(null)).toBe('E1205');
 });

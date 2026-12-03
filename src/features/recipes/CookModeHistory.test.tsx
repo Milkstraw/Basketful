@@ -45,6 +45,10 @@ vi.mock('./images', () => ({
   useSignedImageUrl: () => ({ data: undefined }),
   copyRecipeImage: vi.fn(),
 }));
+// #146: these households have cook mode; the free lock has its own test.
+vi.mock('@/features/settings/planApi', () => ({
+  useHouseholdPlan: () => ({ isLoading: false, data: null }),
+}));
 vi.mock('@/lib/useWakeLock', () => ({ useWakeLock: () => {} }));
 vi.mock('@/features/auth/AuthProvider', () => ({
   useSession: () => ({ user: { id: 'me' } }),

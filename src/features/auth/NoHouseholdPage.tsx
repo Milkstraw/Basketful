@@ -2,6 +2,7 @@
 // the owner; approved ones name and create their own household.
 import { useState } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { ErrorCode } from '@/components/ErrorCode';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { LogoMark } from '@/components/LogoMark';
@@ -54,7 +55,7 @@ function CreateHousehold() {
   const create = useMutation({
     mutationFn: createHousehold,
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ['household'] }),
-    onError: (error) => reportError(error, { scope: 'auth.createHousehold' }),
+    onError: (error) => reportError(error, { scope: 'auth.createHousehold', code: 'E1103' }),
   });
 
   return (
@@ -75,9 +76,10 @@ function CreateHousehold() {
           )}
         </Field>
         {create.isError && (
-          <p role="alert" className="text-body text-danger">
-            The household could not be created. Try again.
-          </p>
+          <div role="alert" className="flex flex-col items-start">
+            <p className="text-body text-danger">The household could not be created. Try again.</p>
+            <ErrorCode code="E1103" />
+          </div>
         )}
         <Button type="submit" disabled={create.isPending || !name.trim()}>
           Create household
