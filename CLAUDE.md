@@ -12,7 +12,9 @@ for a two-person household.
   | ---------------------------------- | ---------------------------------------------------- |
   | Tables, migrations, RLS, RPCs      | §3 data model, §5 auth and access                    |
   | A feature                          | its part of §4, its entries in §6, its screen in §7 |
-  | Anything visual                    | §12 design                                           |
+  | Anything visual                    | §12 design, then `docs/STYLE.md`                     |
+  | Anything that moves                | `docs/design/motion.md`; the list: `docs/specs/144-live-list-motion.md` |
+  | UI copy or code style              | `docs/STYLE.md` Voice and copy, Code style                               |
   | Tests                              | §10 test plan                                        |
   | A new dependency                   | §2 stack                                             |
   | Where a file goes                  | §9 repo layout                                       |
@@ -33,6 +35,9 @@ for a two-person household.
   `docs/specs/TEMPLATE.md` is the shape.
 - `docs/TASKS.md` is the frozen record of phases 0–8. Read it for history;
   do not add new tasks to it.
+- `docs/STYLE.md` is the style guide: tokens with their dark values, contrast,
+  components, patterns, motion, accessibility, voice and copy, code style.
+  `PLAN.md` §12 decides the design; the guide applies it.
 - `docs/design/reference-dribbble.jpg` is the visual reference and
   `docs/design/mockups/*.dc.html` are the five screen mockups and the app
   icon. Section 12 of the spec lists the exact colors, type, and component
@@ -158,6 +163,82 @@ the same branch as the fix.
 A `pre-push` hook in `.githooks/` refuses any push to `main`: all work lands
 through a PR from its issue branch. `npm install` points git at it; to wire it
 up by hand, `git config core.hooksPath .githooks`.
+
+## Traps already hit
+
+Each of these cost a session time once. Read the ones for the area you are in.
+
+**Unit tests (Vitest, jsdom)**
+
+- jsdom lays nothing out and has no `Element.animate`, `matchMedia` or
+  `CSS.escape`. Every `getBoundingClientRect()` is zeros, and
+  `motionEnabled()` is false, so motion is off unless a test turns it on the
+  way `enableMotion()` in `src/app/PageTransition.test.tsx` does. Guard
+  browser-only calls (`typeof el.animate === 'function'`) rather than
+  polyfilling them.
+- jsdom's selector engine returns nothing for an attribute value containing
+  `&` (`[data-aisle="Dairy & Eggs"]`). Filter on `el.dataset` instead.
+- One `act()` renders once, at its end. Code that reads what is on screen
+  between timers (a poll, a "has it settled" check) needs the clock advanced
+  in separate `act()` calls.
+- `ShoppingPage.test.tsx` and `PlanPage.test.tsx` mock `./shopApi` and `./api`
+  whole. A new export the page uses must be added to the mock, or every test
+  in the file fails with "no export defined on the mock".
+- `AuthGate.test.tsx` "the deep link survives a round trip" can time out when
+  the machine is busy (`docs/specs/FIX-flaky-authgate-round-trip.md`). Rerun
+  it alone before treating it as a regression; never skip it.
+
+**React and lint**
+
+- The lint rules refuse `setState` called straight from an effect. State that
+  follows from a prop or query changing is worked out during render (compare
+  with the previous value held in state, then set), as `useListMotion.ts`
+  does for a row's hold. Effects are for timers, the DOM and other systems.
+- A child's layout effect runs before its parent's. If a parent has to change
+  what the children render before they measure anything, do it in render.
+- React moves a keyed row's DOM node when the list reorders, and a moved node
+  restarts its CSS animations. Take the triggering attribute off once the
+  animation has ended (`onAnimationEnd` in `ItemRow`).
+
+**Motion**
+
+- `TransitionStage` writes `data-page-phase`, `data-motion-key`,
+  `data-motion-hold` and `data-motion-item` itself, from a layout effect and
+  a `MutationObserver`. Do not set them in JSX. `e2e/motion.spec.ts` reads
+  them to know when a screen has settled.
+- The first children of the stage are the items that rise. A wrapper that
+  should hand its children over instead takes `data-motion-group`.
+- Values written twice by hand are held together by `src/app/inSync.test.ts`:
+  the loading screen's colours in `index.html` against the tokens in
+  `src/index.css`, and the list keyframe durations against `LIST_MOTION`.
+  The page-transition durations are repeated between `src/app/motion.ts` and
+  `src/index.css` with only a comment; change both.
+
+**The loading screen**
+
+- `#splash` in `index.html` is a sibling of `#root`. It comes down on the
+  app's first commit unless a mounted `<SplashHold />` is holding it
+  (`src/app/splash.ts`). A screen that renders nothing while it loads should
+  render `<SplashHold />`, not `null`.
+
+**Playwright on Windows**
+
+- `npm run e2e:serve` (and so `npm run test:e2e`) cannot start under cmd: the
+  script sets `NODE_ENV=` inline. From Git Bash, build and serve by hand, then
+  point Playwright at it:
+
+  ```
+  NODE_ENV=development npx vite build --mode localdb --outDir dist-e2e --emptyOutDir
+  npx vite preview --mode localdb --outDir dist-e2e --port 5173 --strictPort
+  BASE_URL=http://localhost:5173 npx playwright test e2e/<spec>
+  ```
+
+- Specs that sign in need `npx supabase start`, which needs Docker running.
+  Without it only the specs that never reach the database run
+  (`e2e/splash.spec.ts`); say so in the PR and read the `e2e` job.
+- Do not assert on anything that only holds for a fraction of a second (a
+  row's 550 ms hold). Assert the end state with `expect.poll`, and cover the
+  timing in a unit test with fake timers.
 
 ## Release notes
 
