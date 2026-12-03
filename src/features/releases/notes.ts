@@ -10,6 +10,20 @@ import type { Release } from '@/lib/releases';
 
 export const RELEASE_NOTES: Release[] = [
   {
+    version: '1.8.0',
+    date: '2026-11-16',
+    new: [
+      'Opening the app now shows a loading screen instead of a blank page.',
+      'Checking an item off now shows it happen: the tick draws, the name is struck through, and the item is carried to the bottom of its aisle.',
+      'Changes from the other phone are easy to spot: an item they check off flashes green, and one they add is highlighted with their initial.',
+      'Tap an aisle’s name to minimize it: it then shows how many items are left and counts anything added to it since.',
+      'An aisle minimizes itself once everything in it is checked off, and Minimize all folds the whole list at once.',
+    ],
+    fixed: [
+      'Moving between screens is smoother: a new screen no longer skips at the start or appears twice, and tapping away mid-way no longer makes it jump.',
+    ],
+  },
+  {
     version: '1.7.1',
     date: '2026-10-19',
     new: [],
