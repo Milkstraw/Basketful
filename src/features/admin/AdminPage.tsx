@@ -11,6 +11,7 @@ import { Navigate } from 'react-router';
 import { AlertTriangle, Check, Inbox, ScrollText, Trash2, UserPlus, X } from 'lucide-react';
 import { TopBar } from '@/app/AppShell';
 import { EmptyState } from '@/components/EmptyState';
+import { ErrorCode } from '@/components/ErrorCode';
 import { Button } from '@/components/ui/button';
 import {
   Dialog,
@@ -24,7 +25,9 @@ import { Input } from '@/components/ui/input';
 import { Skeleton } from '@/components/ui/skeleton';
 import { FORM_TEXT } from '@/components/formText';
 import { useLibrary } from '@/features/recipes/libraryApi';
+import type { ErrorCode as Code } from '@/lib/errorCodes';
 import {
+  adminErrorCode,
   adminErrorMessage,
   useAddMember,
   useAdminMembers,
@@ -40,6 +43,8 @@ import {
   useRejectAccount,
   useRemoveMember,
   useRevokeAccount,
+  useHouseholdPlans,
+  useSetPlan,
   useSetRole,
   useSystemState,
   HEARTBEAT_STALE_MS,
@@ -99,14 +104,17 @@ export function AdminPage() {
   const admin = usePlatformAdmin();
   const isAdmin = admin.data === true;
 
-  const [feedback, setFeedback] = useState<{ tone: 'error' | 'ok'; text: string } | null>(null);
+  const [feedback, setFeedback] = useState<
+    { tone: 'ok'; text: string } | { tone: 'error'; text: string; code: Code } | null
+  >(null);
   const [confirming, setConfirming] = useState<{
     title: string;
     body: string;
     run: () => void;
   } | null>(null);
 
-  const fail = (error: unknown) => setFeedback({ tone: 'error', text: adminErrorMessage(error) });
+  const fail = (error: unknown) =>
+    setFeedback({ tone: 'error', text: adminErrorMessage(error), code: adminErrorCode(error) });
   const done = (text: string) => setFeedback({ tone: 'ok', text });
 
   const pending = usePendingAccounts(isAdmin);
@@ -123,6 +131,8 @@ export function AdminPage() {
   const addMember = useAddMember();
   const createHousehold = useCreateHouseholdFor();
   const setRole = useSetRole();
+  const plans = useHouseholdPlans(isAdmin);
+  const setPlan = useSetPlan();
   const removeMember = useRemoveMember();
   const copyRecipe = useCopyRecipe();
   const promote = usePromoteRecipe();
@@ -185,6 +195,11 @@ export function AdminPage() {
           }`}
         >
           {feedback.text}
+          {feedback.tone === 'error' && (
+            <div>
+              <ErrorCode code={feedback.code} />
+            </div>
+          )}
         </div>
       )}
 
@@ -202,7 +217,9 @@ export function AdminPage() {
               {heartbeat(state.data.keepalive_last_run)}
             </>
           ) : (
-            <Note>Could not read the system state.</Note>
+            <Note>
+              Could not read the system state. <ErrorCode code="E1805" />
+            </Note>
           )}
         </Section>
 
@@ -265,7 +282,28 @@ export function AdminPage() {
               const people = rows.filter((r) => r.household_id === id && r.user_id);
               return (
                 <div key={id} className="flex flex-col gap-2 rounded-card bg-bg-top p-4">
-                  <p className="text-row">{name}</p>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <p className="min-w-[10ch] flex-1 text-row">{name}</p>
+                    <select
+                      className={selectClass}
+                      aria-label={`Plan for ${name}`}
+                      value={plans.data?.get(id) ?? ''}
+                      disabled={!plans.data || setPlan.isPending}
+                      onChange={(e) =>
+                        setPlan.mutate(
+                          { householdId: id, plan: e.target.value },
+                          {
+                            onError: fail,
+                            onSuccess: () => done(`${name} is now ${e.target.value}`),
+                          },
+                        )
+                      }
+                    >
+                      {!plans.data && <option value="">plan</option>}
+                      <option value="free">free</option>
+                      <option value="premium">premium</option>
+                    </select>
+                  </div>
                   {people.length === 0 && <Note>No members.</Note>}
                   {people.map((person) => (
                     <div key={person.user_id} className="flex flex-wrap items-center gap-2">

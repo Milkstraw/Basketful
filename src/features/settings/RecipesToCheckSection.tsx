@@ -4,6 +4,7 @@
 import { ChevronDown } from 'lucide-react';
 import { useState } from 'react';
 import { Link } from 'react-router';
+import { ErrorCode } from '@/components/ErrorCode';
 import { Skeleton } from '@/components/ui/skeleton';
 import { useHousehold, useSession } from '@/features/auth/AuthProvider';
 import { cn } from '@/lib/utils';
@@ -54,7 +55,10 @@ export function RecipesToCheckSection() {
 
       {open &&
         (recipes.isError ? (
-          <p className="text-row text-muted">Could not load the recipes. Try again later.</p>
+          <div role="alert" className="flex flex-col items-start">
+            <p className="text-row text-muted">Could not load the recipes. Try again later.</p>
+            <ErrorCode code="E1717" />
+          </div>
         ) : loading ? (
           <div className="flex flex-col gap-1.5">
             <Skeleton className="h-12 w-full rounded-tab" />

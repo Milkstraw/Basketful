@@ -19,6 +19,7 @@ import { toast } from 'sonner';
 import { TopBar } from '@/app/AppShell';
 import { ErrorCode } from '@/components/ErrorCode';
 import { Textarea } from '@/components/Textarea';
+import { toastError } from '@/components/toastError';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Skeleton } from '@/components/ui/skeleton';
@@ -28,11 +29,13 @@ import { reportError } from '@/lib/report';
 import { normalizeSourceUrl, sourceDomain } from '@/lib/urls';
 import type { Json } from '@/types/database';
 import { useCreateRecipe, versionPayload, type ImportFields } from './api';
-import { saveErrorMessage } from './saveErrors';
+import { saveErrorCode, saveErrorMessage } from './saveErrors';
 import { copyRecipeImage } from './images';
 import {
   canPasteInstead,
   findExistingRecipe,
+  FunctionError,
+  importErrorCode,
   importErrorMessage,
   importRecipe,
   importText,
@@ -264,7 +267,8 @@ export function ImportRecipePage({ mode }: { mode: ImportMode }) {
       // A paste or a PDF contacts no outside site, so no image preview either.
       setImage(pasted ? null : (imported.recipes[0]?.image ?? null));
     },
-    onError: (error) => reportError(error, { action: 'import recipe' }),
+    onError: (error) =>
+      reportError(error, { action: 'import recipe', code: importErrorCode(error) }),
   });
 
   /**
@@ -334,9 +338,18 @@ export function ImportRecipePage({ mode }: { mode: ImportMode }) {
         await finish(saved.recipe_id, values.title);
       }
     } catch (error) {
-      reportError(error, { action: reimport ? 'reimport recipe' : 'save imported recipe' });
       const duplicate = (error as { code?: string }).code === '23505';
-      toast.error(duplicate ? 'This link is already in your library.' : saveErrorMessage(error));
+      const fromFunction = error instanceof FunctionError;
+      toastError(
+        duplicate ? 'E1206' : fromFunction ? importErrorCode(error) : saveErrorCode(error),
+        duplicate
+          ? 'This link is already in your library.'
+          : fromFunction
+            ? importErrorMessage(error)
+            : saveErrorMessage(error),
+        error,
+        { action: reimport ? 'reimport recipe' : 'save imported recipe' },
+      );
       setSaving(false);
     }
   };
@@ -570,6 +583,12 @@ export function ImportRecipePage({ mode }: { mode: ImportMode }) {
         {fetchRecipe.isError && (
           <Notice>
             <p>{importErrorMessage(fetchRecipe.error)}</p>
+            <ErrorCode
+              key={fetchRecipe.submittedAt}
+              code={importErrorCode(fetchRecipe.error)}
+              // Each function error has its own code; only the unforeseen needs its words.
+              cause={fetchRecipe.error instanceof FunctionError ? undefined : fetchRecipe.error}
+            />
             <div className="flex flex-wrap gap-2">
               {mode === 'link' && canPasteInstead(fetchRecipe.error) && (
                 <Button

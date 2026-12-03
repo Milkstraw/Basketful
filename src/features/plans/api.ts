@@ -12,6 +12,7 @@ export const planKey = (householdId: string | undefined, weekStart: string) =>
 export function usePlan(householdId: string | undefined, weekStart: string) {
   return useQuery({
     queryKey: planKey(householdId, weekStart),
+    meta: { errorCode: 'E1501' },
     enabled: !!householdId,
     queryFn: async (): Promise<Plan | null> => {
       const { data, error } = await supabase

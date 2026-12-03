@@ -30,8 +30,10 @@ import {
 import { Link, Navigate, useNavigate, useParams } from 'react-router';
 import { toast } from 'sonner';
 import { TopBar } from '@/app/AppShell';
+import { LoadError } from '@/components/LoadError';
 import { ServingsStepper } from '@/components/ServingsStepper';
 import { Switch } from '@/components/Switch';
+import { toastError } from '@/components/toastError';
 import { Button } from '@/components/ui/button';
 import {
   DropdownMenu,
@@ -53,7 +55,7 @@ import { usePlanDefaults } from '@/features/recipes/detailApi';
 import { useSignedImageUrls } from '@/features/recipes/libraryApi';
 import { tint } from '@/features/recipes/tints';
 import { versionLabel } from '@/features/recipes/versions';
-import { reportError } from '@/lib/report';
+import type { ErrorCode } from '@/lib/errorCodes';
 import { servingsMultiplier, stepServings, weekStart as weekStartOf } from '@/lib/servings';
 import { cn } from '@/lib/utils';
 import {
@@ -159,8 +161,9 @@ function RecipeCard({
       { recipeId: recipe.recipe_id, rating: recipe.recipe.rating === rating ? null : rating },
       {
         onError: (error) => {
-          reportError(error, { action: 'rate recipe' });
-          toast.error('Could not save the rating. Try again.');
+          toastError('E1502', 'Could not save the rating. Try again.', error, {
+            action: 'rate recipe',
+          });
         },
       },
     );
@@ -291,8 +294,9 @@ function CardSheet({
       {
         onSuccess: onClose,
         onError: (error) => {
-          reportError(error, { action: 'update plan recipe' });
-          toast.error('Could not save. Try again.');
+          toastError('E1503', 'Could not save. Try again.', error, {
+            action: 'update plan recipe',
+          });
         },
       },
     );
@@ -495,10 +499,8 @@ export function PlanPage() {
   const empty = !plan.data?.recipes.length;
   const outOfDate = listOutOfDate(plan.data ?? null);
 
-  const fail = (action: string, message: string) => (error: Error) => {
-    reportError(error, { action });
-    toast.error(message);
-  };
+  const fail = (code: ErrorCode, action: string, message: string) => (error: Error) =>
+    toastError(code, message, error, { action });
 
   const toggle = (day: number, on: boolean, count: number) =>
     setDay.mutate(
@@ -507,7 +509,7 @@ export function PlanPage() {
         onSuccess: () => {
           if (!on && count) toast(`${count} moved to Unscheduled`);
         },
-        onError: fail('toggle plan day', 'Could not change the day. Try again.'),
+        onError: fail('E1505', 'toggle plan day', 'Could not change the day. Try again.'),
       },
     );
 
@@ -524,11 +526,13 @@ export function PlanPage() {
               onClick: () =>
                 restore.mutate(
                   { planId: plan.data!.id, recipe },
-                  { onError: fail('restore plan recipe', 'Could not undo. Add it again.') },
+                  {
+                    onError: fail('E1506', 'restore plan recipe', 'Could not undo. Add it again.'),
+                  },
                 ),
             },
           }),
-        onError: fail('remove plan recipe', 'Could not remove the recipe. Try again.'),
+        onError: fail('E1507', 'remove plan recipe', 'Could not remove the recipe. Try again.'),
       },
     );
 
@@ -538,7 +542,7 @@ export function PlanPage() {
         toast.success('List is ready', {
           action: { label: 'Open', onClick: () => navigate(`/plan/${week}/shop`) },
         }),
-      onError: fail('generate list', 'Could not build the list. Try again.'),
+      onError: fail('E1607', 'generate list', 'Could not build the list. Try again.'),
     });
 
   const finishCooked = (moves: CookedMove[]) =>
@@ -549,7 +553,7 @@ export function PlanPage() {
           setCooking(false);
           toast.success(moves.length ? `Moved ${moves.length} to next week` : 'Week is cooked');
         },
-        onError: fail('finish cooking', 'Could not finish the week. Try again.'),
+        onError: fail('E1508', 'finish cooking', 'Could not finish the week. Try again.'),
       },
     );
 
@@ -560,14 +564,14 @@ export function PlanPage() {
         const code = (error as { code?: string }).code;
         if (code === 'P0002') return void toast('Last week has no plan to copy');
         if (code === WEEK_NOT_EMPTY) return void toast('This week already has a plan');
-        fail('copy last week', 'Could not copy last week. Try again.')(error);
+        fail('E1509', 'copy last week', 'Could not copy last week. Try again.')(error);
       },
     });
 
   const moveCard = (id: string, day: number | null, index: number, turnDayOn = false) =>
     move.mutate(
       { id, day, index, turnDayOn },
-      { onError: fail('move plan recipe', 'Could not move the recipe. Try again.') },
+      { onError: fail('E1510', 'move plan recipe', 'Could not move the recipe. Try again.') },
     );
 
   /** What the Rearrange sheet and "Move to…" both end in (4.5): a move or a swap. */
@@ -576,7 +580,7 @@ export function PlanPage() {
     if (drop.kind === 'swap') {
       return void swap.mutate(
         { a: drop.a, b: drop.b },
-        { onError: fail('swap plan recipes', 'Could not swap the meals. Try again.') },
+        { onError: fail('E1511', 'swap plan recipes', 'Could not swap the meals. Try again.') },
       );
     }
     moveCard(drop.id, drop.day, drop.index, drop.turnDayOn);
@@ -702,15 +706,9 @@ export function PlanPage() {
       </div>
 
       {plan.isError && (
-        <div
-          role="alert"
-          className="mb-4 flex items-center justify-between gap-3 rounded-card bg-surface p-4 text-row"
-        >
+        <LoadError code="E1501" className="mb-4" onRetry={() => plan.refetch()}>
           The plan could not be loaded.
-          <Button size="sm" variant="surface" onClick={() => plan.refetch()}>
-            Retry
-          </Button>
-        </div>
+        </LoadError>
       )}
 
       {empty && !plan.isError && (
@@ -829,7 +827,7 @@ export function PlanPage() {
             { day: noteDay!, hasMeal: false, note },
             {
               onSuccess: () => setNoteDay(null),
-              onError: fail('save day note', 'Could not save the note. Try again.'),
+              onError: fail('E1512', 'save day note', 'Could not save the note. Try again.'),
             },
           )
         }

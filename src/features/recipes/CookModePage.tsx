@@ -5,13 +5,16 @@
 // Exit returns to the detail page for the version being cooked: a step back
 // when the detail page opened it, otherwise a replace, so Back never lands on
 // Cook mode again (#80).
-import { ChefHat, ChevronLeft, ChevronRight, X } from 'lucide-react';
+import { ChefHat, ChevronLeft, ChevronRight, Lock, X } from 'lucide-react';
 import { useState } from 'react';
-import { useLocation, useNavigate, useParams, useSearchParams } from 'react-router';
+import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'react-router';
 import { EmptyState } from '@/components/EmptyState';
+import { ErrorCode } from '@/components/ErrorCode';
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
 import { useHousehold, useSession } from '@/features/auth/AuthProvider';
+import { useHouseholdPlan } from '@/features/settings/planApi';
+import { isFree } from '@/lib/plan';
 import { formatAmount } from '@/lib/units';
 import { useWakeLock } from '@/lib/useWakeLock';
 import { cn } from '@/lib/utils';
@@ -42,13 +45,41 @@ export function CookModePage() {
     : undefined;
   const ingredients = useIngredients(version?.id);
   const household = useHousehold();
+  const plan = useHouseholdPlan();
   const stepMatches = useStepMatches(
     version?.instructions ?? NO_STEPS,
     ingredients.data,
     data?.household_id ?? household.data?.household_id,
   );
 
-  if (recipe.isPending || pref.isPending) {
+  // #146: a screen gate. Cook mode shows what the recipe page already shows,
+  // so there is nothing for the database to hold back.
+  if (isFree(plan.data)) {
+    return (
+      <div className="mx-auto flex min-h-dvh max-w-[720px] flex-col gap-4 p-6">
+        <Button
+          variant="surface"
+          size="circle"
+          aria-label="Exit cook mode"
+          onClick={() => void navigate(`/recipes/${id}`, { replace: true })}
+        >
+          <X />
+        </Button>
+        <EmptyState
+          icon={<Lock />}
+          action={
+            <Button asChild>
+              <Link to="/settings">See your plan</Link>
+            </Button>
+          }
+        >
+          Cook mode shows one step at a time in large type and keeps the screen on. It is part of
+          premium.
+        </EmptyState>
+      </div>
+    );
+  }
+  if (recipe.isPending || pref.isPending || plan.isLoading) {
     return (
       <div className="mx-auto flex min-h-dvh max-w-[720px] flex-col gap-4 p-6">
         <Skeleton className="h-11 w-11 rounded-full" />
@@ -67,7 +98,9 @@ export function CookModePage() {
         >
           <X />
         </Button>
-        <EmptyState icon={<ChefHat />}>This recipe could not be loaded.</EmptyState>
+        <EmptyState icon={<ChefHat />} action={recipe.isError && <ErrorCode code="E1210" />}>
+          This recipe could not be loaded.
+        </EmptyState>
       </div>
     );
   }

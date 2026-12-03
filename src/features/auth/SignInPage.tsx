@@ -1,11 +1,13 @@
 // Spec 7 screen 1: Google, or email and password. The same form signs up.
 import { useState } from 'react';
 import { LogIn } from 'lucide-react';
+import { ErrorCode } from '@/components/ErrorCode';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { LogoMark } from '@/components/LogoMark';
 import { APP_NAME } from '@/app/constants';
 import { Field } from '@/features/recipes/RecipeForm';
+import type { ErrorCode as Code } from '@/lib/errorCodes';
 import {
   LOCAL_TEST_SIGNIN,
   signInAsLocalTestUser,
@@ -24,16 +26,17 @@ export function SignInPage() {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [confirm, setConfirm] = useState('');
-  const [error, setError] = useState<string | null>(null);
+  /** A failure has a code (#115); a hint about the form does not. */
+  const [error, setError] = useState<{ text: string; code?: Code } | null>(null);
   const [checkEmail, setCheckEmail] = useState(false);
   const [busy, setBusy] = useState(false);
   const signingUp = mode === 'sign-up';
 
   async function submit() {
     if (signingUp && password.length < MIN_PASSWORD) {
-      return setError(`Use at least ${MIN_PASSWORD} characters for the password.`);
+      return setError({ text: `Use at least ${MIN_PASSWORD} characters for the password.` });
     }
-    if (signingUp && password !== confirm) return setError('The passwords do not match.');
+    if (signingUp && password !== confirm) return setError({ text: 'The passwords do not match.' });
     setBusy(true);
     setError(null);
     const result = signingUp
@@ -41,7 +44,7 @@ export function SignInPage() {
       : await signInWithPassword(email.trim(), password);
     setBusy(false);
     // Success with a session: AuthProvider's listener moves the gate on.
-    if (result.error) setError(result.error.message);
+    if (result.error) setError({ text: result.error.message, code: signingUp ? 'E1102' : 'E1101' });
     else if (!result.data.session) setCheckEmail(true);
   }
 
@@ -135,9 +138,10 @@ export function SignInPage() {
               </Field>
             )}
             {error && (
-              <p role="alert" className="text-body text-danger">
-                {error}
-              </p>
+              <div role="alert" className="flex flex-col items-start">
+                <p className="text-body text-danger">{error.text}</p>
+                {error.code && <ErrorCode code={error.code} />}
+              </div>
             )}
             <Button type="submit" variant="olive" disabled={busy}>
               {signingUp ? 'Create account' : 'Sign in'}
