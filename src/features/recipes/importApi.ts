@@ -101,6 +101,8 @@ export function importErrorMessage(error: unknown): string {
     case 'no_session':
     case 'unauthorized':
       return 'Your session expired. Sign in again.';
+    case 'import_limit':
+      return 'This month’s imports on the free plan are used. See Settings > Plan.';
     case 'no_household':
       return 'Your account is not in a household yet, so it cannot import recipes.';
     case 'misconfigured':

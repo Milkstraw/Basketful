@@ -13,6 +13,7 @@ import {
 } from './lib/auth';
 import { extractRecipes, jsonLdAsHtml, type ExtractedRecipe } from './lib/extract/index';
 import { extractFromText } from './lib/extract/text';
+import { supabaseImportAllowance, type ImportAllowed } from './lib/plan';
 import { logEvent, reportError } from './lib/report';
 import { FETCH_ERROR_STATUS, FetchError, safeFetch, type SafeFetchResult } from './lib/safe-fetch';
 
@@ -31,6 +32,8 @@ const HTML_TYPES = new Set(['text/html', 'application/xhtml+xml', 'application/l
 export interface Deps {
   authenticate: Authenticate;
   fetchPage: (url: string) => Promise<SafeFetchResult>;
+  /** #146: false once a free household has used this month's imports. */
+  importAllowed: ImportAllowed;
 }
 
 const json = (status: number, body: unknown) => Response.json(body, { status });
@@ -87,8 +90,12 @@ export function createHandler(deps: Deps) {
     if (req.method !== 'POST') return json(405, { error: 'method_not_allowed' });
     const auth = await authenticateRequest(req, deps.authenticate);
     if ('failure' in auth) return unauthorized('import_recipe', auth.failure);
-
     const body = (await req.json().catch(() => null)) as { url?: unknown; text?: unknown } | null;
+    const link = typeof body?.url === 'string' && body.url.trim() ? body.url.trim() : null;
+    if (!(await deps.importAllowed(auth.userId, link))) {
+      logEvent('import_recipe', { outcome: 'import_limit' });
+      return json(402, { error: 'import_limit' });
+    }
     if (typeof body === 'object' && body !== null && 'text' in body) return pasted(body);
     if (typeof body?.url !== 'string' || !body.url.trim()) {
       return json(400, { error: 'bad_request', message: 'Body must be { "url": string }' });
@@ -138,6 +145,7 @@ export default async (req: Request) => {
   if (!authenticate) return json(500, { error: 'misconfigured' });
   return createHandler({
     authenticate,
+    importAllowed: supabaseImportAllowance('import_recipe'),
     fetchPage: (pageUrl) =>
       safeFetch(pageUrl, {
         maxBytes: 2 * 1024 * 1024,

@@ -24,7 +24,9 @@ import {
 import { Input } from '@/components/ui/input';
 import { Skeleton } from '@/components/ui/skeleton';
 import { useHousehold } from '@/features/auth/AuthProvider';
+import { planLimitMessage } from '@/lib/plan';
 import { reportError } from '@/lib/report';
+import { useHouseholdPlan } from './planApi';
 import { AisleOrderSheet } from './AisleOrderSheet';
 import {
   useAddStore,
@@ -85,6 +87,12 @@ export function StoresSection() {
   const moveStore = useMoveStore(householdId);
   const setDefaultStore = useSetDefaultStore(householdId);
   const deleteStore = useDeleteStore(householdId);
+  const plan = useHouseholdPlan();
+  // #146: counted from the list on screen, so it is right the moment a store is added.
+  const storeLimit =
+    plan.data?.plan === 'free' && (stores.data?.length ?? 0) >= plan.data.limits.stores
+      ? plan.data.limits.stores
+      : null;
 
   const [newName, setNewName] = useState('');
   const [renaming, setRenaming] = useState<Store | null>(null);
@@ -92,8 +100,9 @@ export function StoresSection() {
   const [deleting, setDeleting] = useState<Store | null>(null);
 
   const fail = (message: string) => (error: unknown) => {
+    const limit = planLimitMessage(error);
     reportError(error, { action: 'edit stores' });
-    toast.error(message);
+    toast.error(limit ?? message);
   };
 
   const submitAdd = (e: React.FormEvent) => {
@@ -211,23 +220,29 @@ export function StoresSection() {
           ))}
         </ul>
       )}
-      <form onSubmit={submitAdd} className="flex items-center gap-2">
-        <Input
-          aria-label="New store name"
-          placeholder="Add a store…"
-          value={newName}
-          onChange={(e) => setNewName(e.target.value)}
-          disabled={!householdId}
-        />
-        <Button
-          type="submit"
-          variant="surface"
-          size="sm"
-          disabled={!householdId || !newName.trim() || addStore.isPending}
-        >
-          Add
-        </Button>
-      </form>
+      {storeLimit !== null ? (
+        <p className="text-row text-muted">
+          The free plan has {storeLimit} stores. Premium adds more; see Plan above.
+        </p>
+      ) : (
+        <form onSubmit={submitAdd} className="flex items-center gap-2">
+          <Input
+            aria-label="New store name"
+            placeholder="Add a store…"
+            value={newName}
+            onChange={(e) => setNewName(e.target.value)}
+            disabled={!householdId}
+          />
+          <Button
+            type="submit"
+            variant="surface"
+            size="sm"
+            disabled={!householdId || !newName.trim() || addStore.isPending}
+          >
+            Add
+          </Button>
+        </form>
+      )}
 
       <RenameDialog
         store={renaming}

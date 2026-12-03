@@ -61,6 +61,7 @@ import { dayLabel, isDateString } from '@/features/plans/weeks';
 import type { TagDef } from '@/features/tagging/detect';
 import type { Step } from '@/lib/instructions';
 import type { StepMatches } from '@/lib/ingredients/stepMatch';
+import { planLimitMessage } from '@/lib/plan';
 import { reportError } from '@/lib/report';
 import { servingsMultiplier } from '@/lib/servings';
 import { formatAmount } from '@/lib/units';
@@ -434,8 +435,9 @@ export function RecipeDetailPage() {
         });
       },
       onError: (error) => {
+        const limit = planLimitMessage(error);
         reportError(error, { action: 'archive recipe' });
-        toast.error('Could not update the recipe. Try again.');
+        toast.error(limit ?? 'Could not update the recipe. Try again.');
       },
     });
 
