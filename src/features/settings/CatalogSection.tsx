@@ -5,12 +5,13 @@
 import { useState } from 'react';
 import { ChevronDown, Pencil, Trash2 } from 'lucide-react';
 import { toast } from 'sonner';
+import { toastError } from '@/components/toastError';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Skeleton } from '@/components/ui/skeleton';
 import { useHousehold } from '@/features/auth/AuthProvider';
-import { reportError } from '@/lib/report';
+import type { ErrorCode } from '@/lib/errorCodes';
 import { cn } from '@/lib/utils';
 import { CatalogItemSheet } from './CatalogItemSheet';
 import {
@@ -41,24 +42,22 @@ export function CatalogSection() {
   const [staplesOnly, setStaplesOnly] = useState(false);
   const [editing, setEditing] = useState<CatalogItem | null>(null);
 
-  const fail = (message: string) => (error: unknown) => {
-    reportError(error, { action: 'edit catalog' });
-    toast.error(message);
-  };
+  const fail = (code: ErrorCode, message: string) => (error: unknown) =>
+    toastError(code, message, error, { action: 'edit catalog' });
 
   const submitAdd = (e: React.FormEvent) => {
     e.preventDefault();
     const trimmed = name.trim();
     if (!trimmed) return;
     addItem.mutate(trimmed, {
-      onError: fail('Could not add that ingredient. Try again.'),
+      onError: fail('E1703', 'Could not add that ingredient. Try again.'),
       onSuccess: () => setName(''),
     });
   };
 
   const remove = (item: CatalogItem) =>
     deleteItem.mutate(item.id, {
-      onError: fail('Could not remove that ingredient. Try again.'),
+      onError: fail('E1704', 'Could not remove that ingredient. Try again.'),
       onSuccess: () => {
         toast(`Removed ${item.canonical_name}`, {
           duration: 5000,
@@ -221,7 +220,7 @@ export function CatalogSection() {
             { id: editing.id, edits },
             {
               onSuccess: () => setEditing(null),
-              onError: fail('Could not save that ingredient. Try again.'),
+              onError: fail('E1705', 'Could not save that ingredient. Try again.'),
             },
           );
         }}

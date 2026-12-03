@@ -349,3 +349,47 @@ test('after a failed profile read lets a member in, a refetch on focus does not 
   expect(nameStep()).toBeNull();
   focusManager.setFocused(undefined);
 });
+
+// #143: the loading screen from index.html covers the gap the gate leaves
+// while it works out what to show, and comes down at any destination.
+test('the gate holds the loading screen while it loads and lets go at the app', async () => {
+  const { resetSplash, splashReady } = await import('@/app/splash');
+  resetSplash();
+  const splash = document.createElement('div');
+  splash.id = 'splash';
+  document.body.append(splash);
+  try {
+    let answer!: (value: unknown) => void;
+    household.maybeSingle.mockReturnValue(new Promise((resolve) => (answer = resolve)));
+    mount();
+    // The app has rendered once, as App.tsx reports; the household is still loading.
+    splashReady();
+    await act(async () => {});
+    expect(screen.queryByText('the app')).toBeNull();
+    expect(signIn()).toBeNull();
+    expect(splash.hasAttribute('data-leaving')).toBe(false);
+
+    await act(async () => answer({ data: { household_id: 'h1', role: 'owner' }, error: null }));
+    await waitFor(() => expect(screen.getByText('the app')).toBeTruthy());
+    await waitFor(() => expect(splash.hasAttribute('data-leaving')).toBe(true));
+  } finally {
+    splash.remove();
+  }
+});
+
+test('the gate lets go of the loading screen at the sign-in form too', async () => {
+  const { resetSplash, splashReady } = await import('@/app/splash');
+  resetSplash();
+  const splash = document.createElement('div');
+  splash.id = 'splash';
+  document.body.append(splash);
+  try {
+    auth.getSession.mockResolvedValue({ data: { session: null }, error: null });
+    mount();
+    splashReady();
+    await waitFor(() => expect(signIn()).toBeTruthy());
+    await waitFor(() => expect(splash.hasAttribute('data-leaving')).toBe(true));
+  } finally {
+    splash.remove();
+  }
+});
