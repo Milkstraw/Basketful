@@ -29,7 +29,9 @@ import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'reac
 import { toast } from 'sonner';
 import { TopBar } from '@/app/AppShell';
 import { EmptyState } from '@/components/EmptyState';
+import { ErrorCode } from '@/components/ErrorCode';
 import { ServingsStepper } from '@/components/ServingsStepper';
+import { toastError } from '@/components/toastError';
 import { Button } from '@/components/ui/button';
 import {
   Dialog,
@@ -61,7 +63,7 @@ import { dayLabel, isDateString } from '@/features/plans/weeks';
 import type { TagDef } from '@/features/tagging/detect';
 import type { Step } from '@/lib/instructions';
 import type { StepMatches } from '@/lib/ingredients/stepMatch';
-import { reportError } from '@/lib/report';
+import { planLimitMessage } from '@/lib/plan';
 import { servingsMultiplier } from '@/lib/servings';
 import { formatAmount } from '@/lib/units';
 import { cn } from '@/lib/utils';
@@ -177,7 +179,8 @@ function Hero({ recipe }: { recipe: RecipeDetail }) {
     });
     setRetrying(false);
     if (path) await queryClient.invalidateQueries({ queryKey: recipeKey(recipe.id) });
-    else toast.error('The image still could not be copied.');
+    // copyRecipeImage reports the failure itself (images.ts).
+    else toastError('E1222', 'The image still could not be copied.');
   };
   return (
     <div className="flex aspect-[4/3] w-full flex-col items-center justify-center gap-3 rounded-card bg-sand text-muted">
@@ -386,7 +389,7 @@ export function RecipeDetailPage() {
       <>
         <TopBar back />
         <div className="mt-5">
-          <EmptyState icon={<ImageOff />}>
+          <EmptyState icon={<ImageOff />} action={recipe.isError && <ErrorCode code="E1210" />}>
             {recipe.isError
               ? 'This recipe could not be loaded.'
               : 'This recipe is not in your library.'}
@@ -434,8 +437,14 @@ export function RecipeDetailPage() {
         });
       },
       onError: (error) => {
-        reportError(error, { action: 'archive recipe' });
-        toast.error('Could not update the recipe. Try again.');
+        toastError(
+          'E1212',
+          planLimitMessage(error) ?? 'Could not update the recipe. Try again.',
+          error,
+          {
+            action: 'archive recipe',
+          },
+        );
       },
     });
 
@@ -455,8 +464,9 @@ export function RecipeDetailPage() {
               : 'Tags are up to date',
           ),
         onError: (error) => {
-          reportError(error, { action: 'redetect tags' });
-          toast.error('Could not re-detect tags. Try again.');
+          toastError('E1215', 'Could not re-detect tags. Try again.', error, {
+            action: 'redetect tags',
+          });
         },
       },
     );
@@ -473,8 +483,9 @@ export function RecipeDetailPage() {
         toast.success('Showing the original again');
       },
       onError: (error) => {
-        reportError(error, { action: 'delete variant' });
-        toast.error('Could not delete this version. Try again.');
+        toastError('E1217', 'Could not delete this version. Try again.', error, {
+          action: 'delete variant',
+        });
       },
     });
 
@@ -493,8 +504,9 @@ export function RecipeDetailPage() {
           navigate(`/recipes/${copyId}${pick}`, { replace: true });
         },
         onError: (error) => {
-          reportError(error, { action: 'add curated recipe' });
-          toast.error('Could not add the recipe. Try again.');
+          toastError('E1218', 'Could not add the recipe. Try again.', error, {
+            action: 'add curated recipe',
+          });
         },
       },
     );
@@ -517,8 +529,9 @@ export function RecipeDetailPage() {
           if (picking) navigate(`/plan/${week}`);
         },
         onError: (error) => {
-          reportError(error, { action: 'add to week' });
-          toast.error('Could not add to the plan. Try again.');
+          toastError('E1513', 'Could not add to the plan. Try again.', error, {
+            action: 'add to week',
+          });
         },
       },
     );
@@ -575,8 +588,9 @@ export function RecipeDetailPage() {
                     onSelect={() =>
                       setFavorite.mutate(!data.is_favorite, {
                         onError: (error) => {
-                          reportError(error, { action: 'favorite recipe' });
-                          toast.error('Could not update the recipe. Try again.');
+                          toastError('E1213', 'Could not update the recipe. Try again.', error, {
+                            action: 'favorite recipe',
+                          });
                         },
                       })
                     }
@@ -623,8 +637,9 @@ export function RecipeDetailPage() {
                     setTint.mutate(index, {
                       onSuccess: () => setColorOpen(false),
                       onError: (error) => {
-                        reportError(error, { action: 'set card color' });
-                        toast.error('Could not change the color. Try again.');
+                        toastError('E1214', 'Could not change the color. Try again.', error, {
+                          action: 'set card color',
+                        });
                       },
                     })
                   }

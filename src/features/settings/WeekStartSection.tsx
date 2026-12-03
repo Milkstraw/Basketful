@@ -2,10 +2,9 @@
 // start day comes from user_settings.week_start_dow"). Same upsert pattern
 // as UnitsSection.
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { toast } from 'sonner';
+import { toastError } from '@/components/toastError';
 import { useHousehold, useSession } from '@/features/auth/AuthProvider';
 import { usePlanDefaults } from '@/features/recipes/detailApi';
-import { reportError } from '@/lib/report';
 import { supabase } from '@/lib/supabase';
 import { cn } from '@/lib/utils';
 
@@ -28,8 +27,9 @@ export function WeekStartSection() {
       if (error) throw error;
     },
     onError: (error) => {
-      reportError(error, { action: 'set week start' });
-      toast.error('Could not change the week start. Try again.');
+      toastError('E1701', 'Could not change the week start. Try again.', error, {
+        action: 'set week start',
+      });
     },
     // 'plans' as well as the defaults: their week_start has just moved, so
     // every cached plan query is keyed to a date that no longer holds it.

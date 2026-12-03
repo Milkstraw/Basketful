@@ -10,6 +10,27 @@ import type { Release } from '@/lib/releases';
 
 export const RELEASE_NOTES: Release[] = [
   {
+    version: '1.8.0',
+    date: '2026-12-02',
+    new: [
+      'Every error now shows a short code under it. Tap it to copy, and send it over so the problem can be found.',
+      'Settings now shows your household’s plan, free or premium, and what a free household has used.',
+      'A free household keeps up to 20 recipes, imports 5 a month, and has 2 stores and 2 members. Recipes added from Basketful’s own collection do not count.',
+      'Cook mode is part of premium.',
+      'Opening the app now shows a loading screen instead of a blank page.',
+      'Checking an item off now shows it happen: the tick draws, the name is struck through, and the item is carried to the bottom of its aisle.',
+      'Changes from the other phone are easy to spot: an item they check off flashes green, and one they add is highlighted with their initial.',
+      'Tap an aisle’s name to minimize it: it then shows how many items are left and counts anything added to it since.',
+      'An aisle minimizes itself once everything in it is checked off, and Minimize all folds the whole list at once.',
+    ],
+    fixed: [
+      'Moving between screens is smoother: a new screen no longer skips at the start or appears twice, and tapping away mid-way no longer makes it jump.',
+      'Long item names on the shopping list no longer push the amount and the options button past the edge of their aisle.',
+      'A staple with a buying hint, like milk, no longer squeezes the hint into one word per line on top of its amount.',
+      'Imported ingredients written like “1/2 cup/113 grams butter” now get their amount and unit, instead of keeping “cup/113 grams” in the name.',
+    ],
+  },
+  {
     version: '1.7.1',
     date: '2026-10-19',
     new: [],

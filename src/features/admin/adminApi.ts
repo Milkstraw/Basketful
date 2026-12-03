@@ -10,6 +10,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { supabase } from '@/lib/supabase';
 import { useSession } from '@/features/auth/AuthProvider';
+import type { ErrorCode } from '@/lib/errorCodes';
 
 /** One sentence for a refusal, in one place, so the whole screen reads alike. */
 export function adminErrorMessage(error: unknown): string {
@@ -23,6 +24,22 @@ export function adminErrorMessage(error: unknown): string {
   }
   if (!message) return 'Something went wrong. Try again.';
   return `${message.charAt(0).toUpperCase()}${message.slice(1)}.`;
+}
+
+/** #115: the code beside adminErrorMessage's sentence, by the SQLSTATE the RPC raised. */
+export function adminErrorCode(error: unknown): ErrorCode {
+  switch ((error as { code?: unknown } | null)?.code) {
+    case '42501':
+      return 'E1801';
+    case 'BF409':
+      return 'E1802';
+    case 'P0002':
+      return 'E1803';
+    case '22023':
+      return 'E1804';
+    default:
+      return 'E1899';
+  }
 }
 
 /**
@@ -171,6 +188,7 @@ export const HEARTBEAT_STALE_MS = 3 * 24 * 60 * 60 * 1000;
 export function useSystemState(enabled: boolean) {
   return useQuery({
     queryKey: ['admin', 'state'],
+    meta: { errorCode: 'E1805' },
     enabled,
     queryFn: async (): Promise<SystemState> => {
       const { data, error } = await supabase.rpc('admin_system_state');
@@ -200,6 +218,7 @@ function useAdminMutation<V>(
       const { error } = await run(variables);
       if (error) throw error;
     },
+    meta: { errorCode: adminErrorCode },
     onSettled: () => {
       for (const key of [...keys, 'audit', 'state']) {
         void queryClient.invalidateQueries({ queryKey: ['admin', key] });
@@ -245,6 +264,25 @@ export function useAddMember() {
 export function useCreateHouseholdFor() {
   return useAdminMutation<{ userId: string; name: string }>(['members'], (v) =>
     supabase.rpc('admin_create_household_for', { p_user_id: v.userId, p_name: v.name }),
+  );
+}
+
+/** #146: every household's plan, through the admin select policy on households. */
+export function useHouseholdPlans(enabled: boolean) {
+  return useQuery({
+    queryKey: ['admin', 'plans'],
+    enabled,
+    queryFn: async (): Promise<Map<string, string>> => {
+      const { data, error } = await supabase.from('households').select('id, plan');
+      if (error) throw error;
+      return new Map(data.map((h) => [h.id, h.plan]));
+    },
+  });
+}
+
+export function useSetPlan() {
+  return useAdminMutation<{ householdId: string; plan: string }>(['plans'], (v) =>
+    supabase.rpc('admin_set_plan', { p_household_id: v.householdId, p_plan: v.plan }),
   );
 }
 

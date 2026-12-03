@@ -156,10 +156,13 @@ const pending: Array<[unknown, Record<string, unknown> | undefined]> = [];
 const PENDING_MAX = 20;
 
 function captureToSentry(error: unknown, context?: Record<string, unknown>): void {
-  sentry?.captureException(
-    error,
-    context ? { extra: redact(context) as Record<string, unknown> } : undefined,
-  );
+  if (!context) return void sentry?.captureException(error);
+  const code = typeof context.code === 'string' ? context.code : undefined;
+  sentry?.captureException(error, {
+    extra: redact(context) as Record<string, unknown>,
+    // #115: the code someone reads off their screen is how their report is found.
+    ...(code ? { tags: { code } } : {}),
+  });
 }
 
 /**
@@ -169,7 +172,8 @@ function captureToSentry(error: unknown, context?: Record<string, unknown>): voi
 export function reportError(error: unknown, context?: Record<string, unknown>): void {
   const fields: Record<string, unknown> = { error: serializeError(error), ...context };
   console.error(formatLogLine('error', RELEASE, new Date().toISOString(), fields));
-  if (!DSN) return;
+  // #146: a plan limit (BF402) is the household's own; the screen says why.
+  if (!DSN || (error as { code?: unknown } | null)?.code === 'BF402') return;
   if (sentry) {
     captureToSentry(error, context);
   } else if (pending.length < PENDING_MAX) {
@@ -205,7 +209,15 @@ async function loadSentry(): Promise<void> {
       environment: import.meta.env.DEV ? 'development' : 'production',
       // No tracing or session replay: two users never approach the free tier,
       // and neither answers a question the stack trace does not (spec 8 phase 0).
-      sendDefaultPii: false,
+      // Sentry 11 replaced sendDefaultPii with dataCollection, which collects
+      // by default; these keep what v10's sendDefaultPii: false left out.
+      dataCollection: {
+        userInfo: false,
+        cookies: false,
+        httpHeaders: false,
+        httpBodies: [],
+        urlQueryParams: false,
+      },
       beforeSend: redactEvent,
     });
     sentry = mod;

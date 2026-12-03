@@ -4,6 +4,7 @@
 // plainly. Dismissed means dismissed until the app is reloaded.
 import { useState } from 'react';
 import { X } from 'lucide-react';
+import { ErrorCode } from '@/components/ErrorCode';
 import { dismissSchemaBanner, isSchemaBannerDismissed } from './schemaDismissed';
 import { useSchemaStatus } from './useSchemaStatus';
 
@@ -18,7 +19,8 @@ export function SchemaBanner() {
       className="mb-4 flex items-center justify-between gap-3 rounded-card bg-sand py-1 pr-1 pl-4 text-[13px] text-ink"
     >
       <span>
-        The database needs an update. Some features may not work until it&rsquo;s applied.
+        The database needs an update. Some features may not work until it&rsquo;s applied.{' '}
+        <ErrorCode code="E1004" />
       </span>
       <button
         type="button"

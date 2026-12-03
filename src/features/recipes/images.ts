@@ -43,7 +43,7 @@ export async function copyRecipeImage({
     if (update.error) throw update.error;
     return path;
   } catch (error) {
-    reportError(error, { event: 'copy_recipe_image', recipe_id: recipeId });
+    reportError(error, { event: 'copy_recipe_image', recipe_id: recipeId, code: 'E1222' });
     return null;
   }
 }
