@@ -22,6 +22,7 @@ import {
   readExportArchive,
   type ExportArchive,
 } from '@/lib/export';
+import { planLimitMessage } from '@/lib/plan';
 import { downloadExport, loadExport } from './exportData';
 import { householdIsEmpty, importHousehold } from './importData';
 
@@ -78,7 +79,13 @@ export function ExportSection() {
       void queryClient.invalidateQueries();
     },
     onError: (error) => {
-      toastError('E1712', 'Could not import. Nothing was changed.', error, { action: 'import' });
+      const limit = planLimitMessage(error);
+      toastError(
+        'E1712',
+        limit ? `${limit} Nothing was changed.` : 'Could not import. Nothing was changed.',
+        error,
+        { action: 'import' },
+      );
     },
   });
 

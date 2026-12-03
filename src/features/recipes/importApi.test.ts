@@ -29,6 +29,12 @@ describe('importErrorMessage', () => {
     expect(message('blocked_host', 400)).toMatch(/private address/i);
   });
 
+  test('#146: the import limit points at Settings > Plan', () => {
+    expect(message('import_limit', 402)).toBe(
+      'This month’s imports on the free plan are used. See Settings > Plan.',
+    );
+  });
+
   test('anything unrecognised still says what to do next', () => {
     expect(message('something_new', 500)).toMatch(/by hand/i);
     expect(importErrorMessage(new Error('offline'))).toMatch(/could not reach/i);

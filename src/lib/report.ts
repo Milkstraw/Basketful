@@ -172,7 +172,8 @@ function captureToSentry(error: unknown, context?: Record<string, unknown>): voi
 export function reportError(error: unknown, context?: Record<string, unknown>): void {
   const fields: Record<string, unknown> = { error: serializeError(error), ...context };
   console.error(formatLogLine('error', RELEASE, new Date().toISOString(), fields));
-  if (!DSN) return;
+  // #146: a plan limit (BF402) is the household's own; the screen says why.
+  if (!DSN || (error as { code?: unknown } | null)?.code === 'BF402') return;
   if (sentry) {
     captureToSentry(error, context);
   } else if (pending.length < PENDING_MAX) {

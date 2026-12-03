@@ -63,6 +63,7 @@ import { dayLabel, isDateString } from '@/features/plans/weeks';
 import type { TagDef } from '@/features/tagging/detect';
 import type { Step } from '@/lib/instructions';
 import type { StepMatches } from '@/lib/ingredients/stepMatch';
+import { planLimitMessage } from '@/lib/plan';
 import { servingsMultiplier } from '@/lib/servings';
 import { formatAmount } from '@/lib/units';
 import { cn } from '@/lib/utils';
@@ -436,9 +437,14 @@ export function RecipeDetailPage() {
         });
       },
       onError: (error) => {
-        toastError('E1212', 'Could not update the recipe. Try again.', error, {
-          action: 'archive recipe',
-        });
+        toastError(
+          'E1212',
+          planLimitMessage(error) ?? 'Could not update the recipe. Try again.',
+          error,
+          {
+            action: 'archive recipe',
+          },
+        );
       },
     });
 

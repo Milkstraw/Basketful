@@ -72,6 +72,11 @@ vi.mock('./adminApi', async (importOriginal) => {
     useAddMember: mutation('addMember'),
     useCreateHouseholdFor: mutation('createHousehold'),
     useSetRole: mutation('setRole'),
+    useHouseholdPlans: read(
+      () =>
+        new Map(state.members.flatMap((m) => (m.household_id ? [[m.household_id, 'free']] : []))),
+    ),
+    useSetPlan: mutation('setPlan'),
     useRemoveMember: mutation('removeMember'),
     useCopyRecipe: mutation('copyRecipe', refuse),
     usePromoteRecipe: mutation('promote'),
@@ -198,6 +203,14 @@ test('adding a member sends the picked user, household and role', () => {
   });
   fireEvent.click(screen.getByRole('button', { name: /Add/ }));
   expect(state.calls.addMember).toEqual([{ userId: 'n1', householdId: 'h1', role: 'member' }]);
+});
+
+test('#146: the plan picker sends the household and the new plan', () => {
+  show();
+  const picker = screen.getAllByLabelText(/^Plan for /)[0]!;
+  expect((picker as HTMLSelectElement).value).toBe('free');
+  fireEvent.change(picker, { target: { value: 'premium' } });
+  expect(state.calls.setPlan).toEqual([{ householdId: 'h1', plan: 'premium' }]);
 });
 
 test('copying a recipe sends the picked recipe and target', () => {
