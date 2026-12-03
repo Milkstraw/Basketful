@@ -45,7 +45,7 @@ import { cn } from '@/lib/utils';
 import { usePlan } from './api';
 import { FinishShoppingDialog } from './FinishShoppingDialog';
 import { aisleKey, aisleSummary, badgeCount } from './listMotion';
-import { useListMotion, useRowMoves, type RowFx } from './useListMotion';
+import { markOwn, useListMotion, useRowMoves, type RowFx } from './useListMotion';
 import {
   DEFAULT_AISLE_ORDER,
   aisleGroups,
@@ -182,7 +182,12 @@ function ItemRow({
 }) {
   const toggleChecked = useToggleChecked(planId);
   const longPress = useLongPress(onOpenSheet);
-  const toggle = () => toggleChecked.mutate({ id: item.id, value: !item.is_checked });
+  // A write that fails is put back by this phone, not the other one (#144).
+  const toggle = () =>
+    toggleChecked.mutate(
+      { id: item.id, value: !item.is_checked },
+      { onError: () => markOwn(item.id) },
+    );
   // The pop and the tick play for a row ticked while it is on screen, by
   // either phone, and never for one that was already ticked when it mounted.
   const [was, setWas] = useState(item.is_checked);

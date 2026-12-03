@@ -1,4 +1,4 @@
-import { useEffect } from 'react';
+import { StrictMode, useEffect } from 'react';
 import { act, render, screen } from '@testing-library/react';
 import { MemoryRouter, Navigate, Route, useNavigate, useSearchParams } from 'react-router';
 import { beforeEach, expect, test, vi } from 'vitest';
@@ -435,6 +435,23 @@ test('the entrance is held at its start until after the first paint', () => {
     frames.paint();
     expect(stage().hasAttribute('data-motion-hold')).toBe(true);
     // The one after it: only now does the rise run.
+    frames.paint();
+    expect(stage().hasAttribute('data-motion-hold')).toBe(false);
+  } finally {
+    frames.restore();
+  }
+});
+
+test('the hold also lifts under StrictMode, which remounts effects in development', () => {
+  const frames = manualFrames();
+  try {
+    render(
+      <StrictMode>
+        <Loading ready />
+      </StrictMode>,
+    );
+    expect(stage().hasAttribute('data-motion-hold')).toBe(true);
+    frames.paint();
     frames.paint();
     expect(stage().hasAttribute('data-motion-hold')).toBe(false);
   } finally {

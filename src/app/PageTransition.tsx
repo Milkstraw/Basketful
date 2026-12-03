@@ -318,10 +318,10 @@ export function TransitionStage({ children }: { children: ReactNode }) {
     if (!root) return;
     const observer = new MutationObserver(() => mark.current());
     observer.observe(root, { childList: true, subtree: true });
-    return () => {
-      observer.disconnect();
-      cancelAnimationFrame(release.current);
-    };
+    // The hold's frames are left running: StrictMode runs this cleanup between
+    // two mounts in development, and a cancelled release kept the first screen
+    // paused, invisible, at its first keyframe.
+    return () => observer.disconnect();
   }, []);
 
   return (
