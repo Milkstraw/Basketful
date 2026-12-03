@@ -31,6 +31,8 @@ export interface ShopItem {
   is_optional: boolean;
   sources: ItemSource[];
   position: number;
+  /** Who put it on the list (#144). Null for a generated row; absent in older fixtures. */
+  added_by?: string | null;
 }
 
 /** Spec 4.8 / 12: the twelve default aisles, in the household's starting order. */
@@ -83,10 +85,21 @@ export function storeCounts(items: ShopItem[], storeId: string): StoreCounts {
   };
 }
 
+/**
+ * Whether a row sorts as checked. Normally its own state; while a row is held
+ * in place after a tap (#144) the list asks for the state it had before.
+ */
+export type SortChecked = (item: ShopItem) => boolean;
+
+const ownState: SortChecked = (item) => item.is_checked;
+
 /** Checked rows sink to the bottom of their group (4.8); ties keep list order. */
-function rowOrder(a: ShopItem, b: ShopItem): number {
-  if (a.is_checked !== b.is_checked) return a.is_checked ? 1 : -1;
-  return a.position - b.position;
+function rowOrder(sortChecked: SortChecked) {
+  return (a: ShopItem, b: ShopItem): number => {
+    const [ac, bc] = [sortChecked(a), sortChecked(b)];
+    if (ac !== bc) return ac ? 1 : -1;
+    return a.position - b.position;
+  };
 }
 
 export interface AisleGroup {
@@ -104,6 +117,7 @@ export function aisleGroups(
   items: ShopItem[],
   storeId: string,
   aisleOrder: string[],
+  sortChecked: SortChecked = ownState,
 ): AisleGroup[] {
   const mine = items.filter((i) => i.store_id === storeId);
   const extra = [...new Set(mine.map((i) => i.category))].filter((c) => !aisleOrder.includes(c));
@@ -111,7 +125,7 @@ export function aisleGroups(
     .map((category) => ({
       category,
       tint: aisleTint(category),
-      items: mine.filter((i) => i.category === category).sort(rowOrder),
+      items: mine.filter((i) => i.category === category).sort(rowOrder(sortChecked)),
     }))
     .filter((g) => g.items.length > 0);
 }
@@ -185,7 +199,7 @@ export function needsAisle(item: ShopItem, lookup: CatalogLookup): boolean {
 
 /** The collapsed staples summary at the top of a store tab (4.8), same order as the aisles. */
 export function staples(items: ShopItem[], storeId: string): ShopItem[] {
-  return items.filter((i) => i.store_id === storeId && i.is_staple).sort(rowOrder);
+  return items.filter((i) => i.store_id === storeId && i.is_staple).sort(rowOrder(ownState));
 }
 
 export interface SourceGroup {
