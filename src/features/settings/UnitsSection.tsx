@@ -2,10 +2,9 @@
 // display time, so stored quantities never change; the one exception is an import
 // of a page that prints both systems, where this picks which amount is kept.
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { toast } from 'sonner';
+import { toastError } from '@/components/toastError';
 import { useHousehold, useSession } from '@/features/auth/AuthProvider';
 import { usePlanDefaults } from '@/features/recipes/detailApi';
-import { reportError } from '@/lib/report';
 import { supabase } from '@/lib/supabase';
 import type { UnitSystem } from '@/lib/units';
 import { cn } from '@/lib/utils';
@@ -29,8 +28,9 @@ export function UnitsSection() {
       if (error) throw error;
     },
     onError: (error) => {
-      reportError(error, { action: 'set unit system' });
-      toast.error('Could not change units. Try again.');
+      toastError('E1702', 'Could not change units. Try again.', error, {
+        action: 'set unit system',
+      });
     },
     onSettled: () => queryClient.invalidateQueries({ queryKey: ['plan-defaults'] }),
   });

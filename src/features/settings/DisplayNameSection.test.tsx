@@ -60,7 +60,10 @@ test('toasts when the save fails', async () => {
   fireEvent.change(input(), { target: { value: 'William' } });
   fireEvent.click(screen.getByRole('button', { name: 'Save name' }));
   await waitFor(() =>
-    expect(toast.error).toHaveBeenCalledWith('Could not save your name. Try again.'),
+    expect(toast.error).toHaveBeenCalledWith(
+      'Could not save your name. Try again.',
+      expect.anything(),
+    ),
   );
   expect(screen.queryByRole('alert')).toBeNull();
 });

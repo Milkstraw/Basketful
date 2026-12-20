@@ -7,10 +7,10 @@ import { Eye, Search, X } from 'lucide-react';
 import { useState } from 'react';
 import { Link, Navigate, useNavigate, useParams } from 'react-router';
 import { toast } from 'sonner';
+import { toastError } from '@/components/toastError';
 import { Button } from '@/components/ui/button';
 import { useRemovePlanRecipe } from '@/features/plans/api';
 import { dayLabel, isDateString } from '@/features/plans/weeks';
-import { reportError } from '@/lib/report';
 import { useAddToWeek } from './detailApi';
 import { cardClass, LibraryBrowser, RecipeCardBody, useLibraryView } from './LibraryBrowser';
 import type { LibraryRecipe } from './library';
@@ -36,7 +36,9 @@ function AddScreen({ weekStart, dayParam }: { weekStart: string; dayParam: strin
     // isPending, not a per-card flag: one impatient double-tap must not make two rows.
     if (addToWeek.isPending) return;
     // Curated Basketful recipes are not the household's to plan until copied (P3-09).
-    if (recipe.global) return void toast.error('Add it to your library first, from its page.');
+    if (recipe.global) {
+      return void toastError('E1514', 'Add it to your library first, from its page.');
+    }
     addToWeek.mutate(
       {
         recipeId: recipe.id,
@@ -62,8 +64,9 @@ function AddScreen({ weekStart, dayParam }: { weekStart: string; dayParam: strin
           if (day !== null) navigate(`/plan/${weekStart}`);
         },
         onError: (error) => {
-          reportError(error, { action: 'add to day' });
-          toast.error('Could not add that recipe. Try again.');
+          toastError('E1513', 'Could not add that recipe. Try again.', error, {
+            action: 'add to day',
+          });
         },
       },
     );

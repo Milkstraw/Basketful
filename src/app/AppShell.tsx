@@ -59,6 +59,7 @@ export function NavPill() {
   const navigate = useNavigate();
   return (
     <nav
+      data-nav-pill
       aria-label="Main"
       className="fixed bottom-[calc(22px+env(safe-area-inset-bottom))] left-1/2 z-40 flex -translate-x-1/2 gap-1 rounded-[30px] bg-surface p-1.5 shadow-nav md:top-1/2 md:bottom-auto md:left-8 md:-translate-x-0 md:-translate-y-1/2 md:flex-col"
     >

@@ -1,6 +1,7 @@
 // #70: the one name form, used on the waiting screen, the one-time step in
 // AuthGate, and Settings > Your name.
 import { useState } from 'react';
+import { ErrorCode } from '@/components/ErrorCode';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Field } from '@/features/recipes/RecipeForm';
@@ -48,9 +49,10 @@ export function NameForm({
         )}
       </Field>
       {save.isError && !onSaveError && (
-        <p role="alert" className="text-body text-danger">
-          The name could not be saved. Try again.
-        </p>
+        <div role="alert" className="flex flex-col items-start">
+          <p className="text-body text-danger">The name could not be saved. Try again.</p>
+          <ErrorCode code="E1104" />
+        </div>
       )}
       <Button type="submit" className="self-start" disabled={save.isPending}>
         Save name

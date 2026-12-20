@@ -9,6 +9,7 @@ import { ChefHat, ChevronLeft, ChevronRight, X } from 'lucide-react';
 import { useState } from 'react';
 import { useLocation, useNavigate, useParams, useSearchParams } from 'react-router';
 import { EmptyState } from '@/components/EmptyState';
+import { ErrorCode } from '@/components/ErrorCode';
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
 import { useHousehold, useSession } from '@/features/auth/AuthProvider';
@@ -67,7 +68,9 @@ export function CookModePage() {
         >
           <X />
         </Button>
-        <EmptyState icon={<ChefHat />}>This recipe could not be loaded.</EmptyState>
+        <EmptyState icon={<ChefHat />} action={recipe.isError && <ErrorCode code="E1210" />}>
+          This recipe could not be loaded.
+        </EmptyState>
       </div>
     );
   }

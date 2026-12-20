@@ -8,13 +8,14 @@ import { useNavigate, useParams, useSearchParams } from 'react-router';
 import { toast } from 'sonner';
 import { TopBar } from '@/app/AppShell';
 import { EmptyState } from '@/components/EmptyState';
+import { ErrorCode } from '@/components/ErrorCode';
+import { toastError } from '@/components/toastError';
 import { Skeleton } from '@/components/ui/skeleton';
 import { useSession } from '@/features/auth/AuthProvider';
 import { overridesFrom } from '@/features/tagging/selection';
 import { structuredFromSnapshot } from '@/features/tagging/snapshot';
-import { reportError } from '@/lib/report';
 import { useIngredients, useRecipe, useSaveVersion, useViewPref } from './detailApi';
-import { saveErrorMessage } from './saveErrors';
+import { saveErrorCode, saveErrorMessage } from './saveErrors';
 import { PhotoField } from './PhotoField';
 import { RecipeForm, type FormAction, type RecipeFormValues } from './RecipeForm';
 import { existingVariant, pickVersion, saveKinds, versionLabel, type SaveKind } from './versions';
@@ -61,7 +62,12 @@ export function EditRecipePage() {
       <>
         <TopBar back />
         <div className="mt-5">
-          <EmptyState icon={<ImageOff />}>This recipe could not be loaded.</EmptyState>
+          <EmptyState
+            icon={<ImageOff />}
+            action={(recipe.isError || ingredients.isError) && <ErrorCode code="E1210" />}
+          >
+            This recipe could not be loaded.
+          </EmptyState>
         </div>
       </>
     );
@@ -95,8 +101,9 @@ export function EditRecipePage() {
           navigate(`/recipes/${id}`, { replace: true });
         },
         onError: (error) => {
-          reportError(error, { action: `save ${kind}` });
-          toast.error(saveErrorMessage(error));
+          toastError(saveErrorCode(error), saveErrorMessage(error), error, {
+            action: `save ${kind}`,
+          });
         },
       },
     );

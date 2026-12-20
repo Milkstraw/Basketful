@@ -1,4 +1,4 @@
-import { lazy, Suspense } from 'react';
+import { lazy, Suspense, useEffect } from 'react';
 import { QueryClientProvider } from '@tanstack/react-query';
 import { BrowserRouter, Navigate, Outlet, Route } from 'react-router';
 import { Toaster } from '@/components/ui/sonner';
@@ -18,6 +18,7 @@ import { DatabaseGate } from './app/DatabaseGate';
 import { PageTransitions } from './app/PageTransition';
 import { createQueryClient } from './app/queryClient';
 import { ErrorBoundary } from './app/ErrorBoundary';
+import { splashReady } from './app/splash';
 import { ItemSourcesPage } from '@/features/plans/ItemSourcesPage';
 import { PlanPage, PlanRedirect } from '@/features/plans/PlanPage';
 import { ShopRedirect, ShoppingPage } from '@/features/plans/ShoppingPage';
@@ -27,6 +28,10 @@ const queryClient = createQueryClient();
 const TokensPage = import.meta.env.DEV ? lazy(() => import('./app/TokensPage')) : () => null;
 
 export function App() {
+  // #143: the first commit takes the loading screen down, unless a screen
+  // that is still loading (AuthGate) is holding it. Children's layout effects
+  // run before this, so the hold is already in place.
+  useEffect(() => splashReady(), []);
   return (
     <ErrorBoundary>
       <QueryClientProvider client={queryClient}>

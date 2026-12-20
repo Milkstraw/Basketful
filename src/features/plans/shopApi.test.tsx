@@ -34,7 +34,7 @@ vi.mock('@/lib/supabase', () => ({
     removeChannel: (...args: unknown[]) => removeChannel(...args),
     from: () => ({
       update: () => ({ eq: () => update() }),
-      select: () => ({ eq: () => ({ order: () => selectItems() }) }),
+      select: () => ({ eq: () => ({ order: () => ({ order: () => selectItems() }) }) }),
     }),
     rpc: (...args: unknown[]) => rpc(...args),
   },
@@ -479,5 +479,6 @@ test('a failed quick-add rejects, and the app reports it with reportError', asyn
   expect(reportError).toHaveBeenCalledExactlyOnceWith(failure, {
     scope: 'mutation',
     mutationKey: ['quick-add-item'],
+    code: 'E1604',
   });
 });

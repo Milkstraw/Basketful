@@ -1,4 +1,4 @@
-import { useEffect } from 'react';
+import { StrictMode, useEffect } from 'react';
 import { act, render, screen } from '@testing-library/react';
 import { MemoryRouter, Navigate, Route, useNavigate, useSearchParams } from 'react-router';
 import { beforeEach, expect, test, vi } from 'vitest';
@@ -404,5 +404,186 @@ test('a later navigation still gets a hold of its own', async () => {
     expect(stage().dataset.pagePhase).toBe('in');
   } finally {
     restore();
+  }
+});
+
+// #142. The three glitches: the entrance starting before the first paint, a
+// screen rising a second time when its placeholder is replaced, and an item
+// caught mid-rise snapping to rest before it leaves.
+
+/** Collects animation frames so a test can paint them one at a time. */
+function manualFrames() {
+  const queue: FrameRequestCallback[] = [];
+  vi.stubGlobal('requestAnimationFrame', (cb: FrameRequestCallback) => queue.push(cb));
+  vi.stubGlobal('cancelAnimationFrame', (id: number) => {
+    queue[id - 1] = () => {};
+  });
+  return {
+    paint: () => act(() => queue.splice(0).forEach((cb) => cb(0))),
+    restore: () => vi.unstubAllGlobals(),
+  };
+}
+
+test('the entrance is held at its start until after the first paint', () => {
+  const frames = manualFrames();
+  try {
+    app('/recipes');
+    // Marked and held: paused on the first keyframe, so nothing has moved yet.
+    expect(items()).toHaveLength(4);
+    expect(stage().hasAttribute('data-motion-hold')).toBe(true);
+    // The frame the screen first paints in.
+    frames.paint();
+    expect(stage().hasAttribute('data-motion-hold')).toBe(true);
+    // The one after it: only now does the rise run.
+    frames.paint();
+    expect(stage().hasAttribute('data-motion-hold')).toBe(false);
+  } finally {
+    frames.restore();
+  }
+});
+
+test('the hold also lifts under StrictMode, which remounts effects in development', () => {
+  const frames = manualFrames();
+  try {
+    render(
+      <StrictMode>
+        <Loading ready />
+      </StrictMode>,
+    );
+    expect(stage().hasAttribute('data-motion-hold')).toBe(true);
+    frames.paint();
+    frames.paint();
+    expect(stage().hasAttribute('data-motion-hold')).toBe(false);
+  } finally {
+    frames.restore();
+  }
+});
+
+function Loading({ ready }: { ready: boolean }) {
+  return (
+    <TransitionStage>
+      <h1>Shop</h1>
+      {ready ? (
+        <>
+          <p>Produce</p>
+          <p>Dairy</p>
+        </>
+      ) : (
+        <div data-slot="skeleton" />
+      )}
+    </TransitionStage>
+  );
+}
+
+test('content replacing a placeholder fades in place and does not rise again', async () => {
+  const frames = manualFrames();
+  try {
+    const view = render(<Loading ready={false} />);
+    expect(items().map((el) => el.getAttribute('data-motion-item'))).toEqual(['', '']);
+    frames.paint();
+    frames.paint();
+
+    view.rerender(<Loading ready />);
+    // MutationObserver callbacks are microtasks.
+    await act(async () => {});
+    // The heading keeps its finished rise; the rows are marked to fade, with
+    // no stagger and no second hold.
+    expect(items().map((el) => [el.tagName, el.getAttribute('data-motion-item')])).toEqual([
+      ['H1', ''],
+      ['P', 'fade'],
+      ['P', 'fade'],
+    ]);
+    expect(delays()).toEqual(['0ms', '', '']);
+    expect(stage().hasAttribute('data-motion-hold')).toBe(false);
+  } finally {
+    frames.restore();
+  }
+});
+
+test('content arriving late on a screen with no placeholder still rises', async () => {
+  function Late({ ready }: { ready: boolean }) {
+    return (
+      <TransitionStage>
+        <h1>Recipes</h1>
+        {ready && <p>Soup</p>}
+      </TransitionStage>
+    );
+  }
+  const view = render(<Late ready={false} />);
+  view.rerender(<Late ready />);
+  await act(async () => {});
+  expect(items().map((el) => el.getAttribute('data-motion-item'))).toEqual(['', '']);
+});
+
+test('an item caught mid-rise leaves from where it is', async () => {
+  const restore = enableMotion();
+  try {
+    app('/recipes');
+    // Halfway up: what the browser would report for an item mid-rise.
+    const heading = screen.getByRole('heading');
+    heading.style.opacity = '0.4';
+    await act(async () => screen.getByRole('button', { name: 'To plan' }).click());
+
+    expect(stage().dataset.pagePhase).toBe('out');
+    expect(heading.style.getPropertyValue('--motion-from-opacity')).toBe('0.4');
+    // An item at rest records being at rest.
+    const button = screen.getByRole('button', { name: 'To plan' });
+    expect(button.style.getPropertyValue('--motion-from-opacity')).toBe('1');
+    // And the exit keeps its own stagger.
+    expect(delays()).toEqual([
+      '0ms',
+      `${EXIT.stagger}ms`,
+      `${EXIT.stagger * 2}ms`,
+      `${EXIT.stagger * 3}ms`,
+    ]);
+  } finally {
+    restore();
+  }
+});
+
+test('once the placeholder is gone, the next screen is an entrance of its own', async () => {
+  const frames = manualFrames();
+  try {
+    // One stage across both screens, as AppShell has it.
+    function Shell({ path, ready }: { path: string; ready: boolean }) {
+      return (
+        <MemoryRouter initialEntries={['/edit']}>
+          <PageTransitions>
+            <Route
+              path="*"
+              element={
+                <TransitionStage>
+                  {path === '/edit' ? (
+                    ready ? (
+                      <p>form</p>
+                    ) : (
+                      <div data-slot="skeleton" />
+                    )
+                  ) : (
+                    <h1>Recipe</h1>
+                  )}
+                </TransitionStage>
+              }
+            />
+          </PageTransitions>
+        </MemoryRouter>
+      );
+    }
+    const view = render(<Shell path="/edit" ready={false} />);
+    expect('motionSkeleton' in stage().dataset).toBe(true);
+    view.rerender(<Shell path="/edit" ready />);
+    await act(async () => {});
+    // The form faded in over the placeholder, and that entrance is over.
+    expect(items().map((el) => el.getAttribute('data-motion-item'))).toEqual(['fade']);
+    expect('motionSkeleton' in stage().dataset).toBe(false);
+
+    // Whatever the screen shows next is not "late" any more: it rises.
+    view.rerender(<Shell path="/recipe" ready />);
+    await act(async () => {});
+    expect(items().map((el) => [el.tagName, el.getAttribute('data-motion-item')])).toEqual([
+      ['H1', ''],
+    ]);
+  } finally {
+    frames.restore();
   }
 });

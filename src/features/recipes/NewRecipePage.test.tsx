@@ -123,5 +123,5 @@ test('a failed save stays on the form and shows a message for its code', async (
   await waitFor(() => expect(rpc).toHaveBeenCalled());
   await waitFor(() => expect(screen.getByRole('button', { name: 'Save recipe' })).toBeTruthy());
   expect(screen.queryByRole('heading', { name: 'Detail' })).toBeNull();
-  expect(toastError).toHaveBeenCalledWith('This recipe no longer exists.');
+  expect(toastError).toHaveBeenCalledWith('This recipe no longer exists.', expect.anything());
 });

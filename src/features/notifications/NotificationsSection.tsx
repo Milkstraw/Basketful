@@ -3,11 +3,10 @@
 // Spec: docs/specs/71-list-push-notifications.md.
 import { useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
-import { toast } from 'sonner';
 import { Switch } from '@/components/Switch';
+import { toastError } from '@/components/toastError';
 import { Button } from '@/components/ui/button';
 import { useSession } from '@/features/auth/AuthProvider';
-import { reportError } from '@/lib/report';
 import {
   VAPID_PUBLIC_KEY,
   readNotificationSupport,
@@ -33,8 +32,9 @@ export function NotificationsSection() {
     try {
       await action();
     } catch (error) {
-      reportError(error, { scope: 'push.settings' });
-      toast.error('Could not change notifications. Try again.');
+      toastError('E1716', 'Could not change notifications. Try again.', error, {
+        scope: 'push.settings',
+      });
     } finally {
       setSupport(readNotificationSupport());
       await queryClient.invalidateQueries({ queryKey: ['push-subscribed'] });

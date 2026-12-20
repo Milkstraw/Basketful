@@ -90,6 +90,22 @@ the timing.
   top while a batch landing later staggers among itself rather than inheriting
   the delay of wherever it sits on the page.
 
+- **Three guards (#142).** The stage holds a new screen's entrance at its
+  first keyframe (`data-motion-hold`, `animation-play-state: paused`) and
+  lets it go two animation frames later, so the rise starts on the first
+  painted frame rather than partway through a long render. Once a screen has
+  shown a placeholder (`Skeleton`, `data-slot="skeleton"`), what arrives
+  while it is up, and what replaces it, is marked `data-motion-item="fade"`
+  and fades in place over 200 ms instead of rising a second time; a redirect
+  off a placeholder (`/shop` to `/plan/:week/shop`) counts as the same
+  entrance. The rule ends when the last placeholder leaves the stage
+  (`data-motion-skeleton` comes off), so later arrivals rise as before. And a screen
+  told to leave has each item's current opacity and transform recorded
+  (`--motion-from-opacity`, `--motion-from-transform`) before the phase
+  flips, which `motion-depart` starts from, so an item caught mid-rise does
+  not snap to rest first. The stage writes `data-page-phase` itself for that
+  reason.
+
 ## Accessibility and test notes
 
 - `prefers-reduced-motion: reduce` replaces the whole sequence with a

@@ -6,4 +6,7 @@ too, so the two never drift apart. Read "How work flows", "Rules that are not
 negotiable", "Before every push", and "Release notes" before your first
 change.
 
+How the app looks, reads, and is written (tokens, components, copy, code
+style) is in [`docs/STYLE.md`](docs/STYLE.md).
+
 Setup and local development are in [`README.md`](README.md).

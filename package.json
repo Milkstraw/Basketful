@@ -1,7 +1,7 @@
 {
   "name": "basketful",
   "private": true,
-  "version": "1.7.1",
+  "version": "1.8.0",
   "type": "module",
   "engines": {
     "node": ">=22"
@@ -36,7 +36,7 @@
     "cn": "^0.3.0",
     "fflate": "^0.8.3",
     "lucide-react": "^1.45.0",
-    "parse-ingredient": "^3.0.0",
+    "parse-ingredient": "^3.2.1",
     "pdfjs-dist": "^6.4.299",
     "radix-ui": "^1.6.7",
     "react": "^19.3.0",
