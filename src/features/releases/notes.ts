@@ -24,6 +24,7 @@ export const RELEASE_NOTES: Release[] = [
       'Moving between screens is smoother: a new screen no longer skips at the start or appears twice, and tapping away mid-way no longer makes it jump.',
       'Long item names on the shopping list no longer push the amount and the options button past the edge of their aisle.',
       'A staple with a buying hint, like milk, no longer squeezes the hint into one word per line on top of its amount.',
+      'Imported ingredients written like “1/2 cup/113 grams butter” now get their amount and unit, instead of keeping “cup/113 grams” in the name.',
     ],
   },
   {

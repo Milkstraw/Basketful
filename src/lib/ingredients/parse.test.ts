@@ -280,6 +280,47 @@ describe('dual metric and imperial amounts', () => {
     }
   });
 
+  test('other package words keep the size out of the name', () => {
+    // #154: parse-ingredient 3.1 reads the unit after the bracket; "pkg." ends in a full stop.
+    for (const system of ['us', 'metric'] as const) {
+      for (const line of ['2 (8 oz) packages cream cheese', '2 (8 oz) pkg. cream cheese']) {
+        expect(parseIngredientLine(line, system)[0]).toMatchObject({
+          quantity: 2,
+          unit: 'package',
+          name: 'cream cheese',
+          prep_note: '8 oz',
+        });
+      }
+    }
+  });
+
+  test('an alternate amount with no spaces around the slash counts too', () => {
+    // #154: parse-ingredient 3.1 finds the unit before an unspaced slash, as NYT writes it.
+    const butter = '1/2 cup/113 grams unsalted butter, at room temperature';
+    expect(parseIngredientLine(butter, 'us')[0]).toMatchObject({
+      quantity: 0.5,
+      unit: 'cup',
+      name: 'unsalted butter',
+    });
+    expect(parseIngredientLine(butter, 'metric')[0]).toMatchObject({
+      quantity: 113,
+      unit: 'g',
+      name: 'unsalted butter',
+    });
+    // A third amount is left in the name: only the first alternate is taken.
+    const stick = '8 tablespoons/114 grams/1 stick unsalted butter';
+    expect(parseIngredientLine(stick, 'us')[0]).toMatchObject({
+      quantity: 8,
+      unit: 'tbsp',
+      name: '/1 stick unsalted butter',
+    });
+    expect(parseIngredientLine(stick, 'metric')[0]).toMatchObject({
+      quantity: 114,
+      unit: 'g',
+      name: '/1 stick unsalted butter',
+    });
+  });
+
   test('one amount alone is left as written, for display to convert', () => {
     // Spec 4.7: nothing to choose between, so the stored unit does not change.
     expect(parseIngredientLine('2 cups flour', 'metric')[0]).toMatchObject({
