@@ -54,7 +54,7 @@ async function check(expected: number): Promise<Answer> {
         : `it reports ${database}`;
     reportError(
       new Error(`The database is behind the app: the build expects ${expected}, ${says}.`),
-      { scope: 'schema-version', expected, database },
+      { scope: 'schema-version', expected, database, code: 'E1004' },
     );
   }
   return 'behind';

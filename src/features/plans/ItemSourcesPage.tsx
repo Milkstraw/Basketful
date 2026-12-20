@@ -5,7 +5,7 @@ import { ExternalLink, PackageSearch } from 'lucide-react';
 import { Link, Navigate, useParams } from 'react-router';
 import { TopBar } from '@/app/AppShell';
 import { EmptyState } from '@/components/EmptyState';
-import { Button } from '@/components/ui/button';
+import { LoadError } from '@/components/LoadError';
 import { Skeleton } from '@/components/ui/skeleton';
 import { useHousehold } from '@/features/auth/AuthProvider';
 import { usePlanDefaults } from '@/features/recipes/detailApi';
@@ -54,19 +54,13 @@ export function ItemSourcesPage() {
     return (
       <>
         <TopBar back />
-        <div
-          role="alert"
-          className="my-5 flex items-center justify-between gap-3 rounded-card bg-surface p-4 text-row"
+        <LoadError
+          code={plan.isError ? 'E1501' : 'E1602'}
+          className="my-5"
+          onRetry={() => (plan.isError ? plan.refetch() : item.refetch())}
         >
           This item could not be loaded.
-          <Button
-            size="sm"
-            variant="surface"
-            onClick={() => (plan.isError ? plan.refetch() : item.refetch())}
-          >
-            Retry
-          </Button>
-        </div>
+        </LoadError>
       </>
     );
   }

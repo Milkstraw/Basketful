@@ -4,7 +4,7 @@
 // transaction as the item update (multi-table write, per CLAUDE.md).
 import { useEffect, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { toast } from 'sonner';
+import { toastError } from '@/components/toastError';
 import { supabase } from '@/lib/supabase';
 import { randomId } from '@/lib/id';
 import { reportError } from '@/lib/report';
@@ -78,6 +78,7 @@ async function fetchPlanItems(planId: string): Promise<ShopItem[]> {
 export function usePlanItems(planId: string | undefined, syncDown = false) {
   return useQuery({
     queryKey: itemsKey(planId),
+    meta: { errorCode: 'E1601' },
     enabled: !!planId,
     refetchInterval: () => (syncDown && pendingMutations.size === 0 ? SYNC_DOWN_POLL_MS : false),
     queryFn: () => fetchPlanItems(planId!),
@@ -229,6 +230,7 @@ function useToggleField(planId: string | undefined, field: 'is_checked' | 'is_sk
     // Network errors (dropped connection, not a server rejection) get up to 3 retries with backoff.
     retry: (failureCount, error) => failureCount < 3 && isNetworkError(error),
     retryDelay: (failureCount) => 500 * 2 ** failureCount,
+    meta: { errorCode: 'E1603' },
     onMutate: async ({ id, value }) => {
       markPending(id);
       await queryClient.cancelQueries({ queryKey: key });
@@ -243,7 +245,8 @@ function useToggleField(planId: string | undefined, field: 'is_checked' | 'is_sk
     },
     onError: (_error, _vars, context) => {
       if (context?.previous) queryClient.setQueryData(key, context.previous);
-      toast.error('Could not update that item. Try again.');
+      // Reported by the MutationCache, under meta.errorCode.
+      toastError('E1603', 'Could not update that item. Try again.');
     },
     onSettled: (_data, _error, { id }) => {
       releasePending(id);
@@ -291,6 +294,7 @@ export function useQuickAddItem() {
   const queryClient = useQueryClient();
   return useMutation({
     mutationKey: ['quick-add-item'],
+    meta: { errorCode: 'E1604' },
     mutationFn: async ({
       householdId,
       week,
@@ -448,6 +452,7 @@ export function useRestoreItem(planId: string | undefined) {
 export function usePlanItem(planId: string | undefined, itemId: string | undefined) {
   return useQuery({
     queryKey: ['plans', 'item', itemId],
+    meta: { errorCode: 'E1602' },
     enabled: !!planId && !!itemId,
     queryFn: async (): Promise<(ShopItem & { store: { name: string } | null }) | null> => {
       const { data, error } = await supabase

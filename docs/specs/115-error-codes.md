@@ -7,7 +7,7 @@
 | **Migration**  | none                                   |
 | **Depends on** | nothing                                |
 | **Blocks**     | nothing                                |
-| **Status**     | In progress: area 14 (PDF import) lands with #114; the rest of the app on #115's own branch |
+| **Status**     | Done in code: area 14 (PDF import) landed with #114; areas 10–13 and 15–18 on #115's own branch |
 
 ## Context
 
@@ -35,9 +35,23 @@
   - `src/features/recipes/pdfImport.ts`, `pdfRead.ts` — a `PdfError` carries
     its code; "damaged" is split by the step that failed.
   - `src/features/recipes/ImportRecipePage.tsx` — the PDF notice shows the code.
-- **Files touched later (#115's branch):** every other toast and notice, the
-  message helpers, `ErrorBoundary.tsx`, `report.ts`, and a test that catches
-  an error shown without a code.
+- **Files touched later (#115's branch):**
+  - `src/lib/errorCodes.ts` — areas 10–13 and 15–18. It is the full list;
+    this spec keeps only area 14's table.
+  - `src/components/toastError.tsx` (new) — every error toast: the message,
+    its code under it, and the report under the same code.
+  - `src/components/LoadError.tsx` (new) — the "could not be loaded" banner
+    with its code and Retry.
+  - `importErrorCode` (`importApi.ts`), `saveErrorCode` (`saveErrors.ts`),
+    `adminErrorCode` (`adminApi.ts`) — a code per function error string,
+    save SQLSTATE and admin refusal.
+  - `src/app/queryClient.ts` — a mutation's `meta.errorCode` rides into its
+    report. `src/lib/report.ts` — Sentry tags the report with `code`.
+  - `ErrorBoundary.tsx`, `DatabaseGate.tsx`, `SchemaBanner.tsx`,
+    `AuthGate.tsx` — the whole-screen errors and the schema banner.
+  - Every other toast and notice in Plan, Shop, recipes, sign-in and Settings.
+  - `src/lib/errorCodesShown.test.ts` (new) — fails on a `toast.error` or
+    `role="alert"` without a code.
 
 ## Goal
 
@@ -56,32 +70,32 @@
 
 ## Acceptance Criteria
 
-- [ ] Given any error the app shows (a toast, an inline error notice, a failed
+- [x] Given any error the app shows (a toast, an inline error notice, a failed
   save, a failed import, the "Something broke" screen), when it appears, then
   it shows a code in the form `E` + four digits (two for the area, two for the
   reason) with it.
-- [ ] Given the catalog, then every code is unique, has a one-line meaning, and
+- [x] Given the catalog, then every code is unique, has a one-line meaning, and
   follows the format. A test fails on a duplicate, a missing meaning or a
   malformed code.
-- [ ] Given the same failure, when it happens again on any phone or version,
+- [x] Given the same failure, when it happens again on any phone or version,
   then it shows the same code.
-- [ ] Given one message that can come from different failures, then each
+- [x] Given one message that can come from different failures, then each
   failure has its own code. At least: each Netlify function error string, each
   save SQLSTATE that `saveErrorMessage` knows, each `PdfError` code, and the
   pdf.js "damaged" case split by the step that failed (opening the document,
   reading a page, reading its text, assembling the text).
-- [ ] Given a code on screen, when the person taps it, then `CODE · version` is
+- [x] Given a code on screen, when the person taps it, then `CODE · version` is
   copied to the clipboard and "Copied" is confirmed. The tap target is at
   least 48 px. For an unforeseen failure (our fault, not the person's), the
   copy also carries what the error said, one line, at most 300 characters:
   `E1413 · 1.3.0 · FormatError: …`. The screen shows the code only. (Owner,
   2026-10-08: an iPhone showed E1413, and nothing else could say why.)
-- [ ] Given an error that is reported (`reportError`), then the report carries
+- [x] Given an error that is reported (`reportError`), then the report carries
   the same code, so a code sent over can be found in the console line and in
   Sentry.
-- [ ] Given a new `toast.error` or error notice added without a code, then a
+- [x] Given a new `toast.error` or error notice added without a code, then a
   test fails, so codes cannot quietly go missing.
-- [ ] Given the "Something broke" screen, then it shows a code for render
+- [x] Given the "Something broke" screen, then it shows a code for render
   errors, and the dev-only cause detail stays as it is.
 
 With #114, the criteria hold for area 14: every PDF error shows its code, the

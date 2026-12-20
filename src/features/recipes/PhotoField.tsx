@@ -5,10 +5,9 @@
 // copy.
 import { Camera, ImageOff, Trash2 } from 'lucide-react';
 import { useRef } from 'react';
-import { toast } from 'sonner';
+import { toastError } from '@/components/toastError';
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
-import { reportError } from '@/lib/report';
 import { useSignedImageUrl } from './images';
 import { useRemoveRecipePhoto, useUploadRecipePhoto } from './photo';
 
@@ -35,8 +34,9 @@ export function PhotoField({
       { householdId, recipeId, file, previousPath: imagePath },
       {
         onError: (error) => {
-          reportError(error, { action: 'upload recipe photo' });
-          toast.error('Could not upload that photo. Try again.');
+          toastError('E1220', 'Could not upload that photo. Try again.', error, {
+            action: 'upload recipe photo',
+          });
         },
       },
     );
@@ -46,8 +46,9 @@ export function PhotoField({
     if (!imagePath) return;
     remove.mutate(imagePath, {
       onError: (error) => {
-        reportError(error, { action: 'remove recipe photo' });
-        toast.error('Could not remove the photo. Try again.');
+        toastError('E1221', 'Could not remove the photo. Try again.', error, {
+          action: 'remove recipe photo',
+        });
       },
     });
   };

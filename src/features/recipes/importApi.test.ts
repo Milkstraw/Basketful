@@ -1,5 +1,11 @@
 import { describe, expect, test } from 'vitest';
-import { FunctionError, importErrorMessage } from './importApi';
+import { ERROR_CODES } from '@/lib/errorCodes';
+import {
+  FUNCTION_ERROR_CODES,
+  FunctionError,
+  importErrorCode,
+  importErrorMessage,
+} from './importApi';
 
 const message = (code: string, httpStatus = 401, siteStatus?: number) =>
   importErrorMessage(new FunctionError(httpStatus, code, siteStatus));
@@ -26,5 +32,28 @@ describe('importErrorMessage', () => {
   test('anything unrecognised still says what to do next', () => {
     expect(message('something_new', 500)).toMatch(/by hand/i);
     expect(importErrorMessage(new Error('offline'))).toMatch(/could not reach/i);
+  });
+});
+
+describe('importErrorCode (#115)', () => {
+  const code = (name: string, siteStatus?: number) =>
+    importErrorCode(new FunctionError(502, name, siteStatus));
+
+  test('every function error string has a code of its own, in the list', () => {
+    const codes = Object.entries(FUNCTION_ERROR_CODES).map(([name]) => code(name));
+    expect(new Set(codes).size).toBe(codes.length);
+    for (const c of codes) expect(ERROR_CODES).toHaveProperty(c);
+    expect(codes).not.toContain('E1399');
+  });
+
+  test('http_error is split by whether the site refused us', () => {
+    expect(code('http_error', 403)).toBe('E1311');
+    expect(code('http_error', 401)).toBe('E1311');
+    expect(code('http_error', 500)).toBe('E1312');
+  });
+
+  test('an unreachable service and an unknown string have their own codes', () => {
+    expect(importErrorCode(new TypeError('Failed to fetch'))).toBe('E1301');
+    expect(code('something_new')).toBe('E1399');
   });
 });

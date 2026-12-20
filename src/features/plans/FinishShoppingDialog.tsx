@@ -2,6 +2,7 @@
 // can roll unbought items into next week. Cooking is closed out separately, by
 // "Everything's cooked" on the plan.
 import { toast } from 'sonner';
+import { toastError } from '@/components/toastError';
 import { Button } from '@/components/ui/button';
 import {
   Dialog,
@@ -11,7 +12,6 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog';
-import { reportError } from '@/lib/report';
 import { useFinishPlan } from './api';
 
 export function FinishShoppingDialog({
@@ -35,8 +35,9 @@ export function FinishShoppingDialog({
           );
         },
         onError: (error) => {
-          reportError(error, { action: 'finish plan' });
-          toast.error('Could not finish shopping. Try again.');
+          toastError('E1606', 'Could not finish shopping. Try again.', error, {
+            action: 'finish plan',
+          });
         },
       },
     );

@@ -3,6 +3,7 @@
 // preview (prefilled from the page), and edit (prefilled from a version).
 import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Textarea } from '@/components/Textarea';
+import { toastError } from '@/components/toastError';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Skeleton } from '@/components/ui/skeleton';
@@ -14,9 +15,7 @@ import { hasSizeOrPackaging, normalizeName, type AliasIndex } from '@/lib/ingred
 import { parseIngredients } from '@/lib/ingredients/parse';
 import { checkNote, checkRecipe } from '@/lib/ingredients/recipeCheck';
 import { formatInstructions, parseInstructions, type Step } from '@/lib/instructions';
-import { toast } from 'sonner';
 import { findExistingTag } from '@/features/tagging/custom';
-import { reportError } from '@/lib/report';
 import { useAliasIndex, useCreateTag, useTagVocabulary, type IngredientRow } from './api';
 import { usePlanDefaults } from './detailApi';
 import { IngredientPreview } from './IngredientPreview';
@@ -223,8 +222,7 @@ export function RecipeForm({
         chipState(tag.id, detected, current) === 'off' ? { ...current, [tag.id]: 'user' } : current,
       );
     } catch (error) {
-      reportError(error, { action: 'create tag' });
-      toast.error('Could not add that tag. Try again.');
+      toastError('E1216', 'Could not add that tag. Try again.', error, { action: 'create tag' });
     }
   };
 

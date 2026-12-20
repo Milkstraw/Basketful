@@ -39,7 +39,8 @@ export function useSaveProfile() {
       return displayName;
     },
     // The saved value is known, so no second request to read it back.
-    // Failures reach reportError through the app's MutationCache.
+    // Failures reach reportError through the app's MutationCache, with the code.
+    meta: { errorCode: 'E1104' },
     onSuccess: (displayName) =>
       queryClient.setQueryData(['profile', userId], { display_name: displayName }),
   });

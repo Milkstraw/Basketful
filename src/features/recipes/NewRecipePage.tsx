@@ -3,10 +3,10 @@
 import { useNavigate } from 'react-router';
 import { toast } from 'sonner';
 import { TopBar } from '@/app/AppShell';
+import { toastError } from '@/components/toastError';
 import { useHousehold } from '@/features/auth/AuthProvider';
-import { reportError } from '@/lib/report';
 import { useCreateRecipe } from './api';
-import { saveErrorMessage } from './saveErrors';
+import { saveErrorCode, saveErrorMessage } from './saveErrors';
 import { RecipeForm, type RecipeFormValues } from './RecipeForm';
 
 export function NewRecipePage() {
@@ -24,8 +24,9 @@ export function NewRecipePage() {
           navigate(`/recipes/${saved.recipe_id}`, { replace: true });
         },
         onError: (error) => {
-          reportError(error, { action: 'create recipe' });
-          toast.error(saveErrorMessage(error));
+          toastError(saveErrorCode(error), saveErrorMessage(error), error, {
+            action: 'create recipe',
+          });
         },
       },
     );

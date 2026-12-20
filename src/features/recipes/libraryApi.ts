@@ -11,6 +11,7 @@ export function useLibrary() {
   const userId = session?.user.id;
   return useQuery({
     queryKey: ['recipes', 'library', userId],
+    meta: { errorCode: 'E1211' },
     queryFn: async (): Promise<LibraryRecipe[]> => {
       const [recipes, prefs] = await Promise.all([
         supabase.from('recipes').select(

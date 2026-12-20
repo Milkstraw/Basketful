@@ -4,10 +4,9 @@
 // Spec: docs/specs/71-list-push-notifications.md.
 import { useState } from 'react';
 import { X } from 'lucide-react';
-import { toast } from 'sonner';
+import { toastError } from '@/components/toastError';
 import { Button } from '@/components/ui/button';
 import { useSession } from '@/features/auth/AuthProvider';
-import { reportError } from '@/lib/report';
 import { HOME_SCREEN_STEPS } from './NotificationsSection';
 import { VAPID_PUBLIC_KEY, readNotificationSupport, subscribeThisDevice } from './pushApi';
 
@@ -57,8 +56,12 @@ export function NotificationsCard() {
               setBusy(true);
               subscribeThisDevice(userId!)
                 .catch((error: unknown) => {
-                  reportError(error, { scope: 'push.card' });
-                  toast.error('Could not turn on notifications. Try again in Settings.');
+                  toastError(
+                    'E1715',
+                    'Could not turn on notifications. Try again in Settings.',
+                    error,
+                    { scope: 'push.card' },
+                  );
                 })
                 .finally(() => {
                   setSupport(readNotificationSupport());

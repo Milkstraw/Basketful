@@ -11,8 +11,9 @@ import type { Release } from '@/lib/releases';
 export const RELEASE_NOTES: Release[] = [
   {
     version: '1.8.0',
-    date: '2026-11-28',
+    date: '2026-12-20',
     new: [
+      'Every error now shows a short code under it. Tap it to copy, and send it over so the problem can be found.',
       'Opening the app now shows a loading screen instead of a blank page.',
       'Checking an item off now shows it happen: the tick draws, the name is struck through, and the item is carried to the bottom of its aisle.',
       'Changes from the other phone are easy to spot: an item they check off flashes green, and one they add is highlighted with their initial.',

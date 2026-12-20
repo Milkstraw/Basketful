@@ -5,6 +5,7 @@ import { useRef, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Download, Upload } from 'lucide-react';
 import { toast } from 'sonner';
+import { toastError } from '@/components/toastError';
 import { Button } from '@/components/ui/button';
 import {
   Dialog,
@@ -21,7 +22,6 @@ import {
   readExportArchive,
   type ExportArchive,
 } from '@/lib/export';
-import { reportError } from '@/lib/report';
 import { downloadExport, loadExport } from './exportData';
 import { householdIsEmpty, importHousehold } from './importData';
 
@@ -51,8 +51,7 @@ export function ExportSection() {
       }
     },
     onError: (error) => {
-      reportError(error, { action: 'export' });
-      toast.error('Could not export. Try again.');
+      toastError('E1711', 'Could not export. Try again.', error, { action: 'export' });
     },
   });
 
@@ -79,8 +78,7 @@ export function ExportSection() {
       void queryClient.invalidateQueries();
     },
     onError: (error) => {
-      reportError(error, { action: 'import' });
-      toast.error('Could not import. Nothing was changed.');
+      toastError('E1712', 'Could not import. Nothing was changed.', error, { action: 'import' });
     },
   });
 
@@ -91,11 +89,9 @@ export function ExportSection() {
     try {
       setPending(readExportArchive(new Uint8Array(await file.arrayBuffer())));
     } catch (error) {
-      if (error instanceof ExportFormatError) toast.error(error.message);
-      else {
-        reportError(error, { action: 'read import file' });
-        toast.error('Could not read that file.');
-      }
+      // The person's own file: its sentence says what is wrong, and nothing is reported.
+      if (error instanceof ExportFormatError) toastError('E1713', error.message);
+      else toastError('E1714', 'Could not read that file.', error, { action: 'read import file' });
     }
   };
 
